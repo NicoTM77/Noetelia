@@ -128,12 +128,12 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 |---|---|---|---|
 | T-001 | Brief requires enforced checks/branch protection (B§18.2, §19.3); plan/visibility does not allow it. | PRC-CI-003 | Resolved by D-006/D-008 (public repository, rulesets) |
 | T-002 | Brief states GitHub Project access is granted; the GitHub App cannot see it. | PRC-PM-001 | Resolved by D-002 (no Project; "GitHub Project" meant the repository) |
-| T-003 | Mobile schedules offline independently, yet the server is authoritative (B§12.6–12.7). Divergence possible when parameters/algorithm versions differ. | FR-MOB-*, FR-ENG-* | Q-041; versioned parameters in events |
-| T-004 | Material content changes flag objectives for relearning, while offline reviews may target obsolete versions. | FR-REV-003, FR-MOB-010 | Q-030, Q-041 |
-| T-005 | "No AI" vs. FSRS parameter optimization (numerical model fitting). | CON-001 | Q-026 |
-| T-006 | Mobile and web must produce equivalent sessions including "randomized selection" — requires specified PRNG for reproducibility. | FR-SES-010 | Learning-engine spec |
+| T-003 | Mobile schedules offline independently, yet the server is authoritative (B§12.6–12.7). Divergence possible when parameters/algorithm versions differ. | FR-MOB-*, FR-ENG-* | Resolved by D-032 (server-authoritative replay; versioned deterministic client calculation; spec vectors D-059) |
+| T-004 | Material content changes flag objectives for relearning, while offline reviews may target obsolete versions. | FR-REV-003, FR-MOB-010 | Resolved by D-030/D-032/D-052 (events reference revisions; replay applies content changes) |
+| T-005 | "No AI" vs. FSRS parameter optimization (numerical model fitting). | CON-001 | Resolved by D-026 (user-triggered numerical optimization permitted under CON-001; after 1.0) |
+| T-006 | Mobile and web must produce equivalent sessions including "randomized selection" — requires specified PRNG for reproducibility. | FR-SES-010 | Open → learning-engine specification (seeded PRNG defined in spec vectors, D-059) |
 | T-007 | Embedded external video (e.g. YouTube) causes third-party requests from the browser, in tension with private/no-telemetry operation. | NFR-DEP-004/005 | Resolved by D-016 (click-to-load facade, provider allow-list) |
-| T-008 | Re-running a failed `main` pipeline must not overwrite a published version tag, but must be able to complete a partially failed publication. | PRC-CI-008 | Q-073 |
-| T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Q-082 |
-| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Exercise-engine spec |
-| T-011 | Agents need broad write access (B§10) while agent data is untrusted (B§13). | FR-MCP-*, NFR-SEC-* | Q-048, Q-065, revision recovery |
+| T-008 | Re-running a failed `main` pipeline must not overwrite a published version tag, but must be able to complete a partially failed publication. | PRC-CI-008 | Resolved by D-057/D-058 (revision-label guard, idempotent re-run) |
+| T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Resolved by D-061 (0 approvals generally; owner code-owner approval on sensitive paths) |
+| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Open → exercise-engine specification (per-step evidence attribution; wave 3, after 1.0) |
+| T-011 | Agents need broad write access (B§10) while agent data is untrusted (B§13). | FR-MCP-*, NFR-SEC-* | Resolved by D-038/D-053/D-055 (scopes, no admin/purge for agents, dry-run + blast-radius limit, revert) |
