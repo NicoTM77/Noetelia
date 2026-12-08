@@ -557,3 +557,17 @@ here; changing any of them requires a new entry below.
   in Area 4); no hand-rolled token cryptography. Same credential subsystem serves agent
   credentials (Q-045).
 - **Affects:** FR-AUTH-*, FR-MOB-*, NFR-SEC-*, `SECURITY.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
+
+### D-035 · 2026-12-08 · MCP and agent authentication
+
+- **Primary (initial release):** Noetelia-issued **agent tokens** — named, scoped (Q-048),
+  optional expiry, individually revocable, displayed once, stored only as a hash; sent as bearer
+  header (e.g. Hermes MCP config, stored as a secret). Suited to unattended agent runs.
+- **SHOULD:** OAuth per the MCP authorization specification (protected-resource metadata,
+  PKCE, resource-bound tokens) via Noetelia's authorization server (D-034); release timing
+  decided after the library check in Area 4 (incl. CIMD support).
+- **Principals:** each token/device is a distinct client principal recorded in audit logs and
+  revision metadata ("modified by client").
+- **Scope of use:** the same agent tokens authorize REST API calls with identical scopes.
+- **Prohibited:** token passthrough to other services; IdP credentials in agent configuration.
+- **Affects:** FR-AUTH-*, FR-MCP-*, FR-REV-002, NFR-SEC-*, `MCP_SPECIFICATION.md`, `SECURITY.md`.
