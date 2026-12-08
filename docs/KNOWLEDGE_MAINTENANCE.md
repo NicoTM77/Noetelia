@@ -8,6 +8,11 @@
 
 **Blocking questions:** Q-060…Q-063, Q-030 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Relearning after material change: D-030. Feedback flags: D-033.
+- Volatility classes, verification records and queue: D-050.
+
 ## Planned outline
 
 1. Volatility and intervals

@@ -748,3 +748,21 @@ here; changing any of them requires a new entry below.
 
 - **Decision:** Q-058 is resolved by D-016 (persistent volume, content-addressed files, storage
   interface; S3-compatible backend only via later ADR).
+
+### D-050 · 2026-12-08 · Volatility and verification
+
+- **Classes and default verification intervals (configurable):** *stable* 3 years;
+  *slow-changing* 1 year; *evolving* 3 months; *time-sensitive* requires an explicit `valid_until`
+  date (fallback 1 month). Global default for unclassified content: *slow-changing*.
+- **Assignment:** on articles, sections, claims, and learning objectives without content links.
+  Most specific explicit value wins (may be more or less volatile than its parent). Linked
+  objectives derive verification from their content; display shows the most volatile linked value.
+- **Verification records** per unit: timestamp, principal, sources consulted, result
+  (`unchanged` | `revised` | `disputed` | `could_not_verify`), note; next due date derived.
+  Article-level verification may record verification for all inheriting units in one operation.
+- **Creation:** content created with sources counts as verified at creation; without sources it
+  is `unverified` and enters the queue.
+- **Overdue is neutral:** a badge only; no learning-state effect (only material changes, D-030).
+- **Queue (MCP + web):** overdue units, open feedback flags (D-033), broken source links; ordered
+  by overdue degree × importance of dependent objectives × active learning; paginated.
+- **Affects:** FR-MAINT-001…010, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`.
