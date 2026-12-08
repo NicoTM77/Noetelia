@@ -370,3 +370,25 @@ here; changing any of them requires a new entry below.
   immediately (D-020); settings are synchronized to clients so offline computation matches.
 - **No per-objective retention overrides;** importance is the only per-objective lever.
 - **Affects:** FR-LO-005…007, FR-LE-004, FR-SES-004, FR-MOB-014, `LEARNING_ENGINE.md`.
+
+### D-024 · 2026-12-08 · Objective lifecycle and activation rules
+
+- **Objective states:** `dormant` (default on creation; never scheduled), `active` (scheduled;
+  FSRS phases new → learning → review → relearning), `suspended` (user-paused; history kept;
+  excluded), `retired` (obsolete/replaced; history kept; excluded).
+- **Reading state per section:** `not_started` / `in_progress` (set automatically on opening) /
+  `completed` (always explicit user action, per section or whole article). Article reading state
+  is derived from its sections. Reading state and mastery are independent.
+- **Activation:** (1) marking a section `completed` activates dormant objectives linked to it
+  directly or via its claims; (2) explicit activation at any scope (objective, section, article,
+  folder, tag, learning path); (3) multi-article objectives use the **OR rule** — one completed
+  linked section suffices; (4) objectives without article links activate only explicitly;
+  (5) objectives added later to already completed material are **not** auto-activated — the
+  dashboard offers one-click activation (setting may switch to automatic).
+- **Introduction limit:** activated objectives enter a *new* queue; sessions introduce at most
+  N new objectives per day (configurable, default 20), ordered by learning-path/article order,
+  then importance.
+- **No implicit deactivation:** resetting reading state never deactivates; suspension is explicit,
+  also in bulk by scope with a preview of objectives shared with other scopes.
+- **Offline:** reading-state changes are timestamped events; per section the latest change wins.
+- **Affects:** FR-LIFE-001…005, FR-LO-*, FR-SES-*, FR-MOB-015/016, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`.

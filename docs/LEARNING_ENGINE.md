@@ -14,6 +14,7 @@
 - One state per objective, evidence dimensions, stage-dependent representation selection: D-021.
 - Outcome → grade mapping policy v1: D-022.
 - Importance → desired retention, prioritization, max interval: D-023.
+- Objective lifecycle, reading state, activation rules: D-024.
 
 ## Planned outline
 
