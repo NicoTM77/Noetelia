@@ -11,6 +11,7 @@
 ## Approved inputs
 
 - Content format: ADR-0001 (D-012).
+- Sections as first-class entities, editing mapping rules: D-013.
 
 ## Planned outline
 

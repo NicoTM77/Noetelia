@@ -37,7 +37,7 @@
 | **Retention (estimated)** / **Retrievability** | Estimated probability of successful recall at a given time, according to the scheduler model. |
 | **Revision** | Immutable historical snapshot of an entity's content and citations with author/client, timestamp and reason. |
 | **Review** | A learning event that exercises an objective and yields an outcome used by the scheduler. |
-| **Section** | Hierarchical part of an article with title, optional summary and body. [Proposed] First-class entity with stable ID (Q-011). |
+| **Section** | Hierarchical part of an article with title, optional summary and body; first-class entity with stable UUID and own version (D-013). |
 | **Session** | A run of exercises generated from a *session configuration*: scope, eligibility, prioritization, limits. |
 | **Source** | Original material (paper, book, video, website, documentation) from which knowledge is derived. |
 | **Sync** | The protocol by which an offline client downloads content changes and uploads learning events/state. |

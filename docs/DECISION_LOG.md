@@ -183,3 +183,20 @@ here; changing any of them requires a new entry below.
   no raw HTML), validated on every write, and served both as canonical source and as a normalized
   JSON AST with a published schema. Clients render the AST. Details: `adr/0001-article-content-format.md`.
 - **Affects:** FR-KB-003…010, FR-SRC-004/009, FR-EXP-001, FR-MOB-006, NFR-SEC-005, `KNOWLEDGE_MANAGEMENT.md`.
+
+### D-013 · 2026-12-08 · Sections are first-class entities
+
+- **Decision:** An article is an ordered tree of **section** entities. Each section has a stable
+  UUID, parent, position, title, optional summary, body (D-012) and its own version. Section IDs
+  are never derived from heading text and survive renames, reordering and moves (also across
+  articles). An article version is the manifest of its current section versions.
+- **Editing:** the web app offers a whole-article editing view; on save the server maps headings
+  back to existing section IDs (hidden in the editor), creates new sections for new headings and
+  requires explicit confirmation — with reassignment of dependent links — before deleting a
+  section. MCP offers section-level operations and a whole-article replace with the same mapping
+  and confirmation semantics.
+- **Depth:** unlimited in the model; UI guidance recommends ≤ 3 levels.
+- **Consequences:** objective links, reading state, citations, verification, revisions, sync
+  deltas and material-change flags operate per section; concurrent edits of different sections
+  do not conflict.
+- **Affects:** FR-KB-002, FR-KB-008/009, FR-LIFE-002, FR-REV-*, FR-MOB-008/010, `KNOWLEDGE_MANAGEMENT.md`, `DATA_MODEL.md`.
