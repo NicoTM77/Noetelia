@@ -15,6 +15,10 @@
    with status *Accepted* are decisions; *[Proposed]* text is not.
 6. The specification document that owns your task's topic (see the map in `docs/README.md`).
 
+**Precedence on conflict:** the latest applicable owner decision in `docs/DECISION_LOG.md` →
+accepted ADR → requirements/constraints as amended by those decisions → other planning documents.
+The list above is a reading order, not a precedence order.
+
 Do not duplicate specifications in code comments, issues or cards — reference IDs and documents.
 
 ## 2. Rules
@@ -41,12 +45,17 @@ Do not duplicate specifications in code comments, issues or cards — reference 
 
 ## 3. Git and pull requests
 
-Follow `docs/GIT_WORKFLOW.md` (draft; conventions pending approval):
+Follow `docs/GIT_WORKFLOW.md` (approved conventions: D-008, D-057, D-061, D-063, D-079):
 
 - Branch from up-to-date `origin/develop`; PR targets `develop`; never `main`.
 - Never push directly to `develop` or `main`.
 - Work in an isolated worktree per task; never touch another task's worktree or uncommitted changes.
 - Keep PRs small and scoped to one card; reference the card ID and requirement IDs in the PR body.
+- Sign off every commit (DCO `Signed-off-by`, e.g. `git commit -s`); CI checks it (D-063).
+- Every PR is reviewed by the reviewer agent through Kanban (D-061). Changes to paths listed in
+  `CODEOWNERS` additionally require the owner's code-owner review; never approve your own PR.
+- Merge a task PR only after an approved review and green required checks. Never merge release
+  PRs to `main` — the owner merges them (D-079). Never create automated approvals.
 
 ## 4. Definition of done (summary)
 
