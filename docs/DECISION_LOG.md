@@ -685,3 +685,27 @@ here; changing any of them requires a new entry below.
 - **Mobile:** synced content includes extracted search text and language; tokenization rules
   documented; ranking differences vs. server acceptable and documented.
 - **Affects:** FR-SRCH-*, FR-MOB-*, NFR-PERF-*, `ARCHITECTURE.md`, `API_SPECIFICATION.md`, `MCP_SPECIFICATION.md`.
+
+### D-044 · 2026-12-08 · Export tooling
+
+- **Markdown:** generated from stored Noetelia Markdown as **portable CommonMark/GFM** (citations
+  → footnotes + bibliography; internal links → relative links if co-exported, otherwise title
+  text; claim markers → plain text; math kept as `$…$`), delivered as ZIP with media.
+  Optional *lossless* variant preserving Noetelia directives.
+- **PDF** (articles, printable flashcards, worksheets with separate answer sheets, learning
+  paths): server-side HTML from the shared AST renderer with KaTeX rendered server-side, printed
+  by **headless Chromium** (Playwright) with print CSS. Hardening: JavaScript disabled, all
+  network access blocked except export-local resources, private source copies excluded, runs as a
+  background job with time and memory limits.
+- **Rejected:** Typst (TeX→Typst math conversion incomplete), WeasyPrint (Python runtime, math
+  pre-rendering).
+- **Consequence:** application image grows (Chromium headless shell); must be available on
+  amd64 and arm64 (D-010).
+- **Affects:** FR-EXP-*, NFR-SEC-*, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `TECHNOLOGY_EVALUATION.md`.
+
+### D-045 · 2026-12-08 · Citation formatting: citeproc-js under AGPL-3.0-or-later (ADR-0005)
+
+- **Decision:** CSL rendering uses citeproc-js under its AGPL-3.0-or-later option (verified in
+  its `LICENSE`: CPAL-1.0-or-later OR AGPL-3.0-or-later; npm metadata "AGPL-1.0" is inaccurate).
+  Allowed under D-007 by ADR-0005. Fallback: built-in formatter for one or two styles.
+- **Affects:** FR-SRC-*, FR-EXP-*, `CI_CD.md` licence allow-list.
