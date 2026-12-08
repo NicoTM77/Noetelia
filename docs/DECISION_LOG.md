@@ -593,3 +593,28 @@ here; changing any of them requires a new entry below.
 - **Risk:** single-factor login is accepted for private-network deployment; before any exposure
   beyond the private network, a second factor or OIDC should be added (R-017).
 - **Affects:** FR-AUTH-001/006, D-034, NFR-SEC-*, `SECURITY.md`, `DEPLOYMENT.md`, `IMPLEMENTATION_ROADMAP.md`.
+
+### D-037 · 2026-12-08 · Explicit user and principals
+
+- **Decision:** The data model has an explicit `user` and **principals** belonging to it (web
+  sessions, devices, agent tokens). Learning data (events, reading state, settings, session
+  configurations, projections) is keyed by user. Knowledge content is global (no per-user
+  ownership); authorship is recorded per revision as the acting principal. v1 enforces exactly
+  one user; no user management, registration or roles. Multi-user remains out of scope.
+- **Affects:** FR-AUTH-008, `DATA_MODEL.md`, `DOMAIN_MODEL.md`, `SECURITY.md`.
+
+### D-038 · 2026-12-08 · Authorization scopes
+
+- **Scopes:** `knowledge:read`, `knowledge:write` (incl. classifications and verification
+  results), `knowledge:delete` (soft delete, merge, retire — always restorable),
+  `learning:read`, `learning:write` (reviews, reading state, activation/suspension), `admin`
+  (settings, tokens, devices, recovery, permanent purge).
+- **Boundary:** `admin` is never grantable to agent tokens or devices — only interactive owner
+  sessions. Agents cannot mint tokens, escalate scopes or purge data. Agent behavioural autonomy
+  beyond this is governed by agent configuration (B§10.2).
+- **Presets:** mobile device = `knowledge:read`, `learning:read`, `learning:write`; Axiom
+  curator/maintenance = `knowledge:read`, `knowledge:write`, `learning:read`, with
+  `knowledge:delete` optional (off by default).
+- **Enforcement:** every REST/MCP operation declares its required scope; checks are centralized
+  in the application layer shared by all interfaces.
+- **Affects:** FR-AUTH-005/007, FR-MCP-*, NFR-SEC-*, `SECURITY.md`, `MCP_SPECIFICATION.md`, `API_SPECIFICATION.md`.
