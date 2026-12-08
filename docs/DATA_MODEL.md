@@ -87,6 +87,9 @@ p95 server targets at design volume: article load and answer submission <200 ms;
 
 Migrations are forward-only, versioned and committed in Git, applied transactionally at application startup. CI tests both an empty database and upgrade from the previous release schema/data. A PostgreSQL major upgrade has its own documented, tested procedure; do not treat it as an ordinary application migration (D-042; NFR-DEP-006; NFR-UPG-001). Preserve compatible readers for versioned schemas while API v1 is supported; breaking contract changes require major schema/API versioning and changelog updates (D-059).
 
+
+> **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
+
 ## Open points for owner review
 
 - **[Proposed]** The table/column names and division between common revision envelope and typed snapshot tables are logical design proposals; implementation should settle exact names without changing semantics.

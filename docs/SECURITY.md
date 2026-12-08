@@ -264,6 +264,9 @@ No new exception is created for missing absolute refresh expiry, media scanning,
 
 > **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.
 
+
+> **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
+
 ## Open points for owner review
 
 - **[Proposed] SEC-P1:** Approve the exact session idle/absolute expiry, cookie `SameSite`, throttle/backoff, maximum password-length capacity and authorization-server library/configuration. Approved minimums remain unchanged.

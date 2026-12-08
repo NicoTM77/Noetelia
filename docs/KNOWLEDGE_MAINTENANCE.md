@@ -250,6 +250,9 @@ Score = product of the four factors; ties: oldest first, then ID.
 
 Feedback flags close only via `resolve_feedback` (`fixed` / `not_an_issue` / `duplicate`, principal, timestamp). Where earlier sections mark these rules **[Proposed]**, this section supersedes them.
 
+
+> **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
+
 ## Open points for owner review
 
 - **[Proposed] KM-P1:** Approve UTC/calendar-month/year arithmetic, inclusive date-only `valid_until`, missing-date warning/fallback behavior, linked-objective earliest-due aggregation and custom-class ordering.

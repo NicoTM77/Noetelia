@@ -1162,3 +1162,16 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   CSL-JSON (D-015), so style changes never alter data.
 - **Extension:** additional styles by configuration after a per-style licence check.
 - **Affects:** D-015, D-044, D-045, FR-SRC-*, FR-EXP-*, `SOURCE_PROVENANCE.md`, `KNOWLEDGE_MANAGEMENT.md`, `TECHNOLOGY_EVALUATION.md`.
+
+### D-076 · 2026-12-08 · Job queue selection, trash auto-emptying, audit after purge (resolves BR-05…BR-07)
+
+- **Job queue (BR-05):** pg-boss vs. Graphile Worker is chosen during v0.1.0 implementation
+  against fixed criteria — amd64/arm64 support, maintenance activity, transactional enqueue,
+  retry/backoff, scheduled jobs — and documented in `TECHNOLOGY_EVALUATION.md` (D-042 unchanged).
+- **Trash auto-emptying (BR-06):** an owner-configured `admin` policy (default **off**); setting
+  it is the admin authorization; executed by a system job with one audit entry per run; agents
+  can neither change nor trigger it (D-038, D-053).
+- **Audit after purge (BR-07):** the audit log stores identifiers and metadata only, never
+  content; entries survive purges with references marked `purged`; each purge is itself audited
+  (principal, timestamp, object counts, reason) (D-048, D-053).
+- **Affects:** D-042, D-048, D-053, `TECHNOLOGY_EVALUATION.md`, `DATA_MODEL.md`, `SECURITY.md`, `KNOWLEDGE_MAINTENANCE.md`.

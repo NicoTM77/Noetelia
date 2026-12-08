@@ -78,3 +78,5 @@ These are explicitly not settled by the current decisions:
 
 - **[Proposed]** Include an upload malware-scanning step only if a maintained scanner is compatible with D-007, both architectures, and the offline runtime constraint; no approved decision currently mandates it.
 - The version table distinguishes recorded versions from implementation-time pins; no additional package version is approved by this document.
+
+> **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
