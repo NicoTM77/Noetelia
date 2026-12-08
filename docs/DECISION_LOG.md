@@ -1233,3 +1233,18 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   from v0.1.0.
 - **`AGENTS.md` (BR-27):** owner-approved narrow refresh (precedence, review, DCO, CODEOWNERS).
 - **Affects:** D-018, D-057, D-060, D-061, `BASELINE_REVIEW.md`, `IMPLEMENTATION_ROADMAP.md`, `GIT_WORKFLOW.md`, `CI_CD.md`, `RELEASE_MANAGEMENT.md`, `DOMAIN_MODEL.md`, `KNOWLEDGE_MANAGEMENT.md`, `AGENTS.md`.
+
+### D-080 · 2026-12-08 · Section B defaults and implementation authorization
+
+- **Section B (`BASELINE_REVIEW.md`):** the proposed details introduced in the drafts become
+  **adjustable defaults**. Agents may implement them; specification cards (D-079) and code
+  reviews may refine them without a new owner decision. **Still owner-approved:** anything
+  security-relevant, changes to the `spec/` v1 contract after the v0.5.0 freeze (D-068), and
+  dependencies requiring a D-007 licence exception. Where Section A decisions (D-068…D-079)
+  differ, they prevail.
+- **Implementation authorized (ends CON-012 planning phase):** implementation and Kanban/GitHub
+  task creation are authorized per `IMPLEMENTATION_ROADMAP.md` (D-060). Agents work only from
+  assigned Kanban cards; the card list for each milestone is shown to the owner before creation.
+- **Review path:** the PR recording this decision uses the owner-approval path of D-079/BR-26
+  once more (owner approves on GitHub, Axiom merges); D-061 applies to all following PRs.
+- **Affects:** CON-012, D-060, D-061, D-079, `AGENTS.md`, `PROJECT_SCOPE.md`, `README.md`, `docs/README.md`, `BASELINE_REVIEW.md`.

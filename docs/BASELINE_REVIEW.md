@@ -1,6 +1,6 @@
 # Planning baseline owner review — PR #1
 
-> **Status:** Draft for baseline review (2026-12-08). Owner checklist for approving the planning baseline; recommendations below are not decisions or implementation authorization.
+> **Status:** Completed (2026-12-08). Baseline approved and merged (PR #1); Section A decided as D-068…D-079; Section B accepted as adjustable defaults (D-080).
 
 ## Purpose and approval boundary
 
@@ -45,7 +45,9 @@ Items are consolidated by decision, not repeated for each document. “Before”
 | **BR-26** | **Planning-PR reviewer path.** D-061 requires every PR's reviewer-agent review in Kanban, but D-060 defers the implementation board until owner authorization. `GIT_WORKFLOW.md` §5; `PROJECT_MANAGEMENT.md` §3; `IMPLEMENTATION_ROADMAP.md` Step 0. | **Decided → D-079 (2026-12-08).** |
 | **BR-27** | **Protected `AGENTS.md` refresh blocked.** Its source ordering does not state the controlling precedence and its Git guidance still calls approved delivery/review policy pending. The tool denied the protected-file edit; it was not retried or bypassed. `../AGENTS.md` §§1/3; `GIT_WORKFLOW.md` §5; `../CONTRIBUTING.md`. | **Decided → D-079 (2026-12-08).** |
 
-## B. Proposed details introduced in the drafts (approve in bulk unless objected)
+## B. Proposed details introduced in the drafts — accepted as adjustable defaults (D-080)
+
+> **D-080:** the items below are adjustable defaults that agents may implement; specification cards and code reviews may refine them. Security-relevant items, post-freeze `spec/` changes and D-007 licence exceptions still need owner approval. The paragraph below describes the original review boundary.
 
 These are grouped by owning document and section. Section A takes precedence where it names an unresolved value, alternative or scope conflict. Bulk approval means agreement with a design direction and its review obligation, **not** automatic selection of exact values or authorization to implement.
 

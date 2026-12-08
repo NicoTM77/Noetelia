@@ -1,6 +1,6 @@
 # Noetelia documentation
 
-> **Status:** Draft — baseline documentation review. Planning only; no implementation or implementation-task creation is authorized.
+> **Status:** Baseline approved (PR #1, 2026-12-08). Implementation authorized (D-080); agents work only from assigned Kanban cards.
 > **Last updated:** 2026-12-08
 
 This directory is the authoritative specification of Noetelia. Development agents and humans
@@ -28,7 +28,7 @@ Within documents, statements are labelled where ambiguity is possible:
 
 - **[Established]** — taken from the product brief (`docs/source/ORIGINAL_BRIEF.md`); not negotiable without an owner decision.
 - **[Approved]** — decided by the owner during planning; recorded in `DECISION_LOG.md` (`D-nnn`).
-- **[Proposed]** — recommendation by the planning agent; *not* a decision.
+- **[Proposed]** — recommendation by the planning agent; *not* a decision. Exception: proposals listed in Section B of `BASELINE_REVIEW.md` are adjustable defaults (D-080).
 - **[Assumption]** — working assumption that must be confirmed; listed in `OPEN_QUESTIONS.md`.
 - **[Open]** — unresolved; references a `Q-nnn`, `T-nnn` or an explicit open-detail section in the owning draft. The original Q agenda can be decided while specification details remain open.
 
@@ -110,7 +110,7 @@ and detailed design proposals still need review.
 
 ## 4. Documentation workflow
 
-- [Proposed] Planning documents are developed on `docs/*` branches created from `develop` and
+- [Approved, D-008] Planning documents are developed on `docs/*` branches created from `develop` and
   integrated into `develop` via pull request. They never go directly to `main`; they reach
   `main` only as part of a release (B§23.3). See `GIT_WORKFLOW.md`.
 - Every owner decision is appended to `DECISION_LOG.md`; superseded wording in other documents

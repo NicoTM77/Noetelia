@@ -1,8 +1,9 @@
 # Instructions for development agents
 
-> **Project phase: PLANNING.** No implementation is authorized yet (CON-012). Until the owner
-> explicitly authorizes implementation, agents may only work on planning documentation when
-> assigned. This notice will be replaced when the phase changes.
+> **Project phase: IMPLEMENTATION** (authorized 2026-12-08, D-080). Work only from an assigned
+> Kanban card and within its scope. Proposals in Section B of `docs/BASELINE_REVIEW.md` are
+> adjustable defaults you may implement; security-relevant changes, post-freeze `spec/` changes
+> and D-007 licence exceptions still need owner approval.
 
 ## 1. Authoritative sources
 
@@ -12,7 +13,7 @@
    (CON-001) and the **mobile boundary** (CON-003).
 4. `docs/FUNCTIONAL_REQUIREMENTS.md`, `docs/NON_FUNCTIONAL_REQUIREMENTS.md` — requirement IDs.
 5. `docs/DECISION_LOG.md` and `docs/adr/` — approved decisions. Only *Approved* content and ADRs
-   with status *Accepted* are decisions; *[Proposed]* text is not.
+   with status *Accepted* are decisions; *[Proposed]* text is not (except Section B defaults, D-080).
 6. The specification document that owns your task's topic (see the map in `docs/README.md`).
 
 **Precedence on conflict:** the latest applicable owner decision in `docs/DECISION_LOG.md` →
