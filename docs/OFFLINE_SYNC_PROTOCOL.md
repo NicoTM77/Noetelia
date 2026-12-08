@@ -248,3 +248,12 @@ The API wire format, authentication details, schema layout, and test-vector vers
 by `API_SPECIFICATION.md`, `SECURITY.md`, and D-059's `spec/` layout; this document defines the
 sync contract semantics and cross-references those owners rather than duplicating their full
 specifications.
+
+## Forward compatibility and spec-v1 freeze **[Approved, D-068]**
+
+- From v0.5.0, `spec/` v1 receives no breaking changes (authorization flow, sync protocol, event
+  types, content AST, exercise schemas of all eleven types). Later features are additive minor
+  spec versions.
+- Clients **must ignore unknown fields and unknown entity, event and exercise types** they do not
+  support, and must not fail synchronization because of them. This is a binding contract rule
+  and is covered by conformance vectors (`spec/vectors/sync`).

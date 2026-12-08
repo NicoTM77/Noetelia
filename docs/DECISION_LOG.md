@@ -998,7 +998,7 @@ here; changing any of them requires a new entry below.
     accessibility audit, backup/restore drill, operator documentation; release candidate.
 - **Rationale:** highest-risk foundations first (release pipeline, parser); agent content
   creation (0.3) and mobile development (0.5) unblocked early.
-- **Affects:** `IMPLEMENTATION_ROADMAP.md`, `PROJECT_SCOPE.md`, D-028.
+- **Affects:** `IMPLEMENTATION_ROADMAP.md`, `PROJECT_SCOPE.md`, D-028. **Amended by D-068.**
 
 ### D-066 · 2026-12-08 · Sizing assumptions and performance targets
 
@@ -1026,3 +1026,22 @@ here; changing any of them requires a new entry below.
 - **Event retention (Q-095):** raw learning events retained indefinitely; removal only via purge
   (D-053).
 - **Affects:** NFR-ACC-001, NFR-BAK-001, `DEPLOYMENT.md`, `UX_REQUIREMENTS.md`.
+
+### D-068 · 2026-12-08 · Milestone corrections: staged MCP, early write integrity, spec-v1 freeze semantics (amends D-065)
+
+- **Staged MCP (BR-16):** v0.3.0 delivers agent tokens/scopes, D-055 safeguards, resources and
+  authoring guide, and MCP tools for all capabilities existing by then; **objective and exercise
+  authoring** (storage, validation, revisions; wave-1 types) is pulled forward into v0.3.0
+  without scheduling. Learning read tools ship in v0.4.0, path tools in v0.6.0, maintenance tools
+  in v0.7.0. Each milestone's exit criteria include its MCP tools and evaluation tasks; stub tools
+  never count as delivered.
+- **Write integrity (BR-17):** change classes, revisions, revert and safeguards (D-051/D-052)
+  ship with editing in v0.2.0/v0.3.0; learning effects of material changes (D-030) in v0.4.0;
+  verification and maintenance queue remain v0.7.0.
+- **Spec v1 freeze (BR-17):** from v0.5.0 no breaking changes to v1 (auth flow, sync protocol,
+  event types, content AST, exercise schemas of all eleven types); later features are additive
+  minor spec versions; clients must ignore unknown fields and entity/event types (binding
+  forward-compatibility rule in the contract).
+- **Sequencing:** BR-10, BR-11 and BR-12 must be decided before v0.4.0 work starts.
+- **Unchanged:** milestone order, 1.0 scope and post-1.0 items of D-065.
+- **Affects:** D-065, `IMPLEMENTATION_ROADMAP.md`, `MCP_SPECIFICATION.md`, `API_SPECIFICATION.md`, `OFFLINE_SYNC_PROTOCOL.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`, `BASELINE_REVIEW.md`.

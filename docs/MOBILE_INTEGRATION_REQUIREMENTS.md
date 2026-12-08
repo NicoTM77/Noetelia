@@ -79,3 +79,12 @@ their owning drafts before the relevant contract is frozen:
   details, and support/deprecation periods.
 - No conformance vectors, generated contracts or Swift results are claimed complete here.
   Planned verification/release mapping: `REQUIREMENTS_TRACEABILITY.md` §2.
+
+## Forward compatibility and spec-v1 freeze **[Approved, D-068]**
+
+- From v0.5.0, `spec/` v1 receives no breaking changes (authorization flow, sync protocol, event
+  types, content AST, exercise schemas of all eleven types). Later features are additive minor
+  spec versions.
+- Clients **must ignore unknown fields and unknown entity, event and exercise types** they do not
+  support, and must not fail synchronization because of them. This is a binding contract rule
+  and is covered by conformance vectors (`spec/vectors/sync`).
