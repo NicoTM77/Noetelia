@@ -193,6 +193,7 @@
 | FR-MAINT-007 | MUST | A verification queue is retrievable via MCP. |
 | FR-MAINT-008 | MUST | Verification outcomes (e.g. verified unchanged, revised, disputed) can be recorded via MCP with sources. |
 | FR-MAINT-009 | MUST | Noetelia performs no AI-driven verification and executes no agent workflows. |
+| FR-MAINT-010 | SHOULD | The user can attach feedback flags ("exercise wrong/unclear", "content possibly outdated", optional note) to content and exercises from any client, including offline mobile; open flags appear in the maintenance queue exposed via MCP. Source: owner decision D-033. |
 
 ## REV — Revision management (Src B§9.2, §13; Spec `KNOWLEDGE_MAINTENANCE.md`)
 

@@ -520,3 +520,24 @@ here; changing any of them requires a new entry below.
   occurrence time per objective with plausibility checks. No maximum offline period. Sync
   engines rejected (licence/maintenance/Swift support). Details: `adr/0003-sync-architecture.md`.
 - **Affects:** FR-MOB-*, NFR-REL-*, NFR-CONS-001, `OFFLINE_SYNC_PROTOCOL.md`, `API_SPECIFICATION.md`, `DATA_MODEL.md`.
+
+### D-033 · 2026-12-08 · Client-writable data (API v1) and conflict rules
+
+- **Append-only events (no conflicts; deduplicated by UUID):** reviews (incl. guessed flag,
+  practice-only flag, response time); session start/end/summary; relearn marks; **feedback
+  flags** ("exercise wrong/unclear", "content possibly outdated", optional note) — these feed the
+  maintenance queue exposed via MCP (Area 5).
+- **Registers, latest occurrence time wins:** reading state per section; objective
+  activate/suspend/resume. Server-terminal states (e.g. `retired`) cannot be overridden by
+  clients; such events are stored without effect.
+- **Mutable records, latest change wins per record (deletion beats older edits):** saved session
+  configurations.
+- **Device-local (also stored server-side per device):** sync selection.
+- **Web/MCP only in API v1 (read-only on clients):** content and exercises, importance and
+  volatility, learning settings, relationships, tags, learning paths. Extensions via API
+  versioning policy.
+- **Push result per event:** `accepted` | `duplicate` | `accepted_not_applied` (reason, e.g.
+  entity deleted, objective retired, version superseded) | `rejected` (validation error; client
+  must surface and retain). Events are never silently dropped.
+- **New requirement:** FR-MAINT feedback flags (to be added to `FUNCTIONAL_REQUIREMENTS.md`, Should).
+- **Affects:** FR-MOB-*, FR-MAINT-*, `OFFLINE_SYNC_PROTOCOL.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
