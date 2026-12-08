@@ -1,0 +1,103 @@
+{
+  "id": "multiple-errors",
+  "title": "One error per construct, reported in source order",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "heading_not_allowed",
+        "rule": "NMD-E006",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 8,
+            "offset": 7
+          }
+        }
+      },
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 7,
+            "offset": 15
+          },
+          "end": {
+            "line": 3,
+            "column": 8,
+            "offset": 16
+          }
+        }
+      },
+      {
+        "code": "markdown_image_not_allowed",
+        "rule": "NMD-E008",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 16,
+            "offset": 24
+          },
+          "end": {
+            "line": 3,
+            "column": 47,
+            "offset": 55
+          }
+        }
+      },
+      {
+        "code": "unknown_directive",
+        "rule": "NMD-E018",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 52,
+            "offset": 60
+          },
+          "end": {
+            "line": 3,
+            "column": 56,
+            "offset": 64
+          }
+        },
+        "details": {
+          "directive": "foo"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 68,
+            "offset": 76
+          },
+          "end": {
+            "line": 3,
+            "column": 72,
+            "offset": 80
+          }
+        },
+        "details": {
+          "reason": "relative"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

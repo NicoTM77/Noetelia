@@ -1,0 +1,181 @@
+{
+  "id": "links",
+  "title": "External, mailto, autolink and internal noetelia: links",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "FR-KB-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "External "
+            },
+            {
+              "type": "link",
+              "url": "https://example.org/path?q=1#top",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "site"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": ", mail "
+            },
+            {
+              "type": "link",
+              "url": "mailto:me@example.org",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "me"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": ", autolinks "
+            },
+            {
+              "type": "link",
+              "url": "https://example.org",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "https://example.org"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "link",
+              "url": "mailto:me@example.org",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "me@example.org"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Internal: "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "article",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "A"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "section",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "S"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "objective",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-0b1000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "O"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "source",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Src"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "path",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-a71000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "P"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

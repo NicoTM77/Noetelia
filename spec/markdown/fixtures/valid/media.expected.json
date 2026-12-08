@@ -1,0 +1,80 @@
+{
+  "id": "media",
+  "title": "Image, decorative image, audio, local and external video",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "D-016",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "image",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001",
+          "alt": "A diagram of the water cycle",
+          "decorative": false,
+          "caption": [
+            {
+              "type": "text",
+              "value": "Figure 1: The water cycle."
+            }
+          ],
+          "attribution": null,
+          "licence": null
+        },
+        {
+          "type": "image",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000002",
+          "alt": null,
+          "decorative": true,
+          "caption": [],
+          "attribution": "Photo: A. Author",
+          "licence": "CC BY 4.0"
+        },
+        {
+          "type": "audio",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000003",
+          "title": "Pronunciation",
+          "caption": []
+        },
+        {
+          "type": "video",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000004",
+          "url": null,
+          "title": "Lab demonstration",
+          "caption": [
+            {
+              "type": "text",
+              "value": "Local video with "
+            },
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "caption"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "video",
+          "media_id": null,
+          "url": "https://www.youtube-nocookie.com/embed/abc123",
+          "title": "Lecture recording",
+          "caption": []
+        }
+      ]
+    }
+  }
+}

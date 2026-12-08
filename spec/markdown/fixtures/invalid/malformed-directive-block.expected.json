@@ -1,0 +1,74 @@
+{
+  "id": "malformed-directive-block",
+  "title": "Trailing content, stray closing fence, fence not shorter than its parent",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "malformed_directive",
+        "rule": "NMD-E019",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 8,
+            "offset": 7
+          }
+        },
+        "details": {
+          "reason": "trailing_content"
+        }
+      },
+      {
+        "code": "malformed_directive",
+        "rule": "NMD-E019",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 75
+          },
+          "end": {
+            "line": 3,
+            "column": 4,
+            "offset": 78
+          }
+        },
+        "details": {
+          "reason": "stray_fence"
+        }
+      },
+      {
+        "code": "malformed_directive",
+        "rule": "NMD-E019",
+        "location": {
+          "start": {
+            "line": 6,
+            "column": 1,
+            "offset": 102
+          },
+          "end": {
+            "line": 6,
+            "column": 11,
+            "offset": 112
+          }
+        },
+        "details": {
+          "reason": "fence_length"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

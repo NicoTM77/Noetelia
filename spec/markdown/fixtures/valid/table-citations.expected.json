@@ -1,0 +1,153 @@
+{
+  "id": "table-citations",
+  "title": "Citations in table cells: bare and wrapped, anchored inside the cell",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "table",
+          "align": [
+            null,
+            null
+          ],
+          "children": [
+            {
+              "type": "table_row",
+              "header": true,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Statement"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Remark"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Water is wet."
+                    },
+                    {
+                      "type": "citation",
+                      "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+                      "kind": "paraphrase",
+                      "stance": "supports",
+                      "sources": [
+                        {
+                          "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                          "locator": null
+                        }
+                      ],
+                      "passage": null,
+                      "note": null,
+                      "target": {
+                        "type": "section"
+                      },
+                      "anchor": {
+                        "start": 0,
+                        "end": 1
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Own text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A "
+                    },
+                    {
+                      "type": "text",
+                      "value": "wrapped words"
+                    },
+                    {
+                      "type": "citation",
+                      "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000002",
+                      "kind": "paraphrase",
+                      "stance": "supports",
+                      "sources": [
+                        {
+                          "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                          "locator": {
+                            "table": "2"
+                          }
+                        }
+                      ],
+                      "passage": null,
+                      "note": null,
+                      "target": {
+                        "type": "section"
+                      },
+                      "anchor": {
+                        "start": 1,
+                        "end": 2
+                      }
+                    },
+                    {
+                      "type": "text",
+                      "value": " here"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

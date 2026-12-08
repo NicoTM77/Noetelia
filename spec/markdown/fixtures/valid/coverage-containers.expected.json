@@ -1,0 +1,272 @@
+{
+  "id": "coverage-containers",
+  "title": "Coverage through blockquote, list, callout, details, claim container and table",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009",
+    "BR-24"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Quoted one."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Quoted two."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "citation_block",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+          "kind": "quote",
+          "stance": "supports",
+          "sources": [
+            {
+              "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+              "locator": null
+            }
+          ],
+          "passage": "p",
+          "note": null,
+          "target": {
+            "type": "section"
+          },
+          "anchor": {
+            "start": 0,
+            "end": 1
+          }
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "start": null,
+          "tight": true,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "List item one."
+                    },
+                    {
+                      "type": "citation",
+                      "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000002",
+                      "kind": "paraphrase",
+                      "stance": "supports",
+                      "sources": [
+                        {
+                          "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                          "locator": null
+                        }
+                      ],
+                      "passage": null,
+                      "note": null,
+                      "target": {
+                        "type": "section"
+                      },
+                      "anchor": {
+                        "start": 0,
+                        "end": 1
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "List item two."
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "List item three."
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "kind": "note",
+          "title": [],
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Callout paragraph."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "details",
+          "summary": [
+            {
+              "type": "text",
+              "value": "Summary text"
+            }
+          ],
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Details paragraph."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "claim_block",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000001",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Claim paragraph A."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Claim paragraph B."
+                }
+              ]
+            },
+            {
+              "type": "citation_block",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000003",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000002",
+                  "locator": null
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "claim",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000001"
+              },
+              "anchor": {
+                "start": 1,
+                "end": 2
+              }
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "align": [
+            null
+          ],
+          "children": [
+            {
+              "type": "table_row",
+              "header": true,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Cell text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "More text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001",
+          "alt": "Alt words",
+          "decorative": false,
+          "caption": [
+            {
+              "type": "text",
+              "value": "Caption words"
+            }
+          ],
+          "attribution": null,
+          "licence": null
+        }
+      ]
+    }
+  }
+}

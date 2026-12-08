@@ -1,0 +1,126 @@
+{
+  "id": "coverage-no-prose",
+  "title": "Only non-prose content: nothing is eligible",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009",
+    "BR-24"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "code_block",
+          "lang": "js",
+          "value": "const a = 1;"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "code",
+              "value": "only code"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "math_inline",
+              "tex": "x"
+            },
+            {
+              "type": "text",
+              "value": " + "
+            },
+            {
+              "type": "math_inline",
+              "tex": "y"
+            },
+            {
+              "type": "text",
+              "value": " = "
+            },
+            {
+              "type": "math_inline",
+              "tex": "z"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "…"
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "align": [
+            null
+          ],
+          "children": [
+            {
+              "type": "table_row",
+              "header": true,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "A"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "b"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001",
+          "alt": "Alt",
+          "decorative": false,
+          "caption": [
+            {
+              "type": "text",
+              "value": "Caption"
+            }
+          ],
+          "attribution": null,
+          "licence": null
+        },
+        {
+          "type": "thematic_break"
+        }
+      ]
+    }
+  }
+}

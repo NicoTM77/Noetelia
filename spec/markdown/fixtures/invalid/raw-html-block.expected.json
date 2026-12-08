@@ -1,0 +1,65 @@
+{
+  "id": "raw-html-block",
+  "title": "Block-level HTML, comments and closing tags",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 2,
+            "offset": 1
+          }
+        }
+      },
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 12
+          },
+          "end": {
+            "line": 3,
+            "column": 2,
+            "offset": 13
+          }
+        }
+      },
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 4,
+            "column": 1,
+            "offset": 29
+          },
+          "end": {
+            "line": 4,
+            "column": 2,
+            "offset": 30
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

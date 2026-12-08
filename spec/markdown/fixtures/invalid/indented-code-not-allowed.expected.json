@@ -1,0 +1,33 @@
+{
+  "id": "indented-code-not-allowed",
+  "title": "Indented code blocks are disabled",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "indented_code_not_allowed",
+        "rule": "NMD-E007",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 5,
+            "offset": 11
+          },
+          "end": {
+            "line": 3,
+            "column": 18,
+            "offset": 24
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

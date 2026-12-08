@@ -1,0 +1,94 @@
+{
+  "id": "invalid-internal-link",
+  "title": "Malformed noetelia: references",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "FR-KB-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "invalid_internal_link",
+        "rule": "NMD-E013",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 5,
+            "offset": 4
+          },
+          "end": {
+            "line": 1,
+            "column": 32,
+            "offset": 31
+          }
+        },
+        "details": {
+          "reason": "invalid_id"
+        }
+      },
+      {
+        "code": "invalid_internal_link",
+        "rule": "NMD-E013",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 5,
+            "offset": 38
+          },
+          "end": {
+            "line": 3,
+            "column": 57,
+            "offset": 90
+          }
+        },
+        "details": {
+          "reason": "unknown_kind"
+        }
+      },
+      {
+        "code": "invalid_internal_link",
+        "rule": "NMD-E013",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 5,
+            "offset": 97
+          },
+          "end": {
+            "line": 5,
+            "column": 62,
+            "offset": 154
+          }
+        },
+        "details": {
+          "reason": "unexpected_suffix"
+        }
+      },
+      {
+        "code": "invalid_internal_link",
+        "rule": "NMD-E013",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 5,
+            "offset": 161
+          },
+          "end": {
+            "line": 7,
+            "column": 58,
+            "offset": 214
+          }
+        },
+        "details": {
+          "reason": "invalid_id"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

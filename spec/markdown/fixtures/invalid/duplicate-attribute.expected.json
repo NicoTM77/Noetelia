@@ -1,0 +1,57 @@
+{
+  "id": "duplicate-attribute",
+  "title": "An attribute given twice",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "duplicate_attribute",
+        "rule": "NMD-E025",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 52,
+            "offset": 51
+          },
+          "end": {
+            "line": 1,
+            "column": 94,
+            "offset": 93
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "duplicate_attribute",
+        "rule": "NMD-E025",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 51,
+            "offset": 154
+          },
+          "end": {
+            "line": 3,
+            "column": 90,
+            "offset": 193
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "id"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

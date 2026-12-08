@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/source-pins.schema.json",
+  "title": "Pinned source revisions of a content revision (dialect 1.x)",
+  "description": "`source_pins` stored with every section (and later objective/exercise) revision snapshot that contains citations (D-052). Sorted ascending by source_id, unique per source_id. Spec: spec/markdown/provenance-1.md §4.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "source_id": {
+        "$ref": "citation.schema.json#/$defs/uuid7"
+      },
+      "source_revision_id": {
+        "$ref": "citation.schema.json#/$defs/uuid7"
+      }
+    },
+    "required": [
+      "source_id",
+      "source_revision_id"
+    ]
+  },
+  "uniqueItems": true
+}
