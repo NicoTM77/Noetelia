@@ -555,7 +555,7 @@ here; changing any of them requires a new entry below.
 - **Implementation constraint:** a mature, standards-conformant OAuth/OIDC server library (choice
   in Area 4); no hand-rolled token cryptography. Same credential subsystem serves agent
   credentials (D-035; Q-045 resolved).
-- **Affects:** FR-AUTH-*, FR-MOB-*, NFR-SEC-*, `SECURITY.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
+- **Affects:** FR-AUTH-*, FR-MOB-*, NFR-SEC-*, `SECURITY.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`. **Amended by D-072** (absolute lifetime).
 
 ### D-035 · 2026-12-08 · MCP and agent authentication
 
@@ -1109,3 +1109,12 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Mastery display (D-027):** "recent" = last 90 days; "repeated lapses" = ≥ 2 lapses within 30 days.
 - **Owner judgement (no external standard):** representation thresholds and importance weights.
 - **Affects:** D-020…D-029, FR-ENG-*, FR-SES-*, FR-EX-*, FR-EVAL-*, FR-DASH-*, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `TESTING_STRATEGY.md`, `spec/vectors/`.
+
+### D-072 · 2026-12-08 · Absolute lifetime of device refresh tokens (amends D-034; resolves BR-01)
+
+- **Decision:** device refresh-token families have an **absolute lifetime of 365 days**
+  (configurable 30–730) in addition to the 180-day idle expiry (D-034); required by the
+  ASVS 5.0.0 baseline (D-039). Clients show a notice 14 days before expiry; re-authentication uses
+  the system-browser flow. Expiry never discards offline events (queued events sync after
+  re-authentication). Agent tokens (D-035) unchanged (optional per-token expiry).
+- **Affects:** D-034, `SECURITY.md`, `API_SPECIFICATION.md`, `OFFLINE_SYNC_PROTOCOL.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.

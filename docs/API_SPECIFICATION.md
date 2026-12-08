@@ -140,3 +140,5 @@ The document is a baseline review draft, not an implementation contract. Owner a
 - `docs/adr/0003-sync-architecture.md` — approved synchronization architecture.
 - `docs/SECURITY.md`, `docs/OFFLINE_SYNC_PROTOCOL.md`, `docs/RELEASE_MANAGEMENT.md`, `docs/MOBILE_INTEGRATION_REQUIREMENTS.md` — owning detailed contracts and integration obligations.
 - `spec/README.md` — approved machine-readable contract layout and licensing.
+
+> **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.

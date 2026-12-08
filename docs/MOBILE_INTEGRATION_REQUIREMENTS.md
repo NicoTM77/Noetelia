@@ -88,3 +88,5 @@ their owning drafts before the relevant contract is frozen:
 - Clients **must ignore unknown fields and unknown entity, event and exercise types** they do not
   support, and must not fail synchronization because of them. This is a binding contract rule
   and is covered by conformance vectors (`spec/vectors/sync`).
+
+> **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.

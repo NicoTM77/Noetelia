@@ -261,6 +261,9 @@ No new exception is created for missing absolute refresh expiry, media scanning,
 | API9:2023 Improper Inventory Management | Versioned REST/sync/MCP schemas committed, drift/break detection, no undocumented administrative or deprecated surface | SEC-C04/08; CI contract/route inventory review (D-059) |
 | API10:2023 Unsafe Consumption of APIs | Source/provider/OIDC metadata and returned data remain untrusted; validate/schema-bound external input and reject wrong resource/issuer where applicable | SEC-C01/04/10; malformed external-response fixtures/manual integration review |
 
+
+> **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.
+
 ## Open points for owner review
 
 - **[Proposed] SEC-P1:** Approve the exact session idle/absolute expiry, cookie `SameSite`, throttle/backoff, maximum password-length capacity and authorization-server library/configuration. Approved minimums remain unchanged.
