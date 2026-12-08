@@ -912,3 +912,19 @@ here; changing any of them requires a new entry below.
 - **Reproducibility:** digest-pinned base images (bot-updated), frozen lockfile,
   `SOURCE_DATE_EPOCH` derived from the commit.
 - **Affects:** `CI_CD.md`, `SECURITY.md`, `GIT_WORKFLOW.md` (S-13), `RELEASE_MANAGEMENT.md`.
+
+### D-059 · 2026-12-08 · `spec/` contract layout
+
+- **Layout:** `spec/openapi/` (REST incl. sync, `v1.yaml`); `spec/schemas/` (JSON Schema
+  2020-12: `content/`, `exercises/`, `events/`, `sync/`); `spec/markdown/` (dialect specification
+  and input→AST fixtures); `spec/vectors/` (`fsrs/`, `grading/`, `scheduling/`, `sync/`);
+  `spec/mcp/` (generated tool schemas, documentation); `spec/CHANGELOG.md` (contract changes).
+- **Source of truth:** OpenAPI and JSON Schemas generated from TypeBox definitions and committed;
+  CI drift check fails on divergence. Fixtures and test vectors are hand-maintained references
+  for server and clients.
+- **Versioning:** stable `$id` per schema including major version (URI base decided later);
+  exercise and event types versioned individually; breaking changes require a new major and
+  retention of the old one while API v1 is supported; CI breaking-change detection against the
+  last release.
+- **Consumption:** the mobile project pins a released spec version and runs the same vectors.
+- **Affects:** `spec/README.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`, `CI_CD.md`, `TESTING_STRATEGY.md`.

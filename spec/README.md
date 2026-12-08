@@ -3,7 +3,9 @@
 This directory will hold the machine-readable contracts that independent clients (in particular
 the separate native mobile companion) implement against: OpenAPI documents, JSON Schemas for
 content, exercises, learning events and session configurations, and language-independent test
-vectors. Layout: to be decided (Q-076). Specifications in prose live in `../docs/`.
+vectors. Layout (D-059): `openapi/`, `schemas/{content,exercises,events,sync}/`, `markdown/`,
+`vectors/{fsrs,grading,scheduling,sync}/`, `mcp/`, `CHANGELOG.md`. OpenAPI and JSON Schemas are
+generated from the code and drift-checked in CI; fixtures and vectors are hand-maintained. Specifications in prose live in `../docs/`.
 
 ## Licence
 
