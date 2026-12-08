@@ -230,6 +230,26 @@ The same maintenance capabilities remain available in the web app with no Axiom 
 
 These are specified tests/reviews, not executed product tests. Conformance fixtures and PR/release gates are owned by `TESTING_STRATEGY.md`.
 
+
+## Queue priority and verification outcomes **[Approved, D-074]**
+
+| Factor | Values |
+|---|---|
+| Type weight | open feedback flag 3 · unverified 2 · broken source link 1.5 · verification due 1 |
+| Urgency | overdue: 1 + days overdue ÷ interval (max 5); otherwise 1 |
+| Importance | highest dependent-objective weight (1.5 / 1.0 / 0.6); 1.0 without dependents |
+| Activity | 1.5 if a dependent objective is actively learned; otherwise 1.0 |
+
+Score = product of the four factors; ties: oldest first, then ID.
+
+| Outcome | Effect |
+|---|---|
+| `unchanged`, `revised` | Verification clock reset (next due = now + class interval) |
+| `disputed` | Remains queued with "disputed" marker; learner-visible notice; no learning-state effect; re-check after 30 days |
+| `could_not_verify` | Retry after 7 days; after 3 consecutive failures flagged "needs owner attention" |
+
+Feedback flags close only via `resolve_feedback` (`fixed` / `not_an_issue` / `duplicate`, principal, timestamp). Where earlier sections mark these rules **[Proposed]**, this section supersedes them.
+
 ## Open points for owner review
 
 - **[Proposed] KM-P1:** Approve UTC/calendar-month/year arithmetic, inclusive date-only `valid_until`, missing-date warning/fallback behavior, linked-objective earliest-due aggregation and custom-class ordering.

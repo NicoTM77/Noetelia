@@ -1134,3 +1134,20 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   recommendation, operator choice).
 - **Private source copies** are included in backups; they are excluded only from exports (D-044).
 - **Affects:** D-016, D-067, NFR-BAK-001, `DEPLOYMENT.md`, `DATA_MODEL.md`, `SECURITY.md`, `TESTING_STRATEGY.md`.
+
+### D-074 · 2026-12-08 · Maintenance-queue priority and verification outcomes (refines D-050; resolves BR-03)
+
+- **Score** = type weight × urgency × importance × activity (no factor can be zero):
+  type weight — open feedback flag 3, unverified (no sources) 2, broken source link 1.5,
+  verification due 1; urgency — overdue items 1 + days overdue ÷ interval (max 5), else 1;
+  importance — highest D-071 weight among dependent objectives (1.5 / 1.0 / 0.6), 1.0 without
+  dependents; activity — 1.5 if a dependent objective is actively learned, else 1.0.
+  Ties: oldest first, then ID.
+- **Outcomes:** `unchanged`/`revised` reset the verification clock (next due = now + class
+  interval); `disputed` stays queued with a "disputed" marker, a learner-visible notice on the
+  article/objectives (no learning-state effect) and a 30-day re-check; `could_not_verify`
+  retries after 7 days and after 3 consecutive failures is flagged "needs owner attention" in
+  the web UI. Only `unchanged`/`revised` advance the clock.
+- **Feedback flags** close only via explicit `resolve_feedback` with outcome `fixed` |
+  `not_an_issue` | `duplicate`, principal and timestamp; flag text retained in history.
+- **Affects:** D-033, D-050, FR-MAINT-*, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`, `UX_REQUIREMENTS.md`.
