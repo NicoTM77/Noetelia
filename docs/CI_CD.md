@@ -62,7 +62,7 @@ matches, so renaming a job without updating the rulesets leaves the PR blocked.
 | `Licence check` | `policy.yml` / `licence-check` | `scripts/check-licenses.js`: production dependencies must be on the D-007 allow-list; `citeproc` is the only exception (D-045, ADR-0005). Development-only tooling is not checked (D-007) | D-007, D-045, NFR-SEC-007 |
 | `Dependency audit` | `policy.yml` / `dependency-audit` | `pnpm audit --prod --audit-level high`. Reads the live advisory database, so it can turn red on an unchanged commit when a new advisory is published: update or assess the dependency | D-058, PRC-CI-002 |
 | `Dependency review` | `policy.yml` / `dependency-review` | `actions/dependency-review-action` on PRs: fails on newly introduced dependencies with high/critical advisories (runtime and development scope). Licences are left to `Licence check`. Skipped (not required) on pushes | D-058, NFR-SEC-007 |
-| `DCO sign-off` | `policy.yml` / `dco` | `scripts/check-dco.sh`: every non-merge commit of the PR needs a `Signed-off-by:` trailer matching its author e-mail; planning history up to the D-080 commit is exempt; merge commits are not checked | D-063, PRC-GIT-* |
+| `DCO sign-off` | `policy.yml` / `dco` | `scripts/check-dco.sh`: every non-merge commit of the PR needs a `Signed-off-by:` trailer matching its author e-mail; planning history up to the D-080 commit and the individually listed commit in the script are exempt (see "DCO on squash and release PRs" below); merge commits are not checked | D-063, PRC-GIT-* |
 | `Source branch` | `policy.yml` / `source-branch` | PRs into `main` must come from `develop` or `hotfix/*` of this repository; PRs into `develop` pass | D-008, PRC-GIT-001 |
 | `Workflow analysis` | `policy.yml` / `workflow-analysis` | zizmor (hash-locked by `zizmor-action`) over `.github/`, findings fail the job; configuration in `.github/zizmor.yml` | D-058 |
 
@@ -70,6 +70,31 @@ matches, so renaming a job without updating the rulesets leaves the PR blocked.
 (`Source branch` passes trivially for `develop`, so one list serves both rulesets). The owner
 applies them (D-005); this repository change does not alter any ruleset. Per D-008 and
 `GIT_WORKFLOW.md` §5, require them only now that they exist and report.
+
+**DCO on squash and release PRs.** The `DCO sign-off` job runs on pull requests only. A task PR
+is checked commit by commit (D-063). A release PR (`develop` → `main`) or hotfix PR re-checks the
+range `main..develop`, which contains the squash commits already merged to `develop`; their
+author is the GitHub App bot and their `Signed-off-by:` trailer is typed by whoever merges. The
+rule is the same as for any commit: the trailer e-mail must equal the author e-mail. Squash
+merges therefore keep a matching sign-off by using this exact trailer in the squash message body
+(`gh pr merge --squash --body …`, last paragraph):
+
+```
+Signed-off-by: axiom-hermes-agent[bot] <348340010+axiom-hermes-agent[bot]@users.noreply.github.com>
+```
+
+One earlier squash commit, `91506a2` (PR #16, v0.1-6), was merged with
+`axiom-hermes-agent@users.noreply.github.com` instead and cannot be rewritten on `develop`
+(D-057/D-008). Without a remedy the first release PR could never pass this check, so
+`scripts/check-dco.sh` carries an exemption list (`DCO_EXEMPT_COMMITS`) holding exactly that full
+40-character SHA. The list is deliberately not a pattern or an e-mail allow-list: a SHA names one
+immutable commit, so it excuses no other and no future commit, and contribution PRs are checked
+exactly as before. The script prints every exempted commit (`exempt …`) and counts it in its
+summary. `scripts/` is not a code-owned path, so a new entry is only protected by ordinary PR review:
+reviewers must reject any entry other than an already-merged, unrewritable commit, and never
+accept commits of an open PR (fix their sign-off instead). Verified with
+`scripts/check-dco.sh origin/main origin/develop` (exit 0, 5 checked, 1 exempt) and by the
+`scripts/check-dco.test.js` regression for a release-shaped range with a mismatched squash commit.
 
 **Fail-closed behaviour:** every gate exits non-zero on violation, `scripts/check-dco.sh` also
 fails on an unusable commit range, and the licence check fails on unparsable or missing licence
