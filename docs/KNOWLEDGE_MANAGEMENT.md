@@ -1,29 +1,66 @@
 # Knowledge management
 
-> **Status:** Not started — placeholder declaring ownership. Do not implement from this document.
+> **Status:** Draft for baseline review (2026-12-08)
 
-**Owns:** Articles and sections, content format and rendering, internal links, media, folders, tags, relationships, knowledge graph, learning paths, search, export.
+**Owns:** Article content, sections, media, organization, relationships, graph, learning paths, search and export.
 
 **Requirements in scope:** FR-KB-*, FR-ORG-*, FR-GRAPH-*, FR-PATH-*, FR-SRCH-*, FR-EXP-*
 
-**Blocking questions:** Q-010, Q-011, Q-014…Q-017, Q-031, Q-053, Q-054 (see `OPEN_QUESTIONS.md`)
+## 1. Canonical content format
 
-## Approved inputs
+**[Approved, D-012; ADR-0001]** Canonical editable article content is Noetelia Markdown: a documented Markdown dialect parsed into a normalized AST. The same shared parser/renderer serves browser and server (D-040). Content is not stored as arbitrary rendered HTML. Dialect syntax supports common Markdown plus structured directives for claims, citations, internal links, and media; exact grammar, AST schemas and fixtures live under `spec/markdown/` and `spec/schemas/` (D-059).
 
-- Content format: ADR-0001 (D-012).
-- Sections as first-class entities, editing mapping rules: D-013.
-- Media and attachments: D-016.
-- Folder membership (home folder + cross-listings): D-017.
-- Tags, relationship types, backlinks: D-018.
-- Web editing experience (source editor + live preview): D-019.
+Portable export produces CommonMark/GFM; optional lossless export preserves Noetelia directives (D-044). Render untrusted content safely: no script execution, sanitized HTML, controlled media embeds (NFR-SEC-005).
 
-## Planned outline
+## 2. Articles, sections and stable references
 
-1. Content format specification
-2. Sections and stable references
-3. Media
-4. Organization
-5. Relationships and graph
-6. Learning paths
-7. Search
-8. Export
+An article has stable UUID, title, description, article-level TL;DR, content language, one home folder, optional cross-listings, ordered section tree, revision history and attached knowledge links. Sections are first-class entities with stable UUID, stable in-document key, parent/position, title, optional summary and body. A section can contain nested subsections, claims, citations, internal links and media references. Reordering/moving sections does not change IDs; IDs are never derived from titles or position (D-013; FR-KB-001…009).
+
+Support progressive reading: article TL;DR, section summaries and detailed body are distinct fields/rendering levels (FR-KB-007). A section can be targeted by objectives, citations and reading state. Article reading state derives from section states; completion is explicit, opening sets in progress; learning/mastery is independent (D-024).
+
+### Editing
+
+**[Approved, D-019]** Initial web editing is a source editor for Noetelia Markdown with live AST preview using reading-mode renderer; inline server validation; assistive pickers for links, citations/sources, claims, media and directives; section outline with hidden stable IDs. WYSIWYG is not initial release; any later WYSIWYG must be ADR-approved and losslessly round-trip the dialect. Web/MCP writes use optimistic concurrency (`expected_revision`); stale writes return conflict and current version (NFR-INT-003; D-054).
+
+## 3. Claims, links and media
+
+Claims are optional, explicitly marked factual statements in section bodies with stable IDs. Claim markers connect authored text to separate claim metadata; editing prose does not create claims implicitly. Claim provenance, verification, volatility, and objective links are governed by `SOURCE_PROVENANCE.md` and `KNOWLEDGE_MAINTENANCE.md` (D-014).
+
+Internal `noetelia:` references support articles, sections, objectives, sources and paths (FR-KB-005). Resolve IDs, never titles; broken references are detectable and reportable. Citation syntax and rendering rules are specified in `SOURCE_PROVENANCE.md`.
+
+**[Approved, D-016/D-049]** Media files are stored on a persistent volume via a storage abstraction, content-addressed by digest; an S3-compatible backend requires a later ADR. Validate type/size, store and serve as non-executable content. A media reference records whether local/offline-available or external. External video embeds use a click-to-load facade and provider allow-list; opening a third-party resource is an explicit user action. Do not fetch or mirror external media automatically. Private source copies are not ordinary article media and are excluded from export (D-044).
+
+## 4. Folders and tags
+
+**[Approved, D-017]** Folders are arbitrarily nested. Every article has exactly one home folder; optional cross-listings provide placement in multiple contexts without duplicating article content or learning progress. Folder filters include descendants. Cross-listed content appears in each listing, while home-folder identity remains singular.
+
+**[Approved, D-018]** Tags are flat cross-cutting labels; support canonical names, aliases and tag similarity. Tag inheritance is defined through folder membership/ancestry for filtering; explicit assignments remain distinguishable from inherited matches. Tags may classify supported knowledge entities (articles, sections, objectives, sources, paths as applicable); do not duplicate content. Alias resolution maps to one canonical tag. Tags/folder hierarchy and aliases are audit-logged; tags are not revision-snapshotted (D-048/D-052).
+
+## 5. Typed relationships and graph
+
+Explicit typed relationships link suitable knowledge entities. Built-ins: `prerequisite_of` (strength `essential` or `helpful`), `followed_by`, `related_to`, `contrasts_with`, `references`, `disputes` (claims), `specializes`, `part_of`; direction and inverse presentation are type-defined. User-defined types are display/filter only and carry no algorithmic meaning; clients may ignore them. Internal links produce derived backlinks/mentions displayed as a separate graph layer, not stored as explicit semantic edges (D-018).
+
+Relationship invariants (D-031): unique per ordered source/target/type; no self-loops. `essential` prerequisite, `specializes` and `part_of` must be acyclic; reject write with cycle and suggested alternative relationship. `helpful` prerequisite cycles are allowed; algorithms condense strongly connected components and order deterministically. Cycle tests operate on linked entities, not containment hierarchy.
+
+**[Approved, D-046]** Graph retrieval is bounded. Request includes start node, depth (default 1–2), filters (type, folder/tag, mastery, entity type) and node limit (default 150); expand incrementally. Never load/render entire graph by default. Views include node-centered exploration, prerequisite tree with gaps/unsatisfied prerequisites, learning-path view and optional backlink layer. Web visualization uses Cytoscape.js; provide equivalent structured list/tree view with same filters for accessibility. Graph nodes may show evidence-based mastery/progress; do not imply cognitive certainty (D-027).
+
+## 6. Learning paths
+
+A path is an ordered, revisioned collection of articles, sections and objectives, with prerequisites, progress and completion criteria (FR-PATH-001). Curated paths are authored and maintained through web/MCP. Prerequisite-derived “study first” traversal walks backward from target over essential prerequisites, default depth 3 (configurable), skips satisfied prerequisites, and orders deterministically by topological order then article order, importance and ID. A satisfied objective is mastery level ≥ Familiar and not at risk; a section/article requires completed reading and at least 80% of active objectives Familiar (or completed reading when none). Satisfied-but-at-risk prerequisites are offered as refresh. Missing prerequisites are placeholder topics (title and note, no content), shown as gaps and fillable only on user request. Curated path order can conflict with prerequisite edges but must be flagged (D-031).
+
+## 7. Search and retrieval
+
+**[Approved, D-043]** Use PostgreSQL full-text search; no separate search engine absent a later ADR based on measured latency/ranking need. Index normalized AST plaintext (not Markdown syntax; math source excluded; code unstemmed). Content language is German or English, with article default and optional section override. Index each text using language-specific configuration and `simple`; query both. Search fields: article titles/content, section summaries/body, claims, objectives, exercises, tags, sources and learning paths. Weight title > TL;DR/summaries/objectives > body > exercises/sources/metadata; return highlighted snippets. Support phrases, exclusion and OR syntax. `pg_trgm` provides title/tag typo suggestions and tag similarity.
+
+Filters include folder and descendants/cross-listings, tags with inheritance, reading state, mastery level, importance, volatility, verification, relationship neighbourhood and entity type. One shared application search service powers web, REST and MCP; use cursor pagination. Mobile sync exposes structured content, extracted search text and language; client tokenization rules are documented, while rank differences are acceptable and documented (FR-SRCH-001…005; D-043).
+
+## 8. Export
+
+**[Approved, D-044]** Export selected articles as Markdown, PDF, printable flashcards, worksheets with optional separate answer sheets, and paths as Markdown/PDF. Selection supports articles/topics/folders/tags as appropriate (FR-EXP-*).
+
+Markdown export is portable CommonMark/GFM: citations become footnotes plus bibliography; internal links become relative links when co-exported or title text otherwise; claim markers become plain text; math remains `$…$`. Deliver Markdown bundle as ZIP with media; optional lossless dialect variant preserves directives. PDF renders server-side HTML from shared AST renderer, KaTeX server-side, then headless Chromium/Playwright print CSS. Export job disables JavaScript, blocks network except export-local resources, excludes private source copies, and applies time/memory limits. Runs through background job queue.
+
+## Open points for owner review
+
+- **[Proposed]** Exact Noetelia Markdown grammar, directive syntax and AST field names belong in the machine-readable `spec/` contracts and remain to be authored; this document specifies required semantics, not unapproved syntax.
+- **[Proposed]** The supported taggable-entity matrix should be fixed in the schema/API contract; keep it consistent with the decision’s “relevant entities” scope and filtering requirements.

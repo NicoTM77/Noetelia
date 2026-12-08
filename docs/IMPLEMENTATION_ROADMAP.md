@@ -1,16 +1,75 @@
 # Implementation roadmap
 
-> **Status:** Not started — placeholder declaring ownership. Do not implement from this document.
+> **Status:** Draft — proposed release allocation from owner-approved scope (D-065…D-067). Planning only; no implementation or implementation-task creation is authorized before explicit owner authorization (CON-012, PRC-PM-004).
+> **Last updated:** 2026-12-08
 
-**Owns:** Phases, epics, dependencies, critical path, risk-first items, parallelization, initial-release scope and later enhancements. No implementation tasks before owner authorization (CON-012).
+**Owns:** Release phases, milestone scope, dependencies, initial-release scope, and proposed candidate work packages. Requirements and detailed designs remain in their owning documents; this roadmap references IDs rather than copying specifications.
 
-**Requirements in scope:** All
+## 1. Planning boundary and release model
 
-**Blocking questions:** Q-090 (see `OPEN_QUESTIONS.md`)
+- **[Approved, D-057/D-062/D-065]** SemVer begins at `0.1.0`; planned GitHub milestones are one per release version. `1.0.0` denotes completion of the initial-release scope. Pre-1.0 minor releases may contain breaking changes and must be flagged in the changelog. Release readiness and version are decided intentionally by the owner; this roadmap does not authorize releases or implementation.
+- **[Approved, D-065]** Initial-release scope is all in-scope requirements except the four named post-1.0 features: exercise wave 3 (image hotspot and branching scenarios), OIDC/Authentik login, MCP-spec OAuth, and user-triggered FSRS optimization. These remain in scope for 1.x; exercise wave 3 starts immediately after 1.0.0.
+- **[Established, CON-001…CON-012]** All milestones retain project boundaries: no embedded AI, single-user initial scope, Docker/Compose self-hosting, shared business rules across interfaces, separate mobile project (contracts only), and explicit owner authorization before implementation.
+- **[Approved, D-066/D-067]** Performance is evaluated at design volume in v0.8.0. Accessibility target is WCAG 2.2 AA. Backup targets are RPO ≤ 24 h and RTO ≤ 1 h. See owning requirements and decisions for complete contracts.
 
-## Planned outline
+## 2. Proposed milestone sequence
 
-1. Phase 0 — readiness
-2. Phases and epics
-3. Dependency graph
-4. Release allocation
+The milestone order, names, and scope below are **[Approved at the scope level, D-065]**. Candidate work packages in §3 are planning decomposition proposals, not approved implementation cards. Detailed acceptance evidence belongs in task cards and owning specifications.
+
+| Milestone | Outcome and included scope | Dependency / exit intent |
+|---|---|---|
+| **v0.1.0 — Foundation** | A deployable foundation: workspace/monorepo; CI/CD including `:dev` and release pipelines; database and migrations; local authentication with CLI setup/recovery; audit log and health checks; Compose deployment; Noetelia-Markdown parser; `spec/` skeleton. (D-040…D-042, D-047…D-048, D-057…D-059, D-065) | First. Establishes runtime, persistence, security, deterministic content parsing and release path for subsequent product milestones. |
+| **v0.2.0 — Knowledge base** | Usable knowledge authoring and retrieval: articles, sections, claims, sources/citations and media; editor with live preview; folders, tags and relationships; revisions and trash; search. (D-012…D-019, D-043…D-046, D-050…D-053, D-065) | Depends on foundation and accepted content/data contracts. |
+| **v0.3.0 — MCP** | Agent access through agent tokens and scopes; full task-oriented MCP surface, resources and authoring guide. (D-035, D-038, D-047, D-054…D-056, D-065) | Depends on shared application services, knowledge capabilities and authentication/authorization. Enables agent-authored content early; no embedded agent. |
+| **v0.4.0 — Learning engine** | Objectives, FSRS-6 scheduling and event history, exercise wave 1, sessions, reading state and conformance vectors. (D-020…D-027, D-028…D-029, D-065) | Depends on knowledge entities, event/data foundations and deterministic test-vector conventions. |
+| **v0.5.0 — Sync API** | Device tokens and authorization flow; offline synchronization protocol; frozen `spec/` v1 contracts so the separate mobile project can start. No mobile implementation in this repository. (D-032…D-034, D-059, D-065; CON-003) | Depends on learning/event semantics and stable API/schema contracts; provides mobile-project integration contracts. |
+| **v0.6.0 — Learning depth** | Exercise wave 2; dashboard/statistics/mastery; learning paths and knowledge graph. (D-027…D-031, D-046, D-065) | Depends on learning engine, objective evidence and graph/relationship foundations. |
+| **v0.7.0 — Maintenance and export** | Volatility/verification and maintenance queue; material-change processing; Markdown and PDF export. (D-044, D-050…D-053, D-065) | Depends on revision/provenance model, learning events and shared rendering. |
+| **v0.8.0 — Hardening / release candidate** | Verify ASVS 5.0.0 Level 2 baseline; load-test performance targets at D-066 design volume; accessibility audit; backup/restore drill; operator documentation; release candidate. (D-039, D-065…D-067) | Depends on complete initial-release feature scope. Exit evidence feeds owner’s separate release-readiness decision; no automatic promotion. |
+| **v1.0.0 — Initial release** | Initial-release scope from D-065 is complete and owner-authorized for release, with v0.8.0 verification evidence and release process followed. No additional feature scope is introduced by this milestone label. | Owner confirms readiness/version and authorizes release under D-057. Exercise wave 3, OIDC/Authentik, MCP-spec OAuth and FSRS optimization remain for 1.x. |
+
+### Cross-cutting gates
+
+- Every implementation task is expected to include test evidence for its acceptance criteria (PRC-TEST-001/002); feature work must update its owning documentation in the same PR (NFR-DOC-003).
+- Shared application-layer business rules, centralized scopes, input validation, auditability and database integrity apply across relevant releases, not as optional late hardening (CON-009, NFR-INT-001…003, NFR-SEC-001…009, D-038).
+- CI validates PRs and gates publication; release artifacts follow the approved version, branch, architecture and supply-chain policy (PRC-CI-001…010, PRC-REL-001…004, D-008, D-010, D-057/D-058).
+- D-065 lists milestone contents; no per-milestone numeric acceptance thresholds are added here beyond approved targets in D-066/D-067 and owning requirements. Further task-level acceptance criteria must be traceable to those sources, not invented in this roadmap.
+
+## 3. Candidate single-card work packages [Proposed]
+
+These are candidate packages for later decomposition into one implementation card each, grouped by the milestone they could support. They are intentionally concise, retain source references, and do not create or authorize tasks. Package boundaries and dependencies require owner review; split only where a package cannot retain a coherent testable outcome. The single-card proposal is not permission to create cards (CON-012, PRC-PM-004).
+
+| Candidate package | Milestone | Source basis / boundary |
+|---|---|---|
+| Workspace, CI validation and safe image publication | v0.1.0 | D-040, D-057…D-059; PRC-CI-001…010. |
+| Persistent data foundation, migrations and authentication/bootstrap | v0.1.0 | D-036…D-042; NFR-INT-001, NFR-SEC-001…010. |
+| Noetelia-Markdown parser and contract/spec foundation | v0.1.0 | D-012, D-040, D-059; CON-001, NFR-EXT-002. |
+| Knowledge authoring and provenance package (articles/sections/claims/sources/citations/media) | v0.2.0 | D-012…D-016, D-052; FR-KB-*, FR-SRC-*. |
+| Organization, revision, safe deletion and search | v0.2.0 | D-017…D-018, D-043, D-053; FR-ORG-*, FR-REV-*, FR-SRCH-*. |
+| Accessible web authoring and retrieval experience | v0.2.0 | D-019, D-041; FR-WEB-*, NFR-ACC-001, NFR-UX-001. |
+| Shared-scope MCP access, tools/resources and authoring guide | v0.3.0 | D-035, D-038, D-047, D-054…D-056; FR-MCP-*. |
+| Learning event, scheduler and objective lifecycle core with vectors | v0.4.0 | D-020…D-027, D-030; FR-OBJ-*, FR-ENG-*, FR-LIFE-*. |
+| Exercise wave 1 and usable study sessions | v0.4.0 | D-022, D-025, D-028…D-029; FR-EX-*, FR-EVAL-*, FR-SES-*. |
+| Sync/API contract and device authorization package | v0.5.0 | D-032…D-034, D-059; FR-MOB-*, PRC-REL-004; contracts only for mobile. |
+| Exercise wave 2, learning insights, paths and bounded graph | v0.6.0 | D-027…D-031, D-046; FR-DASH-*, FR-PATH-*, FR-GRAPH-*. |
+| Verification, maintenance and material-change workflow | v0.7.0 | D-030, D-050…D-051; FR-MAINT-*, FR-REV-*. |
+| Markdown/PDF export with isolation controls | v0.7.0 | D-044; FR-EXP-*, NFR-SEC-*. |
+| Release-candidate verification, operations and recovery evidence | v0.8.0 | D-039, D-057…D-058, D-066…D-067; NFR-PERF-*, NFR-ACC-001, NFR-BAK-001. |
+
+## 4. Candidate implementation-card template requirements
+
+**[Approved, D-060/PRC-PM-002]** Every eventual implementation card must contain each of the following; this roadmap records the template requirements but does not instantiate cards:
+
+1. Objective.
+2. Requirement IDs.
+3. Document references.
+4. Scope and exclusions.
+5. Constraints.
+6. Dependencies.
+7. Acceptance criteria.
+8. Required tests.
+9. Deliverables.
+10. GitHub Issue/PR references.
+11. Definition of done.
+
+Cards/issues reference requirement and decision IDs and owning docs; they do not duplicate specifications (AGENTS.md, `docs/README.md` §3, D-060). Milestone assignment is by planned version (D-062). Implementation tasks are not created until explicit owner authorization (CON-012, PRC-PM-004).

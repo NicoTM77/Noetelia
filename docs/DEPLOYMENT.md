@@ -1,24 +1,130 @@
 # Deployment
 
-> **Status:** Not started — placeholder declaring ownership. Do not implement from this document.
+> **Status:** Draft for baseline review (2026-12-08)
+>
+> **Owns:** Docker Compose deployment, configuration, persistent storage, health, migrations, upgrades, backup/restore and reverse-proxy expectations.
+>
+> **Requirements in scope:** CON-004, CON-006, NFR-DEP-001…006, NFR-BAK-001, NFR-UPG-001, NFR-REL-002.
 
-**Owns:** Container boundaries, Compose, configuration, volumes, health checks, migrations, upgrades, backup/restore, reverse proxy.
+## 1. Deployment topology
 
-**Requirements in scope:** NFR-DEP-*, NFR-BAK-001, NFR-UPG-001
+```mermaid
+flowchart LR
+  Client[Browser / mobile / agent] -->|HTTPS| Proxy[Operator reverse proxy; TLS termination]
+  Proxy -->|HTTP on trusted private network| App[Noetelia app container]
+  App -->|private Compose network| DB[(PostgreSQL 18 container)]
+  App --> Media[(media volume)]
+  App --> Backups[(dedicated backup volume)]
+  Operator[Operator backup system] -->|pickup backup files| Backups
+```
 
-**Blocking questions:** Q-052, Q-058, Q-094 (see `OPEN_QUESTIONS.md`)
+A Docker Compose deployment contains one Noetelia application container and one PostgreSQL 18 container. The application serves the web assets, REST API, and in-process MCP endpoint. PostgreSQL stores authoritative data and the background-job queue. Media and backups use persistent volumes. No Redis, external object store, telemetry service, or mandatory internet service is required at runtime. **[Approved, D-040, D-042, D-047, D-049, D-067; NFR-DEP-001…005]**
 
-## Approved inputs
+The native SwiftUI client is a separate project; deployment exposes backend contracts and services only. **[Approved, CON-003]**
 
-- **Registry access (D-009):** the image is public on GHCR; hosts pull anonymously. No registry
-  credential is required or should be configured for Noetelia.
+## 2. Images and architecture
 
-## Planned outline
+- Pull the public Noetelia image from GHCR anonymously; do not configure registry credentials on deployment hosts. GHCR package visibility is public. **[Approved, D-009]**
+- Published images are multi-architecture manifests for `linux/amd64` and `linux/arm64`, built and smoke-tested natively for each architecture; publication occurs only if both pass. **[Approved, D-010]**
+- Use immutable release tag `:<version>` (for example `:0.1.0`) in production. `:latest` tracks the same stable release; `:dev` is for development/integration and must not be used as a production pin. Do not rely on floating `:X` or `:X.Y` tags. **[Approved, D-057, D-058]**
+- At each upgrade, pull the selected image, review release notes and supported upgrade path, then deploy. Pinning by digest is **[Proposed]** operator hardening; if used, update the digest deliberately alongside the release tag.
+- PostgreSQL uses a PostgreSQL 18 image. Keep the database image on the 18 major line for ordinary minor updates; do not change major version as part of routine application updates. **[Approved, D-042]**
 
-1. Containers
-2. Configuration
-3. Storage
-4. Health and migrations
-5. Upgrade
-6. Backup and restore
-7. Reverse proxy
+## 3. Compose services and storage
+
+| Service / volume | Purpose | Persistence and handling |
+|---|---|---|
+| `app` | Web, REST v1, MCP `/mcp`, job worker, CLI setup/recovery and backup scheduling | Stateless application image; configuration provided at runtime; mount media and backup volumes. |
+| `db` | PostgreSQL 18 | Durable named volume for PostgreSQL data directory; reachable only on Compose network, not published publicly. |
+| `media` | Immutable SHA-256 content-addressed uploaded files and generated renditions | Persistent named volume; do not edit files manually. Metadata and references reside in DB. |
+| `backups` | Nightly database dump and media manifest/package | Dedicated persistent volume for external pickup. Retention 7 daily / 4 weekly / 6 monthly. **[Approved, D-067]** |
+
+Media files are deleted only after no retained revision references them, after a grace period, and on owner trigger. Private source copies are not included in application exports; disaster-recovery backup includes database and media as specified. **[Approved, D-016, D-044, D-053, D-067]**
+
+**[Proposed]** Keep PostgreSQL data and backup volumes on independently managed storage where possible; D-067 defines backup cadence and dedicated volume but does not choose filesystem, encryption-at-rest mechanism, or external backup product.
+
+## 4. Configuration
+
+Configuration is supplied as environment variables or a Compose secret/file mount; secrets must not be committed, logged, baked into images, or placed in public Compose examples. **[Approved, NFR-SEC-008]**
+
+The final variable names and full schema are **[Proposed]** for the implementation configuration contract. At minimum, the implementation must define and validate:
+
+| Configuration group | Required behavior |
+|---|---|
+| Database connection | App-only connection string/host, database, user, password/secret, connection limits; no database host port exposed by default. |
+| Public origin and proxy | Canonical external origin; explicit trusted proxy configuration. Trust forwarded headers only from configured proxy addresses/networks. **[Approved, NFR-SEC-010]** |
+| Session/auth | Secure cookie behavior and session expiry; password/Argon2id policy and throttling remain fixed by D-036. Do not provide bootstrap password through an environment variable. |
+| Media | Volume path, allowed media size limits, and content-type policies; permitted types and sanitization follow D-016. |
+| Backup | Backup volume path, schedule and retention: nightly; 7 daily, 4 weekly, 6 monthly. **[Approved, D-067]** |
+| Optional metrics | Prometheus endpoint disabled by default; enabling requires authentication and intentional network exposure. **[Approved, D-048]** |
+| Logging | JSON to stdout; redaction of tokens, passwords, cookies and content excerpts. **[Approved, D-048]** |
+
+The initial release uses local password login only; OIDC/Authentik follows after initial release. The app does not send password-reset e-mail. First-run setup and forgotten-password recovery use an owner-operated CLI command inside the app container to generate a single-use login link valid for 15 minutes. There is no “first visitor sets password” flow. **[Approved, D-036]**
+
+## 5. Network and reverse proxy
+
+Place app and database on a private Compose network. Publish only the app's HTTP listener to the reverse proxy or host as required by the operator; do not publish PostgreSQL to the LAN/WAN by default. TLS terminates at the operator-managed reverse proxy; the proxy forwards to the app over the trusted network. **[Approved, NFR-DEP-003]**
+
+Configure the application with the precise trusted proxy list. It must not trust arbitrary `X-Forwarded-*` headers. The proxy must preserve the external host/protocol and support the web session cookie and MCP Streamable HTTP behavior. The web SPA and API are same-origin; no CORS configuration is needed. **[Approved, D-041, NFR-SEC-010]**
+
+Private-network operation is supported without public exposure or VPN requirement. However, local password authentication is single-factor; before exposure beyond the private network, add a second factor or OIDC as required by the accepted risk. **[Approved, D-036; R-017]** Private deployment is not a substitute for access control, patching, TLS on untrusted links, or safe backup handling.
+
+## 6. Startup, migrations and health
+
+Application startup applies versioned, forward-only migrations transactionally. A startup should not become ready until database connectivity succeeds and migrations are applied. CI tests migrations from an empty database and from the previous release schema/data. **[Approved, D-042; NFR-REL-002, NFR-DEP-006]**
+
+- `/health/live`: process liveness only; it should not depend on database availability.
+- `/health/ready`: database reachable and required migrations applied.
+- Configure the app container health check against liveness and readiness; Compose ordering may wait for database health before app startup but must not treat a running PostgreSQL process alone as application readiness. **[Approved, D-048]**
+- Logs are structured JSON to stdout with request IDs and automatic secret/content redaction. Audit records are separate append-only database records, retained indefinitely. **[Approved, D-048]**
+- Optional authenticated Prometheus metrics are disabled by default. The application initiates no observability telemetry or outbound metrics calls. **[Approved, D-048]**
+
+Exact container health-check intervals, timeouts, retry counts and startup grace period are **[Proposed]** implementation values and must tolerate database recovery without masking a persistently unhealthy service.
+
+## 7. Backup and restore
+
+Built-in backups run nightly and contain a database dump plus media manifest/data, written to the dedicated backup volume for pickup by external backup. Retention is 7 daily, 4 weekly, 6 monthly. Target RPO is at most 24 hours; target RTO is at most 1 hour. Raw learning events are retained indefinitely except explicit purge. **[Approved, D-067; NFR-BAK-001]**
+
+Restore is an owner-operated CLI workflow. It must restore database and corresponding media together, validate the restored database/migrations and media manifest, and avoid serving traffic until consistency checks pass. Documented recovery procedure should cover:
+
+1. Stop or isolate the application to prevent writes during recovery.
+2. Select a verified backup set and restore PostgreSQL data using the documented CLI.
+3. Restore matching media files/manifest to the media volume.
+4. Start the application in recovery/verification mode; check DB integrity, schema/migrations, and referenced media.
+5. Resume service only after checks pass; record recovery time and backup timestamp.
+
+The exact CLI command syntax and consistency-check procedure must be supplied by implementation; no command is invented here. CI must include an automated restore test, and the 0.8 hardening milestone includes a backup/restore drill. **[Approved, D-065, D-067; NFR-BAK-001, PRC-TEST-002]** Continuous WAL archiving is not part of this design and requires a later ADR. **[Approved, D-067]**
+
+## 8. Upgrade and rollback
+
+### Application releases
+
+Use the versioned GHCR image matching the intended release. Before upgrading, verify the release notes and supported source version, make/verify a backup, then deploy. Migrations are forward-only; rollback of application binaries is supported only when that release is compatible with the migrated schema. If a migration is not backward-compatible, recovery means restoring the matching pre-upgrade database and media backup, not merely restarting the old image. **[Approved, D-042, D-057, D-067; NFR-UPG-001]**
+
+The accepted version source is the root `package.json`; app version, Git tag `vX.Y.Z`, image `X.Y.Z` and release record correspond. API and sync protocol have independent versioning. **[Approved, D-057]**
+
+### PostgreSQL major upgrade
+
+PostgreSQL 18 is the selected major; later major upgrades require a documented, tested procedure. **[Approved, D-042; R-018]** At minimum the procedure must:
+
+1. Identify supported source/target majors and PostgreSQL release notes; do not point a newer major image at an older major's data directory.
+2. Verify a fresh database + media backup and a tested restore before change.
+3. Test the upgrade against a representative copy, including extensions (`pg_trgm`), migrations, search indexes, job data, and application smoke checks.
+4. Schedule a maintenance window, stop writers, perform the selected PostgreSQL-supported major-upgrade method (such as dump/restore or a separately validated upgrade tool), then run application migrations and integrity checks.
+5. Validate health/readiness, search, authentication, representative content, sync/event replay, export jobs and backup generation before returning to service.
+6. Retain the old data volume and pre-upgrade backup until acceptance; rollback by restoring the pre-upgrade database and media set together.
+
+The exact migration mechanism, downtime estimate, compatibility matrix, and upgrade commands are **[Proposed]** and must be approved/tested for the actual source and target releases before use. Do not claim major-upgrade support merely from PostgreSQL image tags.
+
+## 9. Resource sizing
+
+Reference sizing is 2 CPU cores and 4 GB RAM for application plus PostgreSQL, for design volume of 5,000 articles, 50,000 sections, 30,000 objectives, 100,000 exercises, 20,000 sources, 50 GB media, up to 1,000 reviews/day, one user, five devices and five agent tokens. PDF export is on demand, one job at a time. **[Approved, D-066]**
+
+Performance targets at design volume: p95 article load and answer submission <200 ms; search <300 ms; session start <1 s; typical one-day sync delta <2 s; initial content download without media <60 s on LAN. These are load-test targets, not a guarantee for every host; oversized export requests must be bounded by job time/memory limits. **[Approved, D-044, D-066; NFR-PERF-001…003]**
+
+## 10. Open points for owner review
+
+- **[Proposed]** Final environment-variable names/schema, volume mount paths, Compose health-check timings, and exact CLI command syntax must be set and documented with the implementation.
+- **[Proposed]** Digest-pinning production images and separating/encrypting backup storage are recommended operator hardening but not prescribed by D-009/D-067.
+- **[Proposed]** PostgreSQL major-upgrade mechanism and downtime/rollback details must be selected and tested for each supported upgrade path; D-042/R-018 require a procedure, not a specific mechanism.
+- **[Proposed]** Backup set encryption, checksum/signature format, and external retention beyond the built-in volume remain operator choices; ensure owner review does not mistake the local backup volume for independent disaster recovery.
