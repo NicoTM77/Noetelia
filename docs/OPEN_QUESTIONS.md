@@ -17,7 +17,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | **Done** (D-050…D-053) |
 | 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | **Done** (D-054…D-056) |
 | 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | **Done** (D-057…D-059) |
-| 8 | Project management integration | Q-080…Q-083 | Depends on 0 and 7 | Pending |
+| 8 | Project management integration | Q-080…Q-084 | Depends on 0 and 7 | **Done** (D-060…D-064) |
 | 9 | Initial-release scope and NFR targets | Q-090…Q-095 | Needs the full picture | Pending |
 
 ## 2. Questions
@@ -109,13 +109,11 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 ### Area 8 — Project management
 
-- **Q-080** Authority split Hermes Kanban ↔ GitHub Issues/Project.
-- **Q-081** Creation of a dedicated `noetelia` Hermes Kanban board (none exists yet).
-- **Q-082** Review responsibilities. GitHub does not let a PR author approve its own PR; if all
-  PRs are opened by the bot, required approvals would require Nico (or a second identity).
-- **Q-083** Milestones ↔ releases mapping.
-- **Q-084** Contribution policy for outside contributors (DCO `Signed-off-by` vs. none; CLA not
-  proposed); handling of untrusted issue/PR content by agents (R-016).
+- **Q-080** Authority split. *Decided → D-060.*
+- **Q-081** `noetelia` board. *Decided → D-060* (created after implementation approval).
+- **Q-082** Review responsibilities. *Decided → D-061.*
+- **Q-083** Milestones ↔ releases. *Decided → D-062.*
+- **Q-084** Outside contributions. *Decided → D-063.* Related: D-064 (App workflow permission).
 
 ### Area 9 — Scope and targets
 

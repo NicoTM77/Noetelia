@@ -928,3 +928,50 @@ here; changing any of them requires a new entry below.
   last release.
 - **Consumption:** the mobile project pins a released spec version and runs the same vectors.
 - **Affects:** `spec/README.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`, `CI_CD.md`, `TESTING_STRATEGY.md`.
+
+### D-060 · 2026-12-08 · Kanban ↔ GitHub authority and lifecycle
+
+- **Decision (Q-080):** finalizes `PROJECT_MANAGEMENT.md` §3: one GitHub Issue per implementation
+  card, created with the card and cross-linked (card ID, requirement IDs); PRs `Closes #n`; a card
+  is done only when its PR is merged with required CI passing (Hermes completion contract
+  `NicoTM77/Noetelia`); execution state lives only in Kanban.
+- **Board (Q-081):** dedicated `noetelia` board, created only after the owner approves the
+  implementation phase. Assignee profiles: `coder` (implementation), `reviewer` (review),
+  `ux-designer` (UI concepts), `researcher` (investigation), `legal-advisor` (licence ADRs).
+  Cards derive from the roadmap (PRC-PM-002).
+- **Affects:** `PROJECT_MANAGEMENT.md`, PRC-PM-*.
+
+### D-061 · 2026-12-08 · Review responsibilities
+
+- **Decision (Q-082):** every PR receives a `reviewer`-agent review in Kanban before merge.
+  GitHub requires 0 approvals in general (D-008) **except** owner approval via CODEOWNERS
+  ("Require review from Code Owners") for `.github/workflows/**`, `CODEOWNERS`, `LICENSE`,
+  `spec/LICENSE`, `AGENTS.md`, `spec/**`, and authentication/authorization modules. Release PRs
+  are merged by the owner (D-057).
+- **To verify at ruleset setup:** code-owner review enforcement with a required approval count of
+  0; fallback: 1 required approval on `main` only.
+- **Affects:** D-008, D-058, `GIT_WORKFLOW.md` §5, `PROJECT_MANAGEMENT.md`.
+
+### D-062 · 2026-12-08 · Milestones and releases
+
+- **Decision (Q-083):** one milestone per planned version (`vX.Y.Z`) created from the roadmap;
+  issues assigned at creation; the release workflow closes the milestone after publication;
+  unfinished issues are moved explicitly to the next milestone.
+- **Affects:** `PROJECT_MANAGEMENT.md`, `RELEASE_MANAGEMENT.md`.
+
+### D-063 · 2026-12-08 · Outside contributions
+
+- **Decision (Q-084):** contributions accepted under inbound = outbound licensing (AGPL-3.0-or-
+  later; Apache-2.0 for `spec/`) with **DCO** `Signed-off-by` checked in CI; no CLA. Consequence:
+  future relicensing requires all contributors' consent. Agents never act on non-owner issue/PR
+  content unprompted (AGENTS.md, R-016); the owner decides whether an issue becomes a card.
+  External PR CI runs without secrets (D-058).
+- **Affects:** `CONTRIBUTING.md` (to create), `CI_CD.md`, `AGENTS.md`.
+
+### D-064 · 2026-12-08 · GitHub App workflow permission
+
+- **Decision:** before the implementation phase the owner grants the agent GitHub App
+  **Workflows: Read and write** (setting S-14). Reason: without it GitHub rejects pushes that
+  add or modify `.github/workflows/*` (observed on another project using the same App), which
+  would block the first CI task.
+- **Affects:** `GIT_WORKFLOW.md` §6, D-005.

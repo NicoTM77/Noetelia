@@ -20,13 +20,13 @@ milestones and releases (B§22, PRC-PM-001).
 | GitHub Project | None exists; the brief's "GitHub Project" meant the repository (D-002). GitHub Apps cannot be granted access to user-owned Projects v2 (only organization projects). |
 | Issues / labels / milestones | Issues enabled; default label set; no milestones. |
 | Merge settings | Merge, squash and rebase all allowed; branch auto-delete on merge off. |
-| Hermes Kanban | No `noetelia` board exists yet. → Q-081. |
+| Hermes Kanban | No `noetelia` board exists yet; created after implementation-phase approval (D-060). |
 
 ## 3. Authority split
 
 **[Approved, D-002]** Hermes Kanban is authoritative for task execution state; GitHub Issues and
 Milestones provide the GitHub-side overview; no GitHub Project is used initially. Detailed
-mapping below remains **[Proposed]** until Area 8 (Q-080…Q-083).
+mapping below is **[Approved, D-060…D-063]**.
 
 | Responsibility | Authoritative system | Reflection |
 |---|---|---|
