@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Single place for dependency versions shared by several workspace packages.
+catalog:
+  '@types/node': 26.6.11
+  typescript: 6.0.3
+  vitest: 5.1.2

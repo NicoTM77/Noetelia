@@ -29,9 +29,31 @@ Inbound contributions are licensed under the same terms as the files they modify
 
 Do not create files that combine content governed by both licences. Generated client code derived from `spec/` follows the `spec/` licence. Contributions must not introduce copied third-party code or text without compatible licensing and attribution, and dependencies shipped in the application must comply with the policy in D-007 ([`docs/DECISION_LOG.md`](docs/DECISION_LOG.md)).
 
+## Development setup and commands
+
+The repository is a pnpm workspace (D-040): `apps/server` (Fastify), `apps/web` (React 19 + Vite), the framework-independent `packages/content`, `packages/learning` and `packages/domain`, and the Apache-2.0 contract tree `spec/` (layout per [`spec/README.md`](spec/README.md)). Module boundaries are defined in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3–4; ESLint rejects framework imports in `packages/*`.
+
+**Prerequisites:** Node.js 26 LTS (version in [`.node-version`](.node-version); enforced by `engines` and `engine-strict`) and pnpm 12.26.0 (pinned by `packageManager` in the root `package.json`). Node 26 does not bundle Corepack, so install pnpm yourself, for example `npm install -g pnpm@12.26.0`.
+
+Commands, run from the repository root (verified on a clean clone with Node 26.12.1 and pnpm 12.26.0):
+
+| Command                               | Purpose                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `pnpm install --frozen-lockfile`      | Install exactly the committed lockfile (use plain `pnpm install` when changing deps)       |
+| `pnpm lint`                           | ESLint (typescript-eslint strict, type-checked) over the workspace                         |
+| `pnpm format:check` / `pnpm format`   | Prettier check / rewrite (`docs/`, `spec/` and Markdown are excluded)                      |
+| `pnpm typecheck`                      | `tsc` in every package (strict TypeScript, `tsconfig.base.json`)                           |
+| `pnpm test`                           | Vitest unit tests in every package                                                         |
+| `pnpm build`                          | Compile every package (`tsc` to `dist/`; `vite build` for `apps/web`)                      |
+| `pnpm --filter @noetelia/server dev`  | Run the server from source (`PORT`, default 3000; `HOST`, default 127.0.0.1)               |
+| `pnpm --filter @noetelia/server start`| Run the built server (`node dist/main.js`); `GET /health/live` answers `{"status":"ok"}`   |
+| `pnpm --filter @noetelia/web dev`     | Vite dev server for the web placeholder                                                    |
+
+New dependencies need a licence check against D-007 and an exact pinned version (no ranges); list new runtime dependencies and their licences in the pull request. CI workflows and the container image are delivered by later cards; until then run the commands above locally.
+
 ## Tests and CI
 
-Include tests that verify the change's acceptance criteria. The planned quality gates for pull requests include automated tests, linting, formatting, static analysis, type checking, application build, dependency vulnerability checks, and container build (PRC-CI-001/002). A failed validation prevents publication; PRs validate but do not publish (PRC-CI-005/006). [`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md) and [`docs/CI_CD.md`](docs/CI_CD.md) are baseline-review drafts specifying test categories and gates, with detailed allocation/tool choices explicitly proposed. Executable suites and final required-check names are not yet implemented. Run the checks documented by the project when they become available, and do not claim a check passed unless it actually ran successfully.
+Include tests that verify the change's acceptance criteria. The planned quality gates for pull requests include automated tests, linting, formatting, static analysis, type checking, application build, dependency vulnerability checks, and container build (PRC-CI-001/002). A failed validation prevents publication; PRs validate but do not publish (PRC-CI-005/006). [`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md) and [`docs/CI_CD.md`](docs/CI_CD.md) are baseline-review drafts specifying test categories and gates, with detailed allocation/tool choices explicitly proposed. CI workflows and final required-check names are not yet implemented. Run the checks documented by the project when they become available, and do not claim a check passed unless it actually ran successfully.
 
 ## Further references
 
