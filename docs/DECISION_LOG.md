@@ -665,3 +665,23 @@ here; changing any of them requires a new entry below.
   definitions, CSL data).
 - **Search language support:** German and English text-search configurations; `pg_trgm` (Q-053).
 - **Affects:** `DATA_MODEL.md`, `DEPLOYMENT.md`, `TESTING_STRATEGY.md`, R-0xx (major upgrade).
+
+### D-043 · 2026-12-08 · Search
+
+- **Decision:** PostgreSQL full-text search; no dedicated search engine (only via ADR on a
+  measured ranking/latency need).
+- **Indexing:** plaintext extracted from the normalized AST (no Markdown syntax; math source
+  excluded; code unstemmed). Content language per article (de/en), overridable per section;
+  each text indexed with the language-specific configuration plus an unstemmed (`simple`) vector;
+  queries match both. Web-search query syntax (phrases, exclusion, OR).
+- **Ranking:** field weights title > TL;DR/summaries/objectives > body > exercises/sources/
+  metadata; highlighted snippets.
+- **Fuzzy:** `pg_trgm` for typo suggestions on titles/tags and for tag similarity (D-018).
+- **Scope:** articles, sections, claims, objectives, exercises, tags, sources, learning paths;
+  filters for folder (descendants, cross-listings), tags (inheritance), reading state, mastery
+  level, importance, volatility, verification status, relationship neighbourhood.
+- **Consistency:** one search service in the application layer for web, REST and MCP; cursor
+  pagination.
+- **Mobile:** synced content includes extracted search text and language; tokenization rules
+  documented; ranking differences vs. server acceptable and documented.
+- **Affects:** FR-SRCH-*, FR-MOB-*, NFR-PERF-*, `ARCHITECTURE.md`, `API_SPECIFICATION.md`, `MCP_SPECIFICATION.md`.
