@@ -639,3 +639,14 @@ here; changing any of them requires a new entry below.
   `apps/server`, `apps/web`, `spec/`); framework-independent domain and learning packages; one
   shared Noetelia-Markdown parser for browser and server. Details: `adr/0004-backend-stack.md`.
 - **Affects:** all implementation; `ARCHITECTURE.md`, `TECHNOLOGY_EVALUATION.md`, `AGENTS.md`.
+
+### D-041 · 2026-12-08 · Web frontend stack
+
+- **Decision:** React 19 single-page application built with Vite; TanStack Router (type-safe
+  routes/search params) and TanStack Query (server state); React Aria Components for accessible
+  widgets; Tailwind CSS; CodeMirror 6 editor (D-019); KaTeX for math. Built assets are served by
+  the server container on the **same origin** (cookie sessions per D-036, no CORS).
+- **Not in v1:** offline/PWA web client (offline is the native client's role); server-side rendering.
+- **Localization:** UI strings externalized from the start; English UI first; content language
+  independent of UI language.
+- **Affects:** `apps/web`, NFR-ACC-*, NFR-UX-*, `UX_REQUIREMENTS.md`, `TECHNOLOGY_EVALUATION.md`, `DEPLOYMENT.md`.

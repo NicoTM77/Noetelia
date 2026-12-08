@@ -13,7 +13,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Done** (D-012…D-019) |
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | **Done** (D-020…D-031) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | **Done** (D-032…D-039) |
-| 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | **Discussing** (Q-050 done) |
+| 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | **Discussing** (Q-050, Q-051 done) |
 | 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | Pending |
 | 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | Pending |
 | 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | Pending |
@@ -76,7 +76,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-049** Security baseline. *Decided → D-039.*
 ### Area 4 — Technology stack
 
-- **Q-050** Backend language and framework. *Decided → D-040 / ADR-0004.* **Q-051** Web frontend framework. **Q-052** Database
+- **Q-050** Backend language and framework. *Decided → D-040 / ADR-0004.* **Q-051** Web frontend framework. *Decided → D-041.* **Q-052** Database
   (PostgreSQL vs. SQLite). **Q-053** Search technology. **Q-054** PDF/Markdown export tooling.
   **Q-055** Graph visualization library. **Q-056** MCP SDK and transport. **Q-057** Observability
   and logging. **Q-058** Media storage backend.
