@@ -650,3 +650,18 @@ here; changing any of them requires a new entry below.
 - **Localization:** UI strings externalized from the start; English UI first; content language
   independent of UI language.
 - **Affects:** `apps/web`, NFR-ACC-*, NFR-UX-*, `UX_REQUIREMENTS.md`, `TECHNOLOGY_EVALUATION.md`, `DEPLOYMENT.md`.
+
+### D-042 · 2026-12-08 · Database and data access
+
+- **Decision:** **PostgreSQL 18** (owner choice over 19; 18.x supported until 2030-11-14) in a
+  separate container; a later major upgrade requires a documented, tested upgrade procedure
+  (`DEPLOYMENT.md`). Access via **Kysely** on **node-postgres**.
+- **Migrations:** forward-only, versioned, in Git; applied transactionally at application
+  startup; CI tests against an empty database and against the previous release's schema/data.
+- **Background jobs:** PostgreSQL-backed job queue (pg-boss or Graphile Worker, both MIT; final
+  pick at implementation); no Redis.
+- **Data principles:** UUIDv7 identifiers; integrity enforced by database constraints (foreign
+  keys, uniqueness incl. event UUIDs); JSONB only for genuinely variable structures (exercise
+  definitions, CSL data).
+- **Search language support:** German and English text-search configurations; `pg_trgm` (Q-053).
+- **Affects:** `DATA_MODEL.md`, `DEPLOYMENT.md`, `TESTING_STRATEGY.md`, R-0xx (major upgrade).
