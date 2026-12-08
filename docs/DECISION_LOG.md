@@ -200,3 +200,20 @@ here; changing any of them requires a new entry below.
   deltas and material-change flags operate per section; concurrent edits of different sections
   do not conflict.
 - **Affects:** FR-KB-002, FR-KB-008/009, FR-LIFE-002, FR-REV-*, FR-MOB-008/010, `KNOWLEDGE_MANAGEMENT.md`, `DATA_MODEL.md`.
+
+### D-014 · 2026-12-08 · Optional explicit claims; inline citations; provenance coverage
+
+- **Decision:** Factual claims are **optional, explicitly marked** entities with stable IDs
+  (claim directive in section bodies, D-012). Use them where a fact is cited specifically, tested
+  by a learning objective, has its own volatility, or is disputed. Elsewhere, **inline citations**
+  provide sentence/span-level traceability; their position in the AST identifies the supported text.
+- **Attachment rules:** a citation attaches to its enclosing claim, otherwise to its section.
+  Learning objectives link to claims where available, otherwise to sections; material changes to a
+  claim flag only its dependent objectives. Volatility/verification inherit article → section →
+  claim unless set explicitly (rules: Q-060).
+- **Integrity:** removing a claim that has dependents (objectives, verifications, citations,
+  relationships) is rejected unless explicitly confirmed with reassignment — same semantics as
+  section deletion (D-013).
+- **Visibility:** each section exposes a deterministic provenance-coverage indicator (e.g. share
+  of paragraphs without any citation), so absence of provenance is visible (NFR-TRACE-001).
+- **Affects:** FR-SRC-003…009, FR-MAINT-003, FR-REV-003, NFR-TRACE-001, `SOURCE_PROVENANCE.md`, `DATA_MODEL.md`.

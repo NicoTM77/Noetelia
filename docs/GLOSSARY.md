@@ -11,7 +11,7 @@
 | **Axiom** | Nico's Hermes Agent persona; principal MCP client. |
 | **Citation** | A link from content (article span, section, claim, exercise, objective) to a *source*, with a locator (page, section, passage, timestamp) and a *citation kind*. |
 | **Citation kind** | Whether the cited content is a *direct quotation*, a *paraphrase* or a *synthesis* (FR-SRC-004). |
-| **Claim** | [Proposed] An individually addressable factual statement within content that can be cited, verified and linked to objectives (granularity: Q-012). |
+| **Claim** | Optional, explicitly marked factual statement within a section body, with a stable ID; can be cited, verified, given volatility, disputed and linked to objectives (D-014). |
 | **Client** | Any application using the API/MCP: web frontend, mobile companion, agent. Each authenticates with its own credential. |
 | **Conceptual complexity** | Inherent difficulty of the material, set by author/agent/user. Distinct from personal difficulty and importance. |
 | **Content version** | [Proposed] Monotonic version of a content entity; recorded in learning events to identify what was actually studied. |

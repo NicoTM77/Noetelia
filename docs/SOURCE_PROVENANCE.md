@@ -8,6 +8,10 @@
 
 **Blocking questions:** Q-012, Q-013 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Claims, inline citations, attachment rules, coverage indicator: D-014.
+
 ## Planned outline
 
 1. Source model
