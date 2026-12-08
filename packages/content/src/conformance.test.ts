@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parse } from './index.ts';
 import type { ParseError, ParseResult } from './index.ts';
-import { loadFixtures, schemaValidator } from './spec-fixtures.ts';
+import { loadFixtures, schemaValidator, summarize } from './spec-fixtures.ts';
 import type { Fixture } from './spec-fixtures.ts';
 
 const fixtures = loadFixtures();
@@ -47,9 +47,9 @@ describe('fixtures', () => {
       const actual = expectConforms(fixture, fixture.input);
       // acceptance criterion 2: the output validates against the published JSON Schemas
       if (actual.ok) {
-        expect(validateAst(actual.ast), JSON.stringify(validateAst.errors)).toBe(true);
+        expect(validateAst(actual.ast), summarize(validateAst.errors)).toBe(true);
       }
-      expect(validateResult(actual), JSON.stringify(validateResult.errors)).toBe(true);
+      expect(validateResult(actual), summarize(validateResult.errors)).toBe(true);
     },
   );
 

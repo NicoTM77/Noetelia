@@ -51,11 +51,12 @@ export function loadFixtures(): Fixture[] {
   return out;
 }
 
+// `allErrors` stays off: with it, Ajv evaluates every `oneOf` branch of the AST schema at every
+// level, which is exponential in the nesting depth of the AST (a 16-level quote needs minutes).
 const ajv = new Ajv2020({
   strict: true,
   strictRequired: false,
   allowUnionTypes: true,
-  allErrors: true,
 });
 for (const file of readdirSync(schemaDir)
   .filter((n) => n.endsWith('.schema.json'))
@@ -67,4 +68,9 @@ export function schemaValidator(name: 'ast' | 'validation-error'): ValidateFunct
   const validate = ajv.getSchema(`content/v1/${name}.schema.json`);
   if (validate === undefined) throw new Error(`schema not registered: ${name}`);
   return validate;
+}
+
+/** A short description of schema errors for assertion messages (full lists are huge). */
+export function summarize(errors: ValidateFunction['errors']): string {
+  return JSON.stringify((errors ?? []).slice(0, 3)).slice(0, 600);
 }

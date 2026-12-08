@@ -17,6 +17,7 @@ import type {
   ErrorCode,
   ErrorDetails,
   InlineNode,
+  ListItemNode,
   Profile,
   TableRowNode,
 } from './types.ts';
@@ -846,6 +847,10 @@ export class BlockParser {
     if (name === null) return fail();
     const data = lateChecks(d, name, rep, this.run);
     if (data === null) return fail();
+    if (data.name === 'details' && block.label.length === 0) {
+      rep.add('missing_label', d.openStart, d.openEnd, { directive: 'details' });
+      return fail();
+    }
     if (data.name === 'cite' && !hasPrevSibling) {
       rep.add('citation_missing_anchor', d.headStart, d.headEnd);
       return fail();
@@ -1038,7 +1043,8 @@ export class BlockParser {
       claim: claimOf(block.parent),
       plain: false,
     });
-    block.node = { type: 'paragraph', children: nodes };
+    if (nodes.length === 0) block.type = 'skip';
+    else block.node = { type: 'paragraph', children: nodes };
   }
 
   private finishTable(block: Block): void {
@@ -1116,25 +1122,38 @@ export class BlockParser {
         return b.node;
       case 'hr':
         return { type: 'thematic_break' };
-      case 'blockquote':
-        return { type: 'blockquote', children: this.build(b, claim) };
-      case 'list':
+      // The AST has no empty containers (ast.schema.json: children minItems 1): a container
+      // without content is dropped (README, "empty nodes").
+      case 'blockquote': {
+        const children = this.build(b, claim);
+        return children.length === 0 ? null : { type: 'blockquote', children };
+      }
+      case 'list': {
+        const items: ListItemNode[] = [];
+        for (const item of b.children) {
+          const children = this.build(item, claim);
+          if (children.length > 0) items.push({ type: 'list_item', children });
+        }
+        if (items.length === 0) return null;
         return {
           type: 'list',
           ordered: b.ordered,
           start: b.ordered ? b.listStart : null,
           tight: b.tight,
-          children: b.children.map((item) => ({
-            type: 'list_item' as const,
-            children: this.build(item, claim),
-          })),
+          children: items,
         };
+      }
       case 'leaf': {
         const data = b.data;
         if (data === null) return null;
         if (data.name !== 'cite') return b.node;
         const prev = out[out.length - 1];
         const i = out.length;
+        if (prev === undefined) {
+          // everything before it was dropped as empty: nothing is left to support
+          this.report(b.skipped, 'citation_missing_anchor', b.headStart, b.headEnd);
+          return null;
+        }
         const citation: CitationBlockNode = {
           type: 'citation_block',
           id: data.id,
@@ -1144,27 +1163,20 @@ export class BlockParser {
           passage: data.passage,
           note: data.note,
           target: claim === null ? { type: 'section' } : { type: 'claim', id: claim },
-          anchor: prev?.type === 'citation_block' ? { ...prev.anchor } : { start: i - 1, end: i },
+          anchor: prev.type === 'citation_block' ? { ...prev.anchor } : { start: i - 1, end: i },
         };
         return citation;
       }
       case 'dir': {
         const data = b.data;
         if (data === null) return null;
+        const children = this.build(b, data.name === 'claim' ? data.id : claim);
+        if (children.length === 0) return null;
         if (data.name === 'callout') {
-          return {
-            type: 'callout',
-            kind: data.kind,
-            title: b.label,
-            children: this.build(b, claim),
-          };
+          return { type: 'callout', kind: data.kind, title: b.label, children };
         }
-        if (data.name === 'details') {
-          return { type: 'details', summary: b.label, children: this.build(b, claim) };
-        }
-        if (data.name === 'claim') {
-          return { type: 'claim_block', id: data.id, children: this.build(b, data.id) };
-        }
+        if (data.name === 'details') return { type: 'details', summary: b.label, children };
+        if (data.name === 'claim') return { type: 'claim_block', id: data.id, children };
         return null;
       }
       default:

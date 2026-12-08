@@ -1,0 +1,70 @@
+# @noetelia/content
+
+Parser for **Noetelia Markdown, dialect 1.0** (`spec/markdown/noetelia-markdown-1.md`,
+`spec/markdown/provenance-1.md`; ADR-0001, D-012). It turns a source into the normalized JSON AST
+(`spec/schemas/content/ast.schema.json`) or into located validation errors (`NMD-E001…E038`).
+
+The package is framework-independent, has no runtime dependencies, does no I/O and runs unchanged
+in the server and in the browser (CON-001: no AI; NFR-EXT-002).
+
+## API
+
+```ts
+import { parse } from '@noetelia/content';
+
+const result = parse(source, {
+  profile: 'body', // or 'summary' (default 'body')
+  dialectVersion: '1.0', // the version the source declares; only 1.x with x <= 0 is supported
+  context, // optional ValidationContext: enables layer 2 (reference checks)
+  maxSourceLength: 1_048_576, // UTF-16 units; larger sources throw SourceTooLargeError
+});
+
+if (result.ok) result.ast; // { type: 'document', dialect_version, profile, children }
+else result.errors; // sorted, at most 100; result.errors_truncated tells whether more existed
+```
+
+- Output is a pure function of the arguments: same input, same output, no shared state.
+- Line endings (LF, CRLF, CR) and a leading BOM are normalized first; error positions are line,
+  column and offset in **code points** of the normalized source (§2.2, §7.1).
+- Layer 1 (syntax, attributes, structure, provenance) always runs. Layer 2 (`unknown_reference`,
+  `media_kind_mismatch`, `video_provider_not_allowed`, `id_conflict`) runs only when layer 1 found
+  no error and a `context` was given. The AST never contains layer-2 data.
+- `message` and `hint` of an error are informative; `code`, `rule`, `location` and `details` are
+  the contract.
+
+## Hostile input (NFR-SEC-005)
+
+The parser never executes or interprets input beyond the grammar, and bounds its work:
+
+| Threat                                 | Behaviour                                                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------ |
+| Source larger than `maxSourceLength`   | `SourceTooLargeError` is thrown before any parsing                             |
+| Deep nesting (quotes, lists, emphasis) | at most 16 levels (§2.5), then one `limit_exceeded` error; no recursion blow-up |
+| Quadratic-time constructs              | link, bracket, emphasis and math scans are indexed or budgeted: linear in size |
+| Many errors                            | the list is cut at 100 and flagged with `errors_truncated`                     |
+| HTML, scripts, `javascript:` and `data:` URLs, images, titles | rejected with located errors; entities decode to text only |
+
+Decoded text, code and math are plain strings: consumers must escape them when rendering (§8).
+
+## Notes on the AST
+
+- The schema requires non-empty `children` in containers (`paragraph`, `blockquote`, `list_item`,
+  `emphasis`, `link`, `callout`, …). Constructs that have no content after parsing — `*[](u)*`, a
+  link with an empty label, an empty quote or an empty directive container — are therefore omitted
+  from the AST; an empty `claim`/`details` label is reported as `missing_label`.
+- Source text of rejected constructs is skipped, not guessed at: errors inside one construct follow
+  the total order of §7.2, which the `directive-precedence` fixture pins.
+
+## Tests
+
+`pnpm --filter @noetelia/content test` runs, with the real fixtures and schemas of `spec/`:
+
+- `conformance.test.ts` — every fixture (`valid/` and `invalid/`) in LF, CRLF and CR forms with
+  deep-equal results, and every result validated against the JSON Schemas (Ajv 2020, strict);
+- `parser.test.ts` — behaviour of the CommonMark baseline and the dialect rules beyond the fixtures;
+- `hostile.test.ts` — nesting, size, time bounds and HTML/script injection;
+- `robustness.test.ts` — seeded property/fuzz tests: random and mutated sources never throw and keep
+  the invariants (determinism, line-ending independence, schema-valid output, sorted and
+  correctly located errors).
+
+Ajv is a devDependency used only by the tests.

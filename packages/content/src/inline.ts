@@ -881,7 +881,10 @@ function walk(first: INode | null, ctx: WalkCtx, out: Sink, env: Env, depth: num
         }
         const child = new Sink();
         walk(n.first, ctx, child, env, depth + 1);
-        out.push({ type: n.kind === 'emph' ? 'emphasis' : 'strong', children: child.nodes });
+        // the AST has no empty inline containers (ast.schema.json: children minItems 1)
+        if (child.nodes.length > 0) {
+          out.push({ type: n.kind === 'emph' ? 'emphasis' : 'strong', children: child.nodes });
+        }
         break;
       }
       case 'link':
@@ -892,7 +895,9 @@ function walk(first: INode | null, ctx: WalkCtx, out: Sink, env: Env, depth: num
         }
         const child = new Sink();
         walk(n.first, { ...ctx, inLink: true }, child, env, depth + 1);
-        if (n.kind === 'ilink' && n.ilink !== null) {
+        if (child.nodes.length === 0) {
+          // a link without text has nothing to show: it is dropped (see README, "empty nodes")
+        } else if (n.kind === 'ilink' && n.ilink !== null) {
           out.push({ type: 'internal_link', target: n.ilink, children: child.nodes });
         } else {
           out.push({ type: 'link', url: n.url, children: child.nodes });
@@ -943,6 +948,11 @@ function walkDirective(n: INode, ctx: WalkCtx, out: Sink, env: Env, depth: numbe
   const data = lateChecks(d, name, env.rep, env.run);
   if (data === null) return;
   if (data.name === 'claim') {
+    if (labelOut.nodes.length === 0) {
+      // the label has characters but no content (e.g. only a link without text)
+      env.rep.add('missing_label', d.openStart, d.openEnd, { directive: 'claim' });
+      return;
+    }
     out.push({ type: 'claim_span', id: data.id, children: labelOut.nodes });
     return;
   }
