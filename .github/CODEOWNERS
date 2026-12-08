@@ -1,0 +1,23 @@
+# Code owners for sensitive paths (D-008, D-061, D-078; docs/GIT_WORKFLOW.md §5).
+# Owner approval is enforced by the "Require review from Code Owners" ruleset rule,
+# with 0 general approvals; ordinary paths intentionally have no owner entry.
+# Patterns are anchored at the repository root. The last matching pattern wins.
+
+# CI/CD workflows and repository automation config (D-058: workflows are covered)
+/.github/               @NicoTM77
+
+# This file (the .github/ entry also covers it; kept explicit per D-061)
+/.github/CODEOWNERS     @NicoTM77
+
+# Licences
+/LICENSE                @NicoTM77
+/spec/LICENSE           @NicoTM77
+
+# Agent instructions
+/AGENTS.md              @NicoTM77
+
+# Contract specifications, schemas and test vectors
+/spec/                  @NicoTM77
+
+# Authentication/authorization modules: D-061 requires these to be covered, but their
+# exact paths do not exist yet. Add them in the PR that introduces each module.
