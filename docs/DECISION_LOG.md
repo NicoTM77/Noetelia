@@ -217,3 +217,22 @@ here; changing any of them requires a new entry below.
 - **Visibility:** each section exposes a deterministic provenance-coverage indicator (e.g. share
   of paragraphs without any citation), so absence of provenance is visible (NFR-TRACE-001).
 - **Affects:** FR-SRC-003…009, FR-MAINT-003, FR-REV-003, NFR-TRACE-001, `SOURCE_PROVENANCE.md`, `DATA_MODEL.md`.
+
+### D-015 · 2026-12-08 · Source and citation model
+
+- **Sources:** first-class entities whose bibliographic metadata follows **CSL-JSON** (type,
+  title, authors/editors, publisher, issued date incl. partial dates, URL, DOI/ISBN/arXiv/PMID/
+  video IDs, accessed date, language, edition, pages), plus Noetelia fields: optional private
+  local copy (attachment; never included in exports), notes, link-check history.
+- **Citations:** link a target (claim, section position, learning objective, exercise) to one or
+  more sources with `kind` ∈ {quote, paraphrase, synthesis} (quote requires the verbatim passage;
+  synthesis may reference several sources), `stance` ∈ {supports, contradicts, qualifies,
+  background}, a structured `locator` (pages, chapter/section, timestamp range, figure/table,
+  paragraph) and an optional note. Uncited content is the author's own explanation and is
+  surfaced by the coverage indicator (D-014).
+- **Conflicts:** a claim is *disputed* (derived deterministically) if it has a `contradicts`
+  citation or a `disputes` relationship to an alternative claim. Alternatives coexist; Noetelia
+  never resolves disputes automatically; resolutions are explicit, revisioned edits.
+- **Formatting:** human-readable citations are rendered from CSL data with an established CSL
+  processor (library choice and licence: Area 4, D-007).
+- **Affects:** FR-SRC-001…009, FR-EXP-*, `SOURCE_PROVENANCE.md`, `DATA_MODEL.md`.

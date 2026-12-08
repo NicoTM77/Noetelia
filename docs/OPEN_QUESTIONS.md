@@ -10,7 +10,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | Order | Area | Questions | Why this position | State |
 |---|---|---|---|---|
 | 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Done** (D-001…D-011) |
-| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** (Q-010…Q-012 done) |
+| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** (Q-010…Q-013 done) |
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | Research done (`research/2026-12-08-learning-engine.md`) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | Research done (`research/2026-12-08-sync-auth-stack.md`) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | Research done (`research/2026-12-08-sync-auth-stack.md`, `research/2026-12-08-mcp.md`) |
@@ -43,11 +43,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-010** Canonical storage/editing format. *Decided → D-012 / ADR-0001.*
 - **Q-011** Sections as first-class entities. *Decided → D-013.*
 - **Q-012** Claim granularity. *Decided → D-014.*
-- **Q-013** Citation model: representation of quotation vs. paraphrase vs. synthesis; locators.
-  [Proposed] Citation = {source, kind: quote|paraphrase|synthesis, stance:
-  supports|contradicts|qualifies, structured locator (pages, section, timestamp range, passage)};
-  quotes must store the verbatim passage. Conflicts are claims with opposing citations and/or
-  alternative claims linked by a `disputes` relationship — never overwrites.
+- **Q-013** Citation model. *Decided → D-015.*
 - **Q-014** Media/attachment storage, allowed types and size limits; handling of embedded video;
   offline copies of externally hosted media (legal permissibility is a user responsibility).
   [Proposed] Content-addressed files on a data volume + metadata rows (UUID, hash, MIME, size,

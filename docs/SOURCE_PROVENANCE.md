@@ -11,6 +11,7 @@
 ## Approved inputs
 
 - Claims, inline citations, attachment rules, coverage indicator: D-014.
+- Source (CSL-JSON) and citation model, dispute handling: D-015.
 
 ## Planned outline
 
