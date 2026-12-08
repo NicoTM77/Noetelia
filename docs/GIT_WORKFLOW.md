@@ -62,7 +62,7 @@ may only propose checklist changes via PR. Agents verify the read-visible settin
 | S-11 | Ruleset `main` | Per §5 | **[Approved, D-008]** — owner action pending |
 | S-12 | GHCR package visibility | Public (after the first `:dev` publication creates the package) | **[Approved, D-009]** — owner action pending |
 | S-02 | Automatically delete head branches | On | [Proposed] |
-| S-03 | Allowed merge methods | Per Q-079 | [Open] |
+| S-03 | Allowed merge methods | Squash and merge commit enabled; rebase disabled (D-057) | **[Approved, D-057]** — owner action pending |
 | S-04 | Actions → Workflow permissions | Read repository contents (read-only default `GITHUB_TOKEN`); jobs request writes explicitly | [Proposed] |
 | S-05 | Actions → Allow GitHub Actions to create and approve pull requests | Off | [Proposed] |
 | S-06 | Dependabot alerts and security updates | On | [Proposed] |

@@ -863,3 +863,29 @@ here; changing any of them requires a new entry below.
 - **Prompts:** none in v1; workflow instructions belong in agent configuration/skills (B§10.2).
 - **Transport:** see D-047.
 - **Affects:** FR-MCP-*, `MCP_SPECIFICATION.md`.
+
+### D-057 · 2026-12-08 · Versioning and release flow
+
+- **Version source (Q-070):** `version` in the root `package.json` is authoritative; all
+  workspace packages are `private` without independent versions (CI-enforced). Runtime exposes
+  version, commit and build time (`/api/meta`, UI).
+- **Numbering (Q-075):** SemVer starting at `0.1.0`; pre-1.0 minors may break (flagged in the
+  changelog); `1.0.0` = initial-release scope (Q-090) complete. Post-1.0: major = operator-
+  incompatible change (removed config, irreversible migration, API major), minor = features,
+  patch = fixes. REST API and sync protocol versioned independently (`/api/v1`). Git tags
+  `vX.Y.Z`; image tags `X.Y.Z` and `latest`; no floating `X.Y`/`X` tags.
+- **Release flow (Q-071/Q-074):** (1) owner decides readiness and version — manual and
+  intentional; (2) release-preparation PR to `develop` bumps the version and finalizes the
+  changelog section; (3) release PR `develop` → `main`, merged by the owner = release
+  authorization; (4) `main` pipeline: full validation → read version from the commit → guard
+  (abort if `vX.Y.Z` tag or `X.Y.Z` image exists for a different commit) → native amd64/arm64
+  build and smoke test (D-010) → publish `X.Y.Z` + `latest` → create Git tag `vX.Y.Z` and GitHub
+  Release from the changelog → open back-merge PR `main` → `develop`. Re-runs are idempotent
+  (existing image for the same commit accepted; continue with tagging). A push to `main` whose
+  version is already released for a different commit fails. Tag events never publish.
+- **Hotfix:** `hotfix/X.Y.Z` from `main`, patch bump, PR to `main`, same pipeline, back-merge.
+- **Back-merge (Q-077):** automated PR `main` → `develop` after every release/hotfix (required
+  because merge commits otherwise leave `develop` behind `main` under D-008 up-to-date rules).
+- **Merge strategy (Q-079):** task PRs → `develop` squash (one commit per Kanban task, task ID in
+  title); release, hotfix and back-merge PRs use merge commits.
+- **Affects:** `GIT_WORKFLOW.md`, `CI_CD.md`, `RELEASE_MANAGEMENT.md`, repository setting S-03.

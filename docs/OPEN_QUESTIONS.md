@@ -16,7 +16,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | **Done** (D-040…D-049) |
 | 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | **Done** (D-050…D-053) |
 | 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | **Done** (D-054…D-056) |
-| 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | Pending |
+| 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | **Discussing** (Q-070/071/074/075/077/079 done) |
 | 8 | Project management integration | Q-080…Q-083 | Depends on 0 and 7 | Pending |
 | 9 | Initial-release scope and NFR targets | Q-090…Q-095 | Needs the full picture | Pending |
 
@@ -96,16 +96,16 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 ### Area 7 — Delivery
 
-- **Q-070** Authoritative version source (e.g. root `VERSION` file vs. package manifest).
-- **Q-071** Release flow (direct `develop` → `main` release PR vs. `release/x.y.z` branch).
+- **Q-070** Authoritative version source (e.g. root `VERSION` file vs. package manifest). *Decided → D-057.*
+- **Q-071** Release flow (direct `develop` → `main` release PR vs. `release/x.y.z` branch). *Decided → D-057.*
 - **Q-072** Stale `:dev` prevention mechanism.
 - **Q-073** Stable-tag immutability enforcement (pre-publish existence/digest check).
-- **Q-074** Manual vs. automated release steps; who creates the Git tag and GitHub Release.
-- **Q-075** Initial version number and pre-1.0 policy.
+- **Q-074** Manual vs. automated release steps; who creates the Git tag and GitHub Release. *Decided → D-057.*
+- **Q-075** Initial version number and pre-1.0 policy. *Decided → D-057.*
 - **Q-076** Location of machine-readable contracts (`spec/` directory layout).
-- **Q-077** Back-merge of `main` into `develop` after releases/hotfixes.
+- **Q-077** Back-merge of `main` into `develop` after releases/hotfixes. *Decided → D-057.*
 - **Q-078** Image signing and provenance attestations.
-- **Q-079** Merge strategy per target branch.
+- **Q-079** Merge strategy per target branch. *Decided → D-057.*
 
 ### Area 8 — Project management
 
