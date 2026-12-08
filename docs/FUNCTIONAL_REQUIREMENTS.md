@@ -281,11 +281,11 @@
 
 | ID | Pri | Requirement |
 |---|---|---|
-| FR-AUTH-001 | MUST | OpenID Connect login against an existing identity provider, particularly Authentik. |
+| FR-AUTH-001 | MUST (phase: after initial release, D-036) | OpenID Connect login against an existing identity provider, particularly Authentik. *Owner-approved phasing deviation from B§13: local authentication first, OIDC SSO after the initial release.* |
 | FR-AUTH-002 | MUST | Secure authentication of the web application. |
 | FR-AUTH-003 | MUST | Authentication suitable for a separate native mobile application, including defined behaviour after extended offline periods (Q-043). |
 | FR-AUTH-004 | MUST | Appropriate authentication for the MCP server (Q-045). |
 | FR-AUTH-005 | MUST | Independently revocable client and agent credentials. |
-| FR-AUTH-006 | MUST | Local authentication as optional fallback is evaluated and decided with the owner (Q-046). |
+| FR-AUTH-006 | MUST | Local password authentication is the initial login method, with the security baseline in D-036 (≥ 15 characters, blocklist, Argon2id, throttling, secure sessions, CLI recovery and setup links). TOTP/passkeys are not in scope for now. |
 | FR-AUTH-007 | MUST | Appropriate permissions: credentials can be limited to the capabilities their client needs (Q-048). |
 | FR-AUTH-008 | MUST | Decision on representing the user explicitly in the data model (Q-047). |

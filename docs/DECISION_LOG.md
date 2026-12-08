@@ -545,8 +545,8 @@ here; changing any of them requires a new entry below.
 ### D-034 · 2026-12-08 · Mobile authentication: IdP login, Noetelia-issued device tokens
 
 - **Decision:** Native clients authenticate via OAuth 2.0 Authorization Code + PKCE in the system
-  browser (RFC 8252) against **Noetelia's** authorization endpoint, which delegates user login to
-  the OIDC identity provider (Authentik). Noetelia then issues its own short-lived access tokens
+  browser (RFC 8252) against **Noetelia's** authorization endpoint, which authenticates the user
+  with the configured login method (local password per D-036; OIDC/Authentik after the initial release). Noetelia then issues its own short-lived access tokens
   (≈15 min) and a **rotating per-device refresh token** (idle expiry default 180 days,
   configurable; reuse of a rotated token revokes the device's token family).
 - **Management:** web UI "Devices" page lists, renames and revokes devices.
@@ -571,3 +571,25 @@ here; changing any of them requires a new entry below.
 - **Scope of use:** the same agent tokens authorize REST API calls with identical scopes.
 - **Prohibited:** token passthrough to other services; IdP credentials in agent configuration.
 - **Affects:** FR-AUTH-*, FR-MCP-*, FR-REV-002, NFR-SEC-*, `MCP_SPECIFICATION.md`, `SECURITY.md`.
+
+### D-036 · 2026-12-08 · Local password authentication first; OIDC after the initial release
+
+- **Decision (owner):** The initial release uses **local password authentication** as the only
+  interactive login method. **OIDC SSO via Authentik** follows **after the initial release**
+  (FR-AUTH-001 rephased — explicit, owner-approved deviation from the order implied by B§13).
+  TOTP and passkeys are not planned for now.
+- **Security baseline:** passwords ≥ 15 characters (NIST SP 800-63B-4, single-factor), ≥ 64
+  allowed, no composition rules; bundled offline blocklist of common/breached passwords (no
+  external lookup service); Argon2id at or above OWASP minimum (19 MiB, t=2, p=1);
+  throttling with progressive delays per account and per source address; uniform error messages;
+  `HttpOnly`/`Secure`/`SameSite` session cookies, CSRF protection, idle and absolute session
+  timeouts; sessions and devices list with revocation; password change requires the current
+  password and optionally revokes all sessions; all authentication events audited.
+- **Recovery and bootstrap:** single-use, 15-minute login link generated via a host CLI command
+  inside the container (owner-operated); used both for forgotten-password recovery and for
+  first-run setup. No "first visitor sets the password"; no e-mail reset.
+- **Consistency:** D-034 unchanged in structure — the system-browser authorization flow uses the
+  local login page now and can delegate to OIDC later; device tokens identical. D-035 unaffected.
+- **Risk:** single-factor login is accepted for private-network deployment; before any exposure
+  beyond the private network, a second factor or OIDC should be added (R-017).
+- **Affects:** FR-AUTH-001/006, D-034, NFR-SEC-*, `SECURITY.md`, `DEPLOYMENT.md`, `IMPLEMENTATION_ROADMAP.md`.
