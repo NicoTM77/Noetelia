@@ -1,0 +1,1842 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/validation-error.schema.json",
+  "title": "Noetelia Markdown validation result and located errors (dialect 1.x)",
+  "description": "Structured, located validation errors (ADR-0001 decision 2). `message` and `hint` are informative and localizable; code, rule, location and the documented `details` keys are the contract. Spec: spec/markdown/noetelia-markdown-1.md §7.",
+  "$ref": "#/$defs/parse_result",
+  "$defs": {
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "line",
+        "column",
+        "offset"
+      ]
+    },
+    "location": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "$ref": "#/$defs/position"
+        },
+        "end": {
+          "$ref": "#/$defs/position"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "code": {
+      "enum": [
+        "invalid_character",
+        "limit_exceeded",
+        "unsupported_dialect_version",
+        "profile_violation",
+        "raw_html",
+        "heading_not_allowed",
+        "indented_code_not_allowed",
+        "markdown_image_not_allowed",
+        "reference_definition_not_allowed",
+        "link_title_not_allowed",
+        "url_scheme_not_allowed",
+        "invalid_url",
+        "invalid_internal_link",
+        "unterminated_fence",
+        "invalid_code_info",
+        "unterminated_math_block",
+        "table_column_mismatch",
+        "unknown_directive",
+        "malformed_directive",
+        "directive_context",
+        "unterminated_container",
+        "unknown_attribute",
+        "missing_attribute",
+        "invalid_attribute_value",
+        "duplicate_attribute",
+        "conflicting_attributes",
+        "missing_label",
+        "duplicate_id",
+        "nested_claim",
+        "citation_missing_anchor",
+        "citation_sources_count",
+        "citation_passage",
+        "invalid_source_reference",
+        "invalid_locator",
+        "unknown_reference",
+        "media_kind_mismatch",
+        "video_provider_not_allowed",
+        "id_conflict"
+      ]
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "^NMD-E[0-9]{3}$"
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "rule": {
+          "$ref": "#/$defs/rule"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "rule",
+        "message",
+        "hint",
+        "location"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_character"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E001"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "limit_exceeded"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E002"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unsupported_dialect_version"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E003"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "profile_violation"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E004"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "raw_html"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E005"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "heading_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E006"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "indented_code_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E007"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "markdown_image_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E008"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "reference_definition_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E009"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "link_title_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E010"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "url_scheme_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E011"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_url"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E012"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_internal_link"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E013"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_fence"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E014"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_code_info"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E015"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_math_block"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E016"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "table_column_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E017"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_directive"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E018"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "malformed_directive"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E019"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "directive_context"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E020"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_container"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E021"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E022"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "missing_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E023"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_attribute_value"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E024"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "duplicate_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E025"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "conflicting_attributes"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E026"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "missing_label"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E027"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "duplicate_id"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E028"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "nested_claim"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E029"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_missing_anchor"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E030"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_sources_count"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E031"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_passage"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E032"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_source_reference"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E033"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_locator"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E034"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_reference"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E035"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "media_kind_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E036"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "video_provider_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E037"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "id_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E038"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "expected_error": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/code"
+        },
+        "rule": {
+          "$ref": "#/$defs/rule"
+        },
+        "location": {
+          "$ref": "#/$defs/location"
+        },
+        "details": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "rule",
+        "location"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_character"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E001"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "limit_exceeded"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E002"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unsupported_dialect_version"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E003"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "profile_violation"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E004"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "raw_html"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E005"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "heading_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E006"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "indented_code_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E007"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "markdown_image_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E008"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "reference_definition_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E009"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "link_title_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E010"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "url_scheme_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E011"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_url"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E012"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_internal_link"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E013"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_fence"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E014"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_code_info"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E015"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_math_block"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E016"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "table_column_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E017"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_directive"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E018"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "malformed_directive"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E019"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "directive_context"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E020"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unterminated_container"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E021"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E022"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "missing_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E023"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_attribute_value"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E024"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "duplicate_attribute"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E025"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "conflicting_attributes"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E026"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "missing_label"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E027"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "duplicate_id"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E028"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "nested_claim"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E029"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_missing_anchor"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E030"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_sources_count"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E031"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "citation_passage"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E032"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_source_reference"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E033"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "invalid_locator"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E034"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "unknown_reference"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E035"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "media_kind_mismatch"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E036"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "video_provider_not_allowed"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E037"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "code": {
+                "const": "id_conflict"
+              }
+            },
+            "required": [
+              "code"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "rule": {
+                "const": "NMD-E038"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "parse_result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "ast": {
+              "$ref": "ast.schema.json"
+            }
+          },
+          "required": [
+            "ok",
+            "ast"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/error"
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "errors_truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "errors",
+            "errors_truncated"
+          ]
+        }
+      ]
+    },
+    "expected_parse_result": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": true
+            },
+            "ast": {
+              "$ref": "ast.schema.json"
+            }
+          },
+          "required": [
+            "ok",
+            "ast"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ok": {
+              "const": false
+            },
+            "errors": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/expected_error"
+              },
+              "minItems": 1,
+              "maxItems": 100
+            },
+            "errors_truncated": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "ok",
+            "errors",
+            "errors_truncated"
+          ]
+        }
+      ]
+    }
+  }
+}

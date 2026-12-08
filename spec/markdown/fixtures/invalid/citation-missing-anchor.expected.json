@@ -1,0 +1,69 @@
+{
+  "id": "citation-missing-anchor",
+  "title": "A citation needs content to support",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 6,
+            "offset": 5
+          }
+        }
+      },
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 4,
+            "column": 1,
+            "offset": 167
+          },
+          "end": {
+            "line": 4,
+            "column": 7,
+            "offset": 173
+          }
+        }
+      },
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 8,
+            "offset": 302
+          },
+          "end": {
+            "line": 7,
+            "column": 13,
+            "offset": 307
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

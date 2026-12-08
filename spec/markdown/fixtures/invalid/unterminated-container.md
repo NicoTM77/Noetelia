@@ -1,0 +1,2 @@
+:::callout{kind=note}
+Never closed.

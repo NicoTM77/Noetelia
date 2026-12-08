@@ -1,0 +1,105 @@
+{
+  "id": "citation-locators",
+  "title": "Every locator key, percent-decoding, ranges and open-ended timestamps",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Everything."
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": {
+                    "pages": {
+                      "from": "iv",
+                      "to": "vi"
+                    },
+                    "chapter": "Chapter 2",
+                    "section": "2.3",
+                    "figure": "4",
+                    "table": "Table B",
+                    "paragraph": "3",
+                    "timestamp": {
+                      "start": 62.5,
+                      "end": 75
+                    }
+                  }
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 0,
+                "end": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Single page and open timestamp."
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000002",
+              "kind": "paraphrase",
+              "stance": "background",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": {
+                    "pages": {
+                      "from": "12",
+                      "to": null
+                    },
+                    "timestamp": {
+                      "start": 3600,
+                      "end": null
+                    }
+                  }
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 0,
+                "end": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,181 @@
+{
+  "id": "missing-attribute",
+  "title": "Required attributes that are absent",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 17,
+            "offset": 16
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 18
+          },
+          "end": {
+            "line": 3,
+            "column": 52,
+            "offset": 69
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "alt_or_decorative"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 3,
+            "offset": 73
+          },
+          "end": {
+            "line": 5,
+            "column": 108,
+            "offset": 178
+          }
+        },
+        "details": {
+          "directive": "cite",
+          "attribute": "kind"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 1,
+            "offset": 180
+          },
+          "end": {
+            "line": 7,
+            "column": 10,
+            "offset": 189
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "id"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 9,
+            "column": 1,
+            "offset": 191
+          },
+          "end": {
+            "line": 9,
+            "column": 19,
+            "offset": 209
+          }
+        },
+        "details": {
+          "directive": "video",
+          "attribute": "media_or_url"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 11,
+            "column": 3,
+            "offset": 213
+          },
+          "end": {
+            "line": 11,
+            "column": 65,
+            "offset": 275
+          }
+        },
+        "details": {
+          "directive": "cite",
+          "attribute": "src"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 13,
+            "column": 1,
+            "offset": 277
+          },
+          "end": {
+            "line": 13,
+            "column": 52,
+            "offset": 328
+          }
+        },
+        "details": {
+          "directive": "audio",
+          "attribute": "title"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 15,
+            "column": 1,
+            "offset": 330
+          },
+          "end": {
+            "line": 15,
+            "column": 11,
+            "offset": 340
+          }
+        },
+        "details": {
+          "directive": "callout",
+          "attribute": "kind"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

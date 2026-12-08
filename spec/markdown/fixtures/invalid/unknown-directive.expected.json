@@ -1,0 +1,74 @@
+{
+  "id": "unknown-directive",
+  "title": "Unregistered directive names, inline, leaf and container",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unknown_directive",
+        "rule": "NMD-E018",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 6,
+            "offset": 5
+          },
+          "end": {
+            "line": 1,
+            "column": 10,
+            "offset": 9
+          }
+        },
+        "details": {
+          "directive": "foo"
+        }
+      },
+      {
+        "code": "unknown_directive",
+        "rule": "NMD-E018",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 29
+          },
+          "end": {
+            "line": 3,
+            "column": 6,
+            "offset": 34
+          }
+        },
+        "details": {
+          "directive": "bar"
+        }
+      },
+      {
+        "code": "unknown_directive",
+        "rule": "NMD-E018",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 41
+          },
+          "end": {
+            "line": 5,
+            "column": 7,
+            "offset": 47
+          }
+        },
+        "details": {
+          "directive": "baz"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

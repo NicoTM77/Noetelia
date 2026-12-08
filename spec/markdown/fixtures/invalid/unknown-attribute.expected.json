@@ -1,0 +1,57 @@
+{
+  "id": "unknown-attribute",
+  "title": "Attributes that the directive does not define",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 63,
+            "offset": 62
+          },
+          "end": {
+            "line": 1,
+            "column": 71,
+            "offset": 70
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "size"
+        }
+      },
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 51,
+            "offset": 123
+          },
+          "end": {
+            "line": 3,
+            "column": 60,
+            "offset": 132
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "color"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

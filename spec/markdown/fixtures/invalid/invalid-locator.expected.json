@@ -1,0 +1,157 @@
+{
+  "id": "invalid-locator",
+  "title": "Locator fragment errors",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 65,
+            "offset": 64
+          },
+          "end": {
+            "line": 1,
+            "column": 139,
+            "offset": 138
+          }
+        },
+        "details": {
+          "reason": "duplicate_key",
+          "key": "pages"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 65,
+            "offset": 205
+          },
+          "end": {
+            "line": 3,
+            "column": 130,
+            "offset": 270
+          }
+        },
+        "details": {
+          "reason": "unknown_key",
+          "key": "line"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 65,
+            "offset": 337
+          },
+          "end": {
+            "line": 5,
+            "column": 124,
+            "offset": 396
+          }
+        },
+        "details": {
+          "reason": "empty"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 65,
+            "offset": 463
+          },
+          "end": {
+            "line": 7,
+            "column": 137,
+            "offset": 535
+          }
+        },
+        "details": {
+          "reason": "invalid_value",
+          "key": "timestamp"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 9,
+            "column": 65,
+            "offset": 602
+          },
+          "end": {
+            "line": 9,
+            "column": 139,
+            "offset": 676
+          }
+        },
+        "details": {
+          "reason": "range_order",
+          "key": "timestamp"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 11,
+            "column": 65,
+            "offset": 743
+          },
+          "end": {
+            "line": 11,
+            "column": 135,
+            "offset": 813
+          }
+        },
+        "details": {
+          "reason": "invalid_value",
+          "key": "chapter"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 13,
+            "column": 65,
+            "offset": 880
+          },
+          "end": {
+            "line": 13,
+            "column": 130,
+            "offset": 945
+          }
+        },
+        "details": {
+          "reason": "invalid_value",
+          "key": "pages"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

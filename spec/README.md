@@ -23,6 +23,14 @@ Planning owners: [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md),
 [`OFFLINE_SYNC_PROTOCOL.md`](../docs/OFFLINE_SYNC_PROTOCOL.md),
 [`TESTING_STRATEGY.md`](../docs/TESTING_STRATEGY.md).
 
+## Delivered contracts
+
+- **Noetelia Markdown 1.0 and provenance (BR-24)** — [`markdown/`](markdown/README.md) (dialect
+  specification, citation/coverage/source-pin rules, tag-alias rules, fixtures, vectors) and
+  [`schemas/content/`](schemas/content/) (AST, citation, validation error/context, coverage, source pins,
+  fixture and vector schemas). Executed by the reference tests in `packages/content/src/spec-conformance/`.
+  Pending owner approval of the specification PR.
+
 ## Licence
 
 Everything in this directory is licensed under the **Apache License 2.0** (see `LICENSE`,

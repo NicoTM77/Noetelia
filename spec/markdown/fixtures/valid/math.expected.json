@@ -1,0 +1,54 @@
+{
+  "id": "math",
+  "title": "Inline and display math, literal dollar signs",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Inline "
+            },
+            {
+              "type": "math_inline",
+              "tex": "E = mc^2"
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "math_inline",
+              "tex": "a<b"
+            },
+            {
+              "type": "text",
+              "value": " inside prose; it costs $5 and $10 literally; escaped $ stays."
+            }
+          ]
+        },
+        {
+          "type": "math_block",
+          "tex": "\\int_0^1 x\\,dx = \\tfrac12"
+        },
+        {
+          "type": "math_block",
+          "tex": "a^2 + b^2 = c^2"
+        }
+      ]
+    }
+  }
+}

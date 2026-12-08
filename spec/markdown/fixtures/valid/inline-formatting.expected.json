@@ -1,0 +1,120 @@
+{
+  "id": "inline-formatting",
+  "title": "Emphasis, strong, code spans, breaks, escapes and the supported entities",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Plain text with "
+            },
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "emphasis"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": ", "
+            },
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "also emphasis"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": ", "
+            },
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "strong"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": ", "
+            },
+            {
+              "type": "strong",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "also strong"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "code",
+              "value": "code"
+            },
+            {
+              "type": "text",
+              "value": "."
+            },
+            {
+              "type": "softbreak"
+            },
+            {
+              "type": "text",
+              "value": "A second line follows a soft break."
+            },
+            {
+              "type": "hardbreak"
+            },
+            {
+              "type": "text",
+              "value": "After a hard break"
+            },
+            {
+              "type": "hardbreak"
+            },
+            {
+              "type": "text",
+              "value": "and another."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Escapes: * not emphasis, $ not math, : not a directive, & entities: & < > \" A B and unknown &copy; stays."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

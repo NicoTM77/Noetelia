@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/fixture-case.schema.json",
+  "title": "Noetelia Markdown conformance fixture (expected side)",
+  "description": "`<name>.expected.json` next to `<name>.md`. Input = the .md file (LF line endings, no BOM) parsed with `profile` and `dialect_version`; `context` (optional) enables layer-2 validation.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1
+    },
+    "profile": {
+      "enum": [
+        "body",
+        "summary"
+      ]
+    },
+    "dialect_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+$"
+    },
+    "context": {
+      "$ref": "validation-context.schema.json"
+    },
+    "result": {
+      "$ref": "validation-error.schema.json#/$defs/expected_parse_result"
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "refs",
+    "profile",
+    "dialect_version",
+    "result"
+  ]
+}

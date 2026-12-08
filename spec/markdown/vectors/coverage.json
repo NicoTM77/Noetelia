@@ -1,0 +1,334 @@
+{
+  "suite": "markdown-provenance-coverage",
+  "spec_version": "1.0",
+  "cases": [
+    {
+      "id": "empty-body",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/empty-body"
+      ],
+      "expected": {
+        "eligible": 0,
+        "cited": 0,
+        "uncited": 0,
+        "uncited_percent": null,
+        "state": "no_eligible_content"
+      }
+    },
+    {
+      "id": "no-prose",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-no-prose"
+      ],
+      "expected": {
+        "eligible": 0,
+        "cited": 0,
+        "uncited": 0,
+        "uncited_percent": null,
+        "state": "no_eligible_content"
+      }
+    },
+    {
+      "id": "media-only",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/media"
+      ],
+      "expected": {
+        "eligible": 0,
+        "cited": 0,
+        "uncited": 0,
+        "uncited_percent": null,
+        "state": "no_eligible_content"
+      }
+    },
+    {
+      "id": "partial",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-partial"
+      ],
+      "expected": {
+        "eligible": 3,
+        "cited": 1,
+        "uncited": 2,
+        "uncited_percent": 67,
+        "state": "partially_cited"
+      }
+    },
+    {
+      "id": "fully-cited",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-full"
+      ],
+      "expected": {
+        "eligible": 2,
+        "cited": 2,
+        "uncited": 0,
+        "uncited_percent": 0,
+        "state": "fully_cited"
+      }
+    },
+    {
+      "id": "uncited",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-uncited"
+      ],
+      "expected": {
+        "eligible": 2,
+        "cited": 0,
+        "uncited": 2,
+        "uncited_percent": 100,
+        "state": "uncited"
+      }
+    },
+    {
+      "id": "containers",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-containers"
+      ],
+      "expected": {
+        "eligible": 9,
+        "cited": 5,
+        "uncited": 4,
+        "uncited_percent": 44,
+        "state": "partially_cited"
+      }
+    },
+    {
+      "id": "claims-cover",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/claims"
+      ],
+      "expected": {
+        "eligible": 3,
+        "cited": 3,
+        "uncited": 0,
+        "uncited_percent": 0,
+        "state": "fully_cited"
+      }
+    },
+    {
+      "id": "citation-forms-cover",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/citation-anchoring"
+      ],
+      "expected": {
+        "eligible": 3,
+        "cited": 3,
+        "uncited": 0,
+        "uncited_percent": 0,
+        "state": "fully_cited"
+      }
+    },
+    {
+      "id": "lists-and-quotes",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/lists-and-quotes"
+      ],
+      "expected": {
+        "eligible": 11,
+        "cited": 0,
+        "uncited": 11,
+        "uncited_percent": 100,
+        "state": "uncited"
+      }
+    },
+    {
+      "id": "callouts-details",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/callouts-details"
+      ],
+      "expected": {
+        "eligible": 4,
+        "cited": 0,
+        "uncited": 4,
+        "uncited_percent": 100,
+        "state": "uncited"
+      }
+    },
+    {
+      "id": "math-paragraph-eligible",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/math"
+      ],
+      "expected": {
+        "eligible": 1,
+        "cited": 0,
+        "uncited": 1,
+        "uncited_percent": 100,
+        "state": "uncited"
+      }
+    },
+    {
+      "id": "references-resolved",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/references-resolved"
+      ],
+      "expected": {
+        "eligible": 2,
+        "cited": 1,
+        "uncited": 1,
+        "uncited_percent": 50,
+        "state": "partially_cited"
+      }
+    },
+    {
+      "id": "article-aggregate-sums-counts",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-partial",
+        "valid/coverage-containers"
+      ],
+      "expected": {
+        "eligible": 12,
+        "cited": 6,
+        "uncited": 6,
+        "uncited_percent": 50,
+        "state": "partially_cited"
+      }
+    },
+    {
+      "id": "article-aggregate-empty-section-ignored",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/empty-body",
+        "valid/coverage-full"
+      ],
+      "expected": {
+        "eligible": 2,
+        "cited": 2,
+        "uncited": 0,
+        "uncited_percent": 0,
+        "state": "fully_cited"
+      }
+    },
+    {
+      "id": "article-aggregate-all-empty",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/empty-body",
+        "valid/media"
+      ],
+      "expected": {
+        "eligible": 0,
+        "cited": 0,
+        "uncited": 0,
+        "uncited_percent": null,
+        "state": "no_eligible_content"
+      }
+    },
+    {
+      "id": "rounding-half-up",
+      "refs": [
+        "D-014",
+        "FR-SRC-005",
+        "NFR-TRACE-001",
+        "BR-24"
+      ],
+      "inputs": [
+        "valid/coverage-partial",
+        "valid/coverage-containers",
+        "valid/callouts-details"
+      ],
+      "expected": {
+        "eligible": 16,
+        "cited": 6,
+        "uncited": 10,
+        "uncited_percent": 63,
+        "state": "partially_cited"
+      }
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "id": "table-column-mismatch",
+  "title": "Row or delimiter cell count differs from the header",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "table_column_mismatch",
+        "rule": "NMD-E017",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 20
+          },
+          "end": {
+            "line": 3,
+            "column": 13,
+            "offset": 32
+          }
+        }
+      },
+      {
+        "code": "table_column_mismatch",
+        "rule": "NMD-E017",
+        "location": {
+          "start": {
+            "line": 6,
+            "column": 1,
+            "offset": 44
+          },
+          "end": {
+            "line": 6,
+            "column": 6,
+            "offset": 49
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

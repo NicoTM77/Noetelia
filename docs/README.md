@@ -31,6 +31,7 @@ Within documents, statements are labelled where ambiguity is possible:
 - **[Proposed]** — recommendation by the planning agent; *not* a decision. Exception: proposals listed in Section B of `BASELINE_REVIEW.md` are adjustable defaults (D-080).
 - **[Assumption]** — working assumption that must be confirmed; listed in `OPEN_QUESTIONS.md`.
 - **[Open]** — unresolved; references a `Q-nnn`, `T-nnn` or an explicit open-detail section in the owning draft. The original Q agenda can be decided while specification details remain open.
+- **[Specified: BR-n]** — exact wire or contract detail completed by an owner-gated specification card under D-079; it becomes binding when the owner approves that spec PR. The matching machine-readable artifacts are in `spec/`.
 
 ## 2. Identifier scheme
 

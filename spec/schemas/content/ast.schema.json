@@ -1,0 +1,1282 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/ast.schema.json",
+  "title": "Noetelia Markdown normalized AST (dialect 1.x)",
+  "description": "Derived, normalized JSON AST of a Noetelia Markdown body (ADR-0001, D-012). Spec: spec/markdown/noetelia-markdown-1.md §5. Clients render this AST; they never parse Markdown. The AST is a pure function of the source text and the dialect version; it carries no source positions, no resolved database data and no HTML.",
+  "$ref": "#/$defs/document",
+  "$defs": {
+    "dialect_version": {
+      "type": "string",
+      "pattern": "^1\\.[0-9]+$"
+    },
+    "document": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "document"
+        },
+        "dialect_version": {
+          "$ref": "#/$defs/dialect_version"
+        },
+        "profile": {
+          "enum": [
+            "body",
+            "summary"
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "dialect_version",
+        "profile",
+        "children"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "profile": {
+                "const": "summary"
+              }
+            },
+            "required": [
+              "profile"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "children": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/summary_paragraph"
+                },
+                "maxItems": 1
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "summary_inline": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/summary_emphasis"
+        },
+        {
+          "$ref": "#/$defs/summary_strong"
+        },
+        {
+          "$ref": "#/$defs/code"
+        },
+        {
+          "$ref": "#/$defs/math_inline"
+        },
+        {
+          "$ref": "#/$defs/link"
+        },
+        {
+          "$ref": "#/$defs/internal_link"
+        },
+        {
+          "$ref": "#/$defs/softbreak"
+        },
+        {
+          "$ref": "#/$defs/hardbreak"
+        }
+      ]
+    },
+    "summary_emphasis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "emphasis"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/summary_inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "summary_strong": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "strong"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/summary_inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "summary_paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "paragraph"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/summary_inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "inline": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/text"
+        },
+        {
+          "$ref": "#/$defs/emphasis"
+        },
+        {
+          "$ref": "#/$defs/strong"
+        },
+        {
+          "$ref": "#/$defs/code"
+        },
+        {
+          "$ref": "#/$defs/math_inline"
+        },
+        {
+          "$ref": "#/$defs/link"
+        },
+        {
+          "$ref": "#/$defs/internal_link"
+        },
+        {
+          "$ref": "#/$defs/softbreak"
+        },
+        {
+          "$ref": "#/$defs/hardbreak"
+        },
+        {
+          "$ref": "#/$defs/claim_span"
+        },
+        {
+          "$ref": "#/$defs/citation"
+        }
+      ]
+    },
+    "block": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/paragraph"
+        },
+        {
+          "$ref": "#/$defs/blockquote"
+        },
+        {
+          "$ref": "#/$defs/list"
+        },
+        {
+          "$ref": "#/$defs/list_item"
+        },
+        {
+          "$ref": "#/$defs/code_block"
+        },
+        {
+          "$ref": "#/$defs/math_block"
+        },
+        {
+          "$ref": "#/$defs/table"
+        },
+        {
+          "$ref": "#/$defs/table_row"
+        },
+        {
+          "$ref": "#/$defs/table_cell"
+        },
+        {
+          "$ref": "#/$defs/thematic_break"
+        },
+        {
+          "$ref": "#/$defs/callout"
+        },
+        {
+          "$ref": "#/$defs/details"
+        },
+        {
+          "$ref": "#/$defs/claim_block"
+        },
+        {
+          "$ref": "#/$defs/image"
+        },
+        {
+          "$ref": "#/$defs/audio"
+        },
+        {
+          "$ref": "#/$defs/video"
+        },
+        {
+          "$ref": "#/$defs/citation_block"
+        }
+      ]
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "emphasis": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "emphasis"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "strong": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "strong"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "code": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "code"
+        },
+        "value": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "math_inline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "math_inline"
+        },
+        "tex": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "type",
+        "tex"
+      ]
+    },
+    "link": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "link"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 2048,
+          "pattern": "^(https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][^\\s\\u0000-\\u0020\\u007f-\\u{10ffff}<>\"\\\\^`{|}]*)?|mailto:[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,})$"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "url",
+        "children"
+      ]
+    },
+    "internal_link": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "internal_link"
+        },
+        "target": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "article",
+                "section",
+                "objective",
+                "source",
+                "path"
+              ]
+            },
+            "id": {
+              "$ref": "citation.schema.json#/$defs/uuid7"
+            }
+          },
+          "required": [
+            "kind",
+            "id"
+          ]
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "target",
+        "children"
+      ]
+    },
+    "softbreak": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "softbreak"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "hardbreak": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "hardbreak"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "claim_span": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "claim_span"
+        },
+        "id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "children"
+      ]
+    },
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "citation"
+        },
+        "id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "kind": {
+          "$ref": "citation.schema.json#/$defs/kind"
+        },
+        "stance": {
+          "$ref": "citation.schema.json#/$defs/stance"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/citation_source"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "passage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "section"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "claim"
+                },
+                "id": {
+                  "$ref": "citation.schema.json#/$defs/uuid7"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          ]
+        },
+        "anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "kind",
+        "stance",
+        "sources",
+        "passage",
+        "note",
+        "target",
+        "anchor"
+      ],
+      "allOf": [
+        {
+          "$ref": "citation.schema.json#/$defs/citation_rules"
+        }
+      ]
+    },
+    "paragraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "paragraph"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "blockquote": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "blockquote"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "list"
+        },
+        "ordered": {
+          "type": "boolean"
+        },
+        "start": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 999999999
+        },
+        "tight": {
+          "type": "boolean"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/list_item"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "ordered",
+        "start",
+        "tight",
+        "children"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "ordered": {
+                "const": true
+              }
+            },
+            "required": [
+              "ordered"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "start": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "ordered": {
+                "const": false
+              }
+            },
+            "required": [
+              "ordered"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "start": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "list_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "list_item"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "code_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "code_block"
+        },
+        "lang": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9_+#.-]{0,31}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "lang",
+        "value"
+      ]
+    },
+    "math_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "math_block"
+        },
+        "tex": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        }
+      },
+      "required": [
+        "type",
+        "tex"
+      ]
+    },
+    "table": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "table"
+        },
+        "align": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "enum": [
+                  "left",
+                  "center",
+                  "right"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 32
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/table_row"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "align",
+        "children"
+      ]
+    },
+    "table_header_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "table_row"
+        },
+        "header": {
+          "const": true
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/table_cell"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "type",
+        "header",
+        "children"
+      ]
+    },
+    "table_body_row": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "table_row"
+        },
+        "header": {
+          "const": false
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/table_cell"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "type",
+        "header",
+        "children"
+      ]
+    },
+    "table_row": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/table_header_row"
+        },
+        {
+          "$ref": "#/$defs/table_body_row"
+        }
+      ]
+    },
+    "table_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "table_cell"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "children"
+      ]
+    },
+    "thematic_break": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "thematic_break"
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "callout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "callout"
+        },
+        "kind": {
+          "enum": [
+            "note",
+            "tip",
+            "warning",
+            "important"
+          ]
+        },
+        "title": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "title",
+        "children"
+      ]
+    },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "details"
+        },
+        "summary": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          },
+          "minItems": 1
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "summary",
+        "children"
+      ]
+    },
+    "claim_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "claim_block"
+        },
+        "id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "children": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/block"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "children"
+      ]
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "image"
+        },
+        "media_id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "alt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "decorative": {
+          "type": "boolean"
+        },
+        "caption": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        },
+        "attribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "licence": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 200
+        }
+      },
+      "required": [
+        "type",
+        "media_id",
+        "alt",
+        "decorative",
+        "caption",
+        "attribution",
+        "licence"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decorative": {
+                "const": true
+              }
+            },
+            "required": [
+              "decorative"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "alt": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "decorative": {
+                "const": false
+              }
+            },
+            "required": [
+              "decorative"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "alt": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "audio"
+        },
+        "media_id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "caption": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "media_id",
+        "title",
+        "caption"
+      ]
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "video"
+        },
+        "media_id": {
+          "oneOf": [
+            {
+              "$ref": "citation.schema.json#/$defs/uuid7"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "url": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 2048,
+              "pattern": "^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][^\\s\\u0000-\\u0020\\u007f-\\u{10ffff}<>\"\\\\^`{|}]*)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "caption": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/inline"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "media_id",
+        "url",
+        "title",
+        "caption"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "media_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "null"
+            }
+          },
+          "type": "object"
+        },
+        {
+          "properties": {
+            "media_id": {
+              "type": "null"
+            },
+            "url": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "citation_block": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "citation_block"
+        },
+        "id": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        },
+        "kind": {
+          "$ref": "citation.schema.json#/$defs/kind"
+        },
+        "stance": {
+          "$ref": "citation.schema.json#/$defs/stance"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/citation_source"
+          },
+          "minItems": 1,
+          "maxItems": 10
+        },
+        "passage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 2000
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "target": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "section"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "const": "claim"
+                },
+                "id": {
+                  "$ref": "citation.schema.json#/$defs/uuid7"
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ]
+            }
+          ]
+        },
+        "anchor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "start",
+            "end"
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "kind",
+        "stance",
+        "sources",
+        "passage",
+        "note",
+        "target",
+        "anchor"
+      ],
+      "allOf": [
+        {
+          "$ref": "citation.schema.json#/$defs/citation_rules"
+        }
+      ]
+    }
+  }
+}

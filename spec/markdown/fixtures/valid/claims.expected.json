@@ -1,0 +1,123 @@
+{
+  "id": "claims",
+  "title": "Claim span with a citation inside, claim container with a block citation",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "claim_span",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000001",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Water boils at 100 °C at sea level."
+                },
+                {
+                  "type": "citation",
+                  "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+                  "kind": "paraphrase",
+                  "stance": "supports",
+                  "sources": [
+                    {
+                      "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                      "locator": {
+                        "pages": {
+                          "from": "12",
+                          "to": "14"
+                        }
+                      }
+                    }
+                  ],
+                  "passage": null,
+                  "note": null,
+                  "target": {
+                    "type": "claim",
+                    "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000001"
+                  },
+                  "anchor": {
+                    "start": 0,
+                    "end": 1
+                  }
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " This sentence is the author's own."
+            }
+          ]
+        },
+        {
+          "type": "claim_block",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000002",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "A multi-paragraph claim, first paragraph."
+                }
+              ]
+            },
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Second paragraph."
+                }
+              ]
+            },
+            {
+              "type": "citation_block",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000002",
+              "kind": "synthesis",
+              "stance": "qualifies",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": null
+                },
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000002",
+                  "locator": {
+                    "chapter": "3"
+                  }
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "claim",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000002"
+              },
+              "anchor": {
+                "start": 1,
+                "end": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
