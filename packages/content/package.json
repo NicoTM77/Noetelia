@@ -1,0 +1,27 @@
+{
+  "name": "@noetelia/content",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Noetelia Markdown parser, AST and validation (framework-independent; docs/ARCHITECTURE.md §3).",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
