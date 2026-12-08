@@ -37,8 +37,9 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
   minutes/month) carried into Area 7 as a design input.
 - **Q-005 Repository administration.** *Decided → D-005:* App keeps no administration
   permission; owner applies the checklist in `GIT_WORKFLOW.md` §6; default branch → `develop`.
-- **Q-006 Licence/visibility intent.** Is Noetelia intended to become open source? Affects
-  acceptable dependency licences (e.g. AGPL components) and Q-001/Q-003.
+- **Q-006 Licence/visibility intent.** *Partly decided:* repository becomes public (D-006);
+  dependency licence policy approved (D-007). **Open: Q-006a project licence.** Revisit D-001,
+  D-003, D-004 under the public premise (in progress).
 
 ### Area 1 — Content model and article format
 

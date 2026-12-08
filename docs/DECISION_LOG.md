@@ -16,6 +16,8 @@ here; changing any of them requires a new entry below.
 
 ### D-001 · 2026-12-08 · Repository stays private without server-side branch protection
 
+> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
+
 - **Decision:** `NicoTM77/Noetelia` remains a private repository on the current (free) GitHub
   plan for now. Branch protection/rulesets are therefore unavailable. A pull request may be
   merged when **all** required CI checks have passed on the PR's exact head commit. The resulting
@@ -45,6 +47,8 @@ here; changing any of them requires a new entry below.
 
 ### D-003 · 2026-12-08 · Private GHCR image; host pulls with a read:packages-only token
 
+> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
+
 - **Decision:** The Noetelia container image on GHCR is **private** (default for a package from a
   private repository) and inherits access from the repository. The deployment host authenticates
   to `ghcr.io` with a **classic PAT limited to `read:packages`** (an existing host GHCR login may
@@ -57,6 +61,8 @@ here; changing any of them requires a new entry below.
 - **Affects:** CON-006, PRC-CI-010, NFR-SEC-008, `DEPLOYMENT.md`, `CI_CD.md`.
 
 ### D-004 · 2026-12-08 · Publish linux/amd64 images only
+
+> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
 
 - **Decision:** Published images target `linux/amd64` only (the owner's deployment host is x86-64).
   Dockerfiles and build scripts must remain architecture-neutral (no architecture-specific
@@ -84,3 +90,28 @@ here; changing any of them requires a new entry below.
   `main` do not auto-close issues (issues are already closed on merge into `develop`).
 - **Owner action:** change the default branch (checklist item S-01).
 - **Affects:** PRC-GIT-003/004, PRC-PM-001, D-002, `GIT_WORKFLOW.md`, `PROJECT_MANAGEMENT.md`.
+
+### D-006 · 2026-12-08 · Repository becomes public; pre-publication history clean-up
+
+- **Decision:** `NicoTM77/Noetelia` will be made **public** (owner action). Consequently D-001,
+  D-003 and D-004 are **under revision** and a project licence is chosen now (Q-006a).
+- **Pre-publication clean-up (performed 2026-12-08, owner-approved):** the initial commit was
+  re-authored to the owner's GitHub no-reply address and `main`/`develop` force-pushed; the
+  unmerged planning branch was scrubbed of host-specific infrastructure details and squashed into
+  one commit. The original verbatim brief stays in the repository (public).
+- **Accepted residual risk:** the pre-rewrite commits remain retrievable from GitHub by SHA and
+  are linked from PR #1's force-push timeline event (GitHub retains unreachable objects; Support
+  does not purge non-credential data). Exposure: owner's personal e-mail address and minor
+  infrastructure details. Repository deletion/recreation was offered and declined.
+- **Affects:** D-001, D-003, D-004, Q-006, `GIT_WORKFLOW.md`, `CI_CD.md`, `SECURITY.md`.
+
+### D-007 · 2026-12-08 · Dependency licence policy for shipped components
+
+- **Decision:** Components shipped in the application image or served to clients:
+  permissive licences (MIT, BSD-2/3-Clause, Apache-2.0, ISC, 0BSD, Zlib) and MPL-2.0 are
+  allowed; LGPL, GPL, AGPL, EPL, SSPL, BUSL/BSL, Elastic, Commons-Clause and other
+  source-available licences require an approved ADR. Development-only tooling that is not
+  distributed is unrestricted. CI enforces the policy with a licence check.
+- **Contract artifacts** (OpenAPI, JSON Schemas, test vectors) must contain no third-party
+  material that would prevent permissive licensing, so the external mobile app can embed them.
+- **Affects:** NFR-MAINT-001, NFR-SEC-007, `TECHNOLOGY_EVALUATION.md`, `CI_CD.md`.
