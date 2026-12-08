@@ -66,10 +66,14 @@ Owner approval via CODEOWNERS is required for `.github/workflows/**`, `CODEOWNER
 module paths must be covered when implemented; a generic approval count is not evidence that
 these paths are protected. Release PRs are merged by the owner (D-057).
 
-**Owner verification pending:** during ruleset setup, verify code-owner review enforcement
-with 0 general approvals. If it does not work, D-061 specifies 1 required approval on `main`
-only as fallback; any remaining sensitive-path enforcement gap on `develop` must be reported,
-not silently treated as resolved. The planning-phase review path also needs reconciliation
+**Code-owner enforcement on `develop` — verified 2026-12-08 (BR-15, D-078):** with 0 general
+approvals, a test PR touching a CODEOWNERS path (`spec/`) was `mergeStateStatus: BLOCKED` with
+the owner auto-requested as reviewer, while a test PR touching only an ordinary path was
+`CLEAN` (evidence on issue #5; both closed unmerged). Verification on `main` remains open: it is
+only possible once CODEOWNERS reaches `main` with the v0.1.0 release and is part of the release
+checklist. If it does not work there, D-061 specifies 1 required approval on `main` only as
+fallback; any remaining sensitive-path enforcement gap must be reported, not silently treated
+as resolved. The planning-phase review path also needs reconciliation
 because D-061 says every PR is reviewed in Kanban while D-060 defers board creation.
 
 **Merge rule:** every required check must pass on the current, up-to-date PR head and the
@@ -91,8 +95,8 @@ below; an older observation is not completion evidence.
 | ID | Setting | Target | Status |
 |---|---|---|---|
 | S-01 | Default branch | `develop`; do before S-10/S-11 | **[Approved, D-005]** — applied; verified via API 2026-12-08 |
-| S-10 | Ruleset `develop` | Per §5, including code-owner review verification; structural rules first, reported checks later | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: PR required, 0 approvals, code-owner review on, thread resolution on, deletion and force-push blocked, merge methods squash+merge. Pending: required status checks (once CI reports them); `.github/CODEOWNERS` added by card v0.1-3 (issue #5); enforcement test evidence on `develop` is recorded on issue #5 (BR-15, D-078). Bypass list not visible to the agent. |
-| S-11 | Ruleset `main` | Per §5, including source check and code-owner review / `main`-only approval fallback | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: as `develop`, merge method merge-commit only. Pending: required status checks incl. source-branch check (CI), code-owner test (BR-15). |
+| S-10 | Ruleset `develop` | Per §5, including code-owner review verification; structural rules first, reported checks later | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: PR required, 0 approvals, code-owner review on, thread resolution on, deletion and force-push blocked, merge methods squash+merge. `.github/CODEOWNERS` added by card v0.1-3 (PR #14, issue #5); code-owner enforcement with 0 approvals verified on `develop` 2026-12-08 by two test PRs (sensitive path `BLOCKED`, ordinary path `CLEAN`; evidence on issue #5; BR-15, D-078). Pending: required status checks (once CI reports them) and re-verification with required checks configured (card v0.1-2). Bypass list not visible to the agent. |
+| S-11 | Ruleset `main` | Per §5, including source check and code-owner review / `main`-only approval fallback | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: as `develop`, merge method merge-commit only. Pending: required status checks incl. source-branch check (CI); code-owner test on `main` (BR-15), possible only after CODEOWNERS reaches `main` with v0.1.0 (release checklist). |
 | S-12 | GHCR package visibility | Public after first publication creates the package (new packages start private) | **[Approved, D-009]** — owner action pending; sequenced after first publication |
 | S-13 | Immutable releases | Enabled (release tags and assets locked) | **[Approved, D-058]** — owner reports applied (2026-12-08); not readable by the agent App (HTTP 403) |
 | S-14 | Agent GitHub App permission | Workflows: Read and write before implementation | **[Approved, D-064]** — owner reports applied (2026-12-08); not observable via API — confirmed by the first workflow-file push (v0.1.0) |
