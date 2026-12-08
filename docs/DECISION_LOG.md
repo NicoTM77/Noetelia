@@ -889,3 +889,26 @@ here; changing any of them requires a new entry below.
 - **Merge strategy (Q-079):** task PRs → `develop` squash (one commit per Kanban task, task ID in
   title); release, hotfix and back-merge PRs use merge commits.
 - **Affects:** `GIT_WORKFLOW.md`, `CI_CD.md`, `RELEASE_MANAGEMENT.md`, repository setting S-03.
+
+### D-058 · 2026-12-08 · Pipeline safety, tag integrity and supply chain
+
+- **Stale `:dev` prevention (Q-072):** per-branch `concurrency` with cancel-in-progress; a
+  pre-publish guard publishes only if the run's commit is still the head of `develop`; `:dev`
+  moves only after both architectures pass; every build also gets an immutable `sha-<short>` tag.
+- **Stable-tag integrity (Q-073):** GHCR offers no immutable tags (verified 2026-12-08), so the
+  D-057 guard compares the existing image's `org.opencontainers.image.revision` with the commit;
+  owner enables repository setting **Immutable releases** (S-13) so release tags/assets cannot be
+  moved or deleted; GitHub Release notes list image digests.
+- **Provenance (Q-078):** GitHub artifact attestations — SLSA build provenance and SBOM —
+  attached to images; verifiable with `gh attestation verify`. No separate key management.
+- **Scanning:** image vulnerability scan (tool chosen at implementation, SHA-pinned) blocks on
+  fixable critical findings and uploads results to code scanning; `pnpm audit`, dependency
+  review on PRs, licence check (D-007).
+- **Workflow hardening:** all actions pinned to full commit SHAs, updated via bot PRs;
+  `permissions: {}` default with per-job grants (`packages`/`attestations`/`id-token` write only
+  in publish jobs); no `pull_request_target`; no secrets in PR runs; `zizmor` workflow analysis in
+  CI; `CODEOWNERS` covering `.github/workflows/`. Rationale includes the March 2026
+  trivy-action tag-rewrite compromise.
+- **Reproducibility:** digest-pinned base images (bot-updated), frozen lockfile,
+  `SOURCE_DATE_EPOCH` derived from the commit.
+- **Affects:** `CI_CD.md`, `SECURITY.md`, `GIT_WORKFLOW.md` (S-13), `RELEASE_MANAGEMENT.md`.
