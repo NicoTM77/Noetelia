@@ -9,7 +9,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 | Order | Area | Questions | Why this position | State |
 |---|---|---|---|---|
-| 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Discussing** |
+| 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Done** (D-001…D-011) |
 | 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** |
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | Research done (`research/2026-12-08-learning-engine.md`) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | Research done (`research/2026-12-08-sync-auth-stack.md`) |
@@ -35,9 +35,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
   `linux/arm64`, each built and smoke-tested natively; combined manifest published only if both pass.
 - **Q-005 Repository administration.** *Decided → D-005:* App keeps no administration
   permission; owner applies the checklist in `GIT_WORKFLOW.md` §6; default branch → `develop`.
-- **Q-006 Licence/visibility intent.** *Partly decided:* repository becomes public (D-006);
-  dependency licence policy approved (D-007). **Open: Q-006a project licence.** Revisit D-001,
-  D-003, D-004 under the public premise (in progress).
+- **Q-006 Licence/visibility intent.** *Decided → D-006 (public), D-007 (dependency policy),
+  D-011 (AGPL-3.0-or-later; `spec/` Apache-2.0).* D-001/D-003/D-004 revisited → D-008/D-009/D-010.
 
 ### Area 1 — Content model and article format
 
@@ -157,6 +156,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-082** Review responsibilities. GitHub does not let a PR author approve its own PR; if all
   PRs are opened by the bot, required approvals would require Nico (or a second identity).
 - **Q-083** Milestones ↔ releases mapping.
+- **Q-084** Contribution policy for outside contributors (DCO `Signed-off-by` vs. none; CLA not
+  proposed); handling of untrusted issue/PR content by agents (R-016).
 
 ### Area 9 — Scope and targets
 

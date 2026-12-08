@@ -160,3 +160,18 @@ here; changing any of them requires a new entry below.
 - **Reason:** standard GitHub-hosted runners, including arm64, are free for public repositories;
   supports native local operation on Apple-Silicon and other ARM hosts.
 - **Affects:** PRC-CI-005…010, NFR-DEP-001, `CI_CD.md`, `DEPLOYMENT.md`, `TECHNOLOGY_EVALUATION.md`, R-012.
+
+### D-011 · 2026-12-08 · Project licensing
+
+- **Decision:** The application, documentation and all repository content not stated otherwise
+  are licensed **AGPL-3.0-or-later** (root `LICENSE`, canonical text from gnu.org). Contract
+  artifacts under `spec/` (OpenAPI, JSON Schemas, test vectors) are licensed **Apache-2.0**
+  (`spec/LICENSE`, canonical text from apache.org).
+- **Reason:** AGPL is the established licence for self-hosted network applications and requires
+  publication of modifications offered as a network service; the owner's own use is unaffected.
+  Permissively licensed contracts let any client — including an app-store-distributed native
+  app — embed schemas and test vectors; clients interact with the server only over the API.
+- **Compatibility:** D-007 (dependency policy) is compatible. Files that combine both licences
+  must not be created; generated client code derived from `spec/` follows `spec/`'s licence.
+- **Open:** contribution policy (DCO sign-off vs. none) — Q-084.
+- **Affects:** NFR-MAINT-001, `README.md`, `spec/README.md`, `AGENTS.md`.
