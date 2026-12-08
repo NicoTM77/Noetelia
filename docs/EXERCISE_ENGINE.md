@@ -12,6 +12,7 @@
 
 - Evidence dimensions per representation: D-021. Grade mapping: D-022.
 - Schemas for all types up front; implementation waves: D-028.
+- Answer models, generated representations, distractor rules: D-029.
 
 ## Planned outline
 

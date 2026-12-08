@@ -455,3 +455,20 @@ here; changing any of them requires a new entry below.
 - **Not a deferral:** all types remain in scope; the initial-release cut is decided in Area 9
   (provisional recommendation: waves 1–2, wave 3 immediately after).
 - **Affects:** FR-EX-001…011, NFR-ACC-*, FR-MOB-012, `EXERCISE_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
+
+### D-029 · 2026-12-08 · Generated representations and distractors
+
+- **Answer models:** a learning objective may carry a structured answer model — numeric (value,
+  unit, tolerance), term↔definition pair, ordered list, set/category membership.
+- **Generated representations:** derived deterministically from the answer model (numeric →
+  input, slider, choice; term → flashcard in both directions; list → ordering; sets →
+  categorization). They are **virtual** (not stored), produced from a specified generator with a
+  specified seed so server and clients yield identical results; visible in the UI and individually
+  disableable per objective. Generator version is recorded in review events.
+- **Distractors:** numeric distractors are rule-generated and must lie outside the tolerance by a
+  specified margin; **text distractors are never generated** — they come from an authored pool
+  (user/Axiom) or from correct answers of objectives linked by `contrasts_with`. Each session
+  samples a seeded subset so option sets vary.
+- **Authored representations:** complex or free-form ones (e.g. scenarios, hotspots) are always
+  authored explicitly.
+- **Affects:** FR-EX-*, FR-LO-*, B§6.5, FR-MOB-012, `EXERCISE_ENGINE.md`, `spec/` generator test vectors.
