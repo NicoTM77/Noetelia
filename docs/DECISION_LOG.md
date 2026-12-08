@@ -1064,3 +1064,21 @@ here; changing any of them requires a new entry below.
 - **Verification:** `spec/vectors/` cover all primitives and every generator; server and clients
   must reproduce them exactly. Due-date spread hash (D-020) uses the same encoding rules.
 - **Affects:** D-020, D-029, FR-SES-010, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `TESTING_STRATEGY.md`, `spec/`.
+
+### D-070 · 2026-12-08 · Evidence attribution in branching scenarios (resolves T-010, BR-11)
+
+- **Step mapping:** each scenario step explicitly declares the objective(s) it evidences
+  (`objective_refs[]`) and its evidence dimension (default `application`); absent a declaration
+  the step evidences the scenario's primary objective.
+- **Choices:** each choice is author-classified `best` | `acceptable` | `wrong`, with feedback;
+  evaluation is deterministic (CON-001).
+- **Aggregation:** one review per objective per scenario run: any `wrong` step for that
+  objective → Again; else any `acceptable` → Hard; else Good (consistent with D-022).
+- **Reach:** only traversed steps produce evidence; untraversed branches produce none.
+- **Scheduling:** only active objectives (D-024) receive FSRS reviews; inactive mapped objectives
+  receive evidence statistics only.
+- **Events:** a `scenario_run` record stores the traversal (steps, choices) and per-step
+  outcomes; resulting per-objective review events reference the run; replayable.
+- **Timing:** schema (`objective_refs`, `dimension`, choice `classification` + feedback,
+  explicit terminal nodes) is part of `spec/` v1 in v0.4.0; runtime/UI remains wave 3 after 1.0.
+- **Affects:** D-021, D-022, D-028, FR-EX-*, FR-OBJ-004, `EXERCISE_ENGINE.md`, `LEARNING_ENGINE.md`, `spec/`.

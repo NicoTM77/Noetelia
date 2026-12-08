@@ -138,7 +138,7 @@ proposals and unresolved reconciliation gaps are indexed in §4.
 | T-007 | Embedded external video (e.g. YouTube) causes third-party requests from the browser, in tension with private/no-telemetry operation. | NFR-DEP-004/005 | Resolved by D-016 (click-to-load facade, provider allow-list) |
 | T-008 | Re-running a failed `main` pipeline must not overwrite a published version tag, but must be able to complete a partially failed publication. | PRC-CI-008 | Resolved by D-057/D-058 (revision-label guard, idempotent re-run) |
 | T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Policy resolved by D-061 (0 general approvals; owner code-owner approval on sensitive paths); enforcement with 0 approvals and main-only fallback still require owner verification |
-| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Open → exercise-engine specification (per-step evidence attribution; wave-3 runtime after 1.0, but all eleven schemas are due in v0.4.0 before the v0.5.0 v1 freeze) |
+| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Resolved by D-070 (per-step objective mapping, conservative per-objective aggregation) |
 | T-011 | Agents need broad write access (B§10) while agent data is untrusted (B§13). | FR-MCP-*, NFR-SEC-* | Resolved by D-038/D-053/D-055 (scopes, no admin/purge for agents, dry-run + blast-radius limit, revert) |
 
 ## 4. Remaining review and verification agenda

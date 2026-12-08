@@ -80,7 +80,7 @@ Seed derivation, randomness primitives, canonical ordering and recording of the 
 
 Scenario content is a finite authored graph with stable step and choice identifiers, explicit terminal nodes, no implicit AI/runtime generation, and deterministic transition rules. **[Approved, D-028, D-029, CON-001]**
 
-**[Proposed; T-010]** Attribute evidence to each answered step rather than only to the overall scenario: each step records objective ID, exercise revision, evidence dimension and deterministic outcome/score; scenario summary is derived from traversed steps and does not erase per-step evidence. A step may evidence multiple objectives only through explicit per-objective mappings. Skip/unreachable steps produce no evidence. Store path/choice sequence for replay. Define whether a single scenario produces one scheduling review per objective or several step evidence records folded into one review; prevent multiple scheduling-relevant attempts for the same objective/session except learning/relearning steps (D-025). Owner review required before normative implementation.
+**[Approved, D-070]** Each step declares `objective_refs[]` and evidence dimension (default: scenario primary objective, `application`). Choices are author-classified `best`/`acceptable`/`wrong` with feedback. One review per objective per run: any `wrong` → Again, else any `acceptable` → Hard, else Good. Only traversed steps produce evidence; only active objectives are scheduled (inactive ones receive evidence statistics only). A `scenario_run` record stores traversal and per-step outcomes; per-objective review events reference it. The schema is part of `spec/` v1 in v0.4.0; runtime/UI remains wave 3.
 
 ## 5. Accessibility and remediation
 
@@ -97,7 +97,7 @@ Scenario content is a finite authored graph with stable step and choice identifi
 | 2 | Ordering, matching, categorization, selection-based fill-in-the-blank | v0.6.0; included in 1.0 |
 | 3 | Image hotspot, branching interactive scenario | 1.x; starts immediately after 1.0 |
 
-All eleven schemas are produced in the first exercise-engine milestone, v0.4.0, irrespective of implementation wave. **[Approved, D-028, D-065]** T-010 remains **[Proposed]**; its schema-level evidence attribution needs a disposition before the v0.5.0 spec-v1 freeze, even though wave-3 runtime/UI acceptance follows after 1.0.
+All eleven schemas are produced in the first exercise-engine milestone, v0.4.0, irrespective of implementation wave. **[Approved, D-028, D-065]** Scenario evidence attribution is fixed by D-070.
 
 Store schemas as JSON Schema 2020-12 under `spec/schemas/exercises/`, stable major-version `$id`; preserve supported older schemas and detect breaking changes. Golden per-type evaluation and generation vectors are stored under `spec/vectors/grading/` and relevant generator vectors under `spec/vectors/scheduling/` per D-059. CI must validate server implementation against vectors; Swift client testing remains separate (CON-003, FR-MOB-015).
 
@@ -110,11 +110,9 @@ Minimum vector dimensions: valid/invalid schema, canonical answer, wrong answer,
 - **[Proposed]** Numeric parsing, unit conversion, rounding, slider grid/endpoints, tolerance and distractor margin.
 - **[Proposed]** Partial scoring formulas and thresholds per type; hotspot geometry and boundary treatment.
 - **[Proposed]** Generator algorithms, seed derivation, PRNG/version and canonical ordering.
-- **[Proposed; T-010]** Per-step scenario evidence mapping and schedule-event aggregation policy.
 - **[Proposed]** Exact accessibility interaction pattern for each complex control, subject to WCAG 2.2 AA verification.
 
 ## Inconsistencies and gaps
 
 - D-028 requires all eleven schemas and test vectors, but does not state property-level schemas or the evaluation math for partial outcomes; these need normative detail before implementation.
 - D-021 requires per-type evidence defaults and allowed overrides but does not enumerate them. D-022 specifies grade mapping by dimension, not all exercise-specific partial-score rules.
-- T-010 remains explicitly open; branching scenario attribution is kept as a proposal, not approved policy.
