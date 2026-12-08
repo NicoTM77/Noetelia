@@ -31,3 +31,5 @@ Everything in this directory is licensed under the **Apache License 2.0** (see `
 SPDX: `Apache-2.0`), unlike the rest of the repository (AGPL-3.0-or-later). This allows any
 client, including proprietary or app-store-distributed applications, to embed these artifacts.
 Do not add third-party material here that cannot be distributed under Apache-2.0 (D-007, D-011).
+
+<!-- do-not-merge: CODEOWNERS enforcement test (t_165b1d47, #5) -->
