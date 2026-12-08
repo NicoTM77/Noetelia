@@ -14,6 +14,7 @@
 - Sections as first-class entities, editing mapping rules: D-013.
 - Media and attachments: D-016.
 - Folder membership (home folder + cross-listings): D-017.
+- Tags, relationship types, backlinks: D-018.
 
 ## Planned outline
 

@@ -271,3 +271,24 @@ here; changing any of them requires a new entry below.
   objectives without article links require their own home folder. Sources are not foldered
   (global library, tag-filtered). Learning paths have an optional home folder.
 - **Affects:** FR-ORG-001/002/007, FR-SES-002, FR-DASH-002, FR-MOB-014 (session scope semantics), `KNOWLEDGE_MANAGEMENT.md`, `LEARNING_ENGINE.md`.
+
+### D-018 · 2026-12-08 · Tags and relationships
+
+- **Tags:** flat (no hierarchy), case-insensitively unique, renamable and mergeable. Taggable:
+  articles, sections, learning objectives, sources, learning paths (not exercises — they inherit
+  from their objective). **Scope rule:** an objective matches tag *X* if it, or any section or
+  article it is linked to, carries *X*. Tag creation is an explicit operation; using an unknown
+  tag name is an error that returns similar existing tags (deterministic similarity search).
+- **Relationships:** typed edges between articles, sections, learning objectives and claims
+  (claims only for `disputes`/`supports`), directed unless symmetric, with creator, optional
+  note, optional citation and — for prerequisites — strength.
+- **Core types (fixed semantics, used by algorithms and specified for clients):**
+  `prerequisite_of` (strength *essential* | *helpful*), `follow_up` (soft recommendation, not the
+  inverse of prerequisite), `related` (symmetric), `specializes`, `part_of`, `example_of`,
+  `contrasts_with` (symmetric; easily confused concepts — usable for remediation and interleaving),
+  `references`, `disputes` (claims).
+- **Custom types:** user-definable; displayed and filterable; no algorithmic meaning; clients may
+  ignore them.
+- **Backlinks:** `noetelia:` links inside content produce derived *mentions* (backlinks), shown as
+  a separate, filterable graph layer; they are not explicit relationships.
+- **Affects:** FR-ORG-003…007, FR-GRAPH-*, FR-PATH-*, FR-REM-001, FR-SES-002, `KNOWLEDGE_MANAGEMENT.md`, `LEARNING_ENGINE.md`.
