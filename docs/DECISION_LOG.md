@@ -709,3 +709,16 @@ here; changing any of them requires a new entry below.
   its `LICENSE`: CPAL-1.0-or-later OR AGPL-3.0-or-later; npm metadata "AGPL-1.0" is inaccurate).
   Allowed under D-007 by ADR-0005. Fallback: built-in formatter for one or two styles.
 - **Affects:** FR-SRC-*, FR-EXP-*, `CI_CD.md` licence allow-list.
+
+### D-046 · 2026-12-08 · Knowledge-graph visualization
+
+- **Server:** graph API returns bounded neighbourhoods only — start node, depth (default 1–2),
+  filters (relationship types, folder/tag, mastery, entity types), node limit (default 150) —
+  with incremental expansion; clients never load the whole graph.
+- **Web library:** Cytoscape.js (MIT) with data-driven styling (mastery colour, importance size,
+  relationship-type edge styles); layered prerequisite layouts via `cytoscape-dagre` /
+  `@dagrejs/dagre` (MIT). elkjs (EPL-2.0 OR GPL-3.0-or-later) only via ADR.
+- **Accessibility:** every graph view has an equivalent structured list/tree view with the same filters.
+- **Views:** exploration around a node; prerequisite tree with gaps and unsatisfied prerequisites
+  highlighted (D-031); learning-path view; backlink layer (D-018) toggle.
+- **Affects:** FR-GRAPH-*, NFR-ACC-*, NFR-PERF-*, `API_SPECIFICATION.md`, `UX_REQUIREMENTS.md`.
