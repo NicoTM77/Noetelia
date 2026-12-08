@@ -85,6 +85,10 @@ class Block {
   data: DirData | null = null;
   label: InlineNode[] = [];
   hadError = false;
+  /** Summary profile: this paragraph holds the "first paragraph" slot (§7.2). */
+  claimedFirst = false;
+  /** Source index of the first character of the line that opened the block. */
+  start = 0;
   // finished leaf node
   node: BlockNode | null = null;
 
@@ -184,7 +188,8 @@ function refDefEnd(s: string, pos: number, budget: Budget): { end: number; last:
     while (s.charCodeAt(k) === 32 || s.charCodeAt(k) === 9) k += 1;
     return k >= s.length || s.charCodeAt(k) === 10 ? k : -1;
   };
-  let at = lineEndAt(i);
+  // without a title the definition ends with the destination's line (CommonMark §4.7)
+  let at = title ? lineEndAt(i) : lineEndAt(beforeTitle);
   if (at < 0) {
     if (!title) return null;
     at = lineEndAt(beforeTitle);
@@ -321,6 +326,7 @@ export class BlockParser {
     const parent = this.tip;
     const block = new Block(type, parent);
     block.startLine = this.lineNumber;
+    block.start = this.lineStart;
     if (type === 'blockquote' || type === 'item' || type === 'dir') block.depth = parent.depth + 1;
     parent.children.push(block);
     this.tip = block;
@@ -369,10 +375,19 @@ export class BlockParser {
     if (this.profile !== 'summary' || block.parent !== this.doc || block.skipped) return;
     if (block.type === 'paragraph' && !this.firstParagraphSeen) {
       this.firstParagraphSeen = true;
+      block.claimedFirst = true;
       return;
     }
     this.report(false, 'profile_violation', span[0], span[1], { construct });
     block.skipped = true;
+  }
+
+  /** The paragraph turned out to be no paragraph (table, setext heading, only definitions). */
+  private releaseFirstParagraph(block: Block): void {
+    if (block.claimedFirst) {
+      block.claimedFirst = false;
+      this.firstParagraphSeen = false;
+    }
   }
 
   private startDepthCheck(block: Block, start: number, end: number): void {
@@ -612,6 +627,7 @@ export class BlockParser {
         this.lineSpan(this.nextNonspace)[1],
       );
       container.type = 'skip';
+      this.releaseFirstParagraph(container);
       container.lines = [];
       this.offset = ln.length;
       return 2;
@@ -641,6 +657,7 @@ export class BlockParser {
   /** The single-line paragraph `block` and the delimiter row `rest` form a table (§3.6). */
   private convertToTable(block: Block, rest: string, at: number): void {
     block.type = 'table';
+    this.releaseFirstParagraph(block);
     const header = block.lines[0];
     if (header !== undefined && this.profile === 'summary' && block.parent === this.doc) {
       let z = header.text.length;
@@ -1037,6 +1054,8 @@ export class BlockParser {
     if (pos > 0) t = sliceText(t, Math.min(pos, t.text.length), t.text.length);
     if (t.text.trim() === '') {
       block.type = 'skip';
+      // a paragraph of nothing but (rejected) definitions is not the first paragraph
+      if (pos > 0) this.releaseFirstParagraph(block);
       return;
     }
     const nodes = parseInlines(t, this.run, skipped, {
@@ -1106,14 +1125,34 @@ export class BlockParser {
 
   private build(parent: Block, claim: string | null): BlockNode[] {
     const out: BlockNode[] = [];
+    let prev: Block | null = null;
+    let prevNode: BlockNode | null = null;
     for (const child of parent.children) {
-      const node = this.buildOne(child, claim, out);
+      const node = this.buildOne(child, claim, out.length, prev, prevNode);
       if (node !== null) out.push(node);
+      prev = child;
+      prevNode = node;
     }
     return out;
   }
 
-  private buildOne(b: Block, claim: string | null, out: BlockNode[]): BlockNode | null {
+  /** Whether an error was reported in the source from the start of `prev` up to `before`. */
+  private hasErrorBetween(prev: Block, before: number): boolean {
+    const sink = this.run.sink;
+    return sink.truncated || sink.kept.some((e) => e.start >= prev.start && e.start < before);
+  }
+
+  /**
+   * `index` is the position the node takes in the output; `prev`/`prevNode` are the immediately
+   * preceding source sibling and the node it produced (null: it produced none).
+   */
+  private buildOne(
+    b: Block,
+    claim: string | null,
+    index: number,
+    prev: Block | null,
+    prevNode: BlockNode | null,
+  ): BlockNode | null {
     switch (b.type) {
       case 'paragraph':
       case 'code':
@@ -1147,11 +1186,15 @@ export class BlockParser {
         const data = b.data;
         if (data === null) return null;
         if (data.name !== 'cite') return b.node;
-        const prev = out[out.length - 1];
-        const i = out.length;
-        if (prev === undefined) {
-          // everything before it was dropped as empty: nothing is left to support
-          this.report(b.skipped, 'citation_missing_anchor', b.headStart, b.headEnd);
+        const i = index;
+        if (prevNode === null) {
+          // The immediately preceding sibling block produced no node (dropped as empty): it is
+          // the block this citation supports and there is nothing to anchor to (provenance
+          // §3.3); the citation never falls back to an earlier block. If the sibling was dropped
+          // because of an error, that error already makes the document invalid.
+          if (prev === null || !this.hasErrorBetween(prev, b.headStart)) {
+            this.report(b.skipped, 'citation_missing_anchor', b.headStart, b.headEnd);
+          }
           return null;
         }
         const citation: CitationBlockNode = {
@@ -1163,7 +1206,8 @@ export class BlockParser {
           passage: data.passage,
           note: data.note,
           target: claim === null ? { type: 'section' } : { type: 'claim', id: claim },
-          anchor: prev.type === 'citation_block' ? { ...prev.anchor } : { start: i - 1, end: i },
+          anchor:
+            prevNode.type === 'citation_block' ? { ...prevNode.anchor } : { start: i - 1, end: i },
         };
         return citation;
       }

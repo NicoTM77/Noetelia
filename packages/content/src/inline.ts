@@ -500,6 +500,9 @@ class Scanner {
       text.start = srcStart(this.t, destStart);
       link.appendChild(text);
       this.root.appendChild(link);
+      // links may not contain links (§4.5): an autolink deactivates the enclosing `[` openers,
+      // exactly as a finished inline link does (CommonMark's inner-most-link rule)
+      for (let b = this.brackets; b !== null; b = b.prev) if (!b.image) b.active = false;
       this.pos = destEnd + 1;
       return;
     }

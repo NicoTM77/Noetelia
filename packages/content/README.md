@@ -54,6 +54,22 @@ Decoded text, code and math are plain strings: consumers must escape them when r
   from the AST; an empty `claim`/`details` label is reported as `missing_label`.
 - Source text of rejected constructs is skipped, not guessed at: errors inside one construct follow
   the total order of §7.2, which the `directive-precedence` fixture pins.
+- A block citation supports its immediately preceding _source_ sibling (provenance §3.3). If that
+  sibling produced no node (dropped as empty), the citation reports `citation_missing_anchor`; it
+  never falls back to an earlier block.
+- An autolink inside link text deactivates the enclosing `[` openers (CommonMark's inner-most-link
+  rule), so the output never nests links (§4.5, §6).
+
+## Interpretations awaiting the owner's decision
+
+The specification is silent on these; the parser implements the following and they are listed as
+deviations in the PR (AGENTS.md §2):
+
+1. **Empty constructs are omitted** (see above) instead of being an error or a spec change.
+2. **Inline nesting bound:** more than 16 levels of emphasis/strong/link/label nesting is rejected
+   with `limit_exceeded` (`limit: nesting_depth`); §2.5/§7.2 define that limit for containers only.
+3. **`$$` around nothing** (`$$\n$$`, `$$\n\n$$`) is not a math block: the delimiters stay literal
+   text in a paragraph.
 
 ## Tests
 
@@ -64,7 +80,8 @@ Decoded text, code and math are plain strings: consumers must escape them when r
 - `parser.test.ts` — behaviour of the CommonMark baseline and the dialect rules beyond the fixtures;
 - `hostile.test.ts` — nesting, size, time bounds and HTML/script injection;
 - `robustness.test.ts` — seeded property/fuzz tests: random and mutated sources never throw and keep
-  the invariants (determinism, line-ending independence, schema-valid output, sorted and
-  correctly located errors).
+  the invariants (determinism, line-ending independence, schema-valid output, the §6 rules that
+  JSON Schema cannot express — checked by `ast-rules.ts`, a port of the contract-tests checker —
+  sorted and correctly located errors).
 
 Ajv is a devDependency used only by the tests.

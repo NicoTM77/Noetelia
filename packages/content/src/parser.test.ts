@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_MAX_SOURCE_LENGTH, DIALECT_VERSION, SourceTooLargeError, parse } from './index.ts';
 import type { BlockNode, ParseOptions, ParseResult, ValidationContext } from './index.ts';
+import { checkAstRules } from './ast-rules.ts';
 
 const ID = {
   claim: '0190a8c4-5e2b-7c3d-8a1f-c1a000000001',
@@ -393,6 +394,114 @@ describe('directives and provenance', () => {
     expect(codes(`Cited.${CITE}`, { profile: 'summary' })).toEqual(['directive_context']);
     expect(blocks('', { profile: 'summary' })).toEqual([]);
     expect(codes('> q', { profile: 'summary' })).toEqual(['profile_violation']);
+  });
+
+  it('does not spend the first-paragraph slot on a table, setext heading or definition', () => {
+    const summary: ParseOptions = { profile: 'summary' };
+    expect(codes('| a |\n|---|\n\nText', summary)).toEqual(['profile_violation']);
+    expect(codes('H\n===\n\nText', summary)).toEqual(['heading_not_allowed']);
+    expect(codes('H\n---\n\nText', summary)).toEqual(['heading_not_allowed']);
+    expect(codes('[r]: https://a.org\n\nText', summary)).toEqual([
+      'reference_definition_not_allowed',
+    ]);
+    // the real first paragraph is still accepted, and only the first one
+    expect(blocks('Text', summary)).toMatchObject([{ type: 'paragraph' }]);
+    expect(codes('[r]: https://a.org\nText\n\nMore', summary)).toEqual([
+      'reference_definition_not_allowed',
+      'profile_violation',
+    ]);
+    expect(codes('| a |\n|---|\n\nText\n\nMore', summary)).toEqual([
+      'profile_violation',
+      'profile_violation',
+    ]);
+  });
+});
+
+describe('links never contain links (§4.5, §6)', () => {
+  const nested = (source: string): boolean => {
+    const result = parse(source, { profile: 'body' });
+    return !result.ok || checkAstRules(result.ast).length === 0;
+  };
+
+  it('keeps the outer brackets literal when an autolink is inside link text', () => {
+    expect(paragraph('[a <https://x.org> b](https://y.org)')).toEqual([
+      { type: 'text', value: '[a ' },
+      { type: 'link', url: 'https://x.org', children: [{ type: 'text', value: 'https://x.org' }] },
+      { type: 'text', value: ' b](https://y.org)' },
+    ]);
+    expect(paragraph('[<me@x.org>](https://y.org)')).toMatchObject([
+      { type: 'text', value: '[' },
+      { type: 'link', url: 'mailto:me@x.org' },
+      { type: 'text', value: '](https://y.org)' },
+    ]);
+    expect(paragraph(`[a <noetelia:article/${ID.article}>](https://y.org)`)).toMatchObject([
+      { type: 'text', value: '[a ' },
+      { type: 'internal_link', target: { kind: 'article', id: ID.article } },
+      { type: 'text', value: '](https://y.org)' },
+    ]);
+  });
+
+  it('does so through emphasis and for every enclosing opener', () => {
+    for (const source of [
+      '[a *<https://x.org>* b](https://y.org)',
+      '[[a <https://x.org> b](https://z.org)](https://y.org)',
+      '[a [b <https://x.org>](https://z.org) c](https://y.org)',
+      '[a <https://x.org> b](https://y.org) and [c](https://z.org)',
+    ]) {
+      expect(nested(source), source).toBe(true);
+    }
+    // a link after the autolink is still a link
+    expect(paragraph('[a <https://x.org>] [b](https://y.org)')).toMatchObject([
+      { type: 'text', value: '[a ' },
+      { type: 'link', url: 'https://x.org' },
+      { type: 'text', value: '] ' },
+      { type: 'link', url: 'https://y.org' },
+    ]);
+  });
+});
+
+describe('block citations anchor to the immediately preceding sibling (provenance §3.3)', () => {
+  const BLOCK = `::cite{id=${ID.cite} kind=paraphrase ${SRC}}`;
+
+  it('anchors to a preceding block that produced a node', () => {
+    expect(blocks(`Para.\n\n${BLOCK}`)).toMatchObject([
+      { type: 'paragraph' },
+      { type: 'citation_block', anchor: { start: 0, end: 1 } },
+    ]);
+  });
+
+  it('never re-anchors to an earlier block when the preceding sibling was dropped as empty', () => {
+    for (const empty of [
+      '>',
+      ':::callout{kind=note}\n:::',
+      `:::claim{id=${ID.claim}}\n:::`,
+      '[](https://a.org)',
+      '- \n',
+    ]) {
+      const result = failure(`Para.\n\n${empty}\n\n${BLOCK}`);
+      expect(
+        result.errors.map((e) => e.code),
+        JSON.stringify(empty),
+      ).toEqual(['citation_missing_anchor']);
+    }
+  });
+
+  it('applies to nested containers and to a citation that is not the first block', () => {
+    expect(codes(`> Para.\n>\n> >\n>\n> ${BLOCK}`)).toEqual(['citation_missing_anchor']);
+    expect(codes(BLOCK)).toEqual(['citation_missing_anchor']);
+  });
+
+  it('reports no second error when the preceding sibling was dropped because of an error', () => {
+    expect(codes(`Para.\n\n:::bogus\n:::\n${BLOCK}`)).toEqual(['unknown_directive']);
+  });
+
+  it('still shares the anchor of a preceding block citation', () => {
+    const second = `::cite{id=${ID.cite2} kind=paraphrase ${SRC}}`;
+    expect(blocks(`Para.\n\n${BLOCK}\n${second}`)).toMatchObject([
+      { type: 'paragraph' },
+      { type: 'citation_block', anchor: { start: 0, end: 1 } },
+      { type: 'citation_block', anchor: { start: 0, end: 1 } },
+    ]);
   });
 });
 

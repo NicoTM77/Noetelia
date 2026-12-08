@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { parse } from './index.ts';
 import type { ParseOptions, ParseResult } from './index.ts';
+import { checkAstRules } from './ast-rules.ts';
 import { loadFixtures, schemaValidator, summarize } from './spec-fixtures.ts';
 
 const validateAst = schemaValidator('ast');
@@ -130,6 +131,10 @@ const TOKENS = [
   `:claim[x]{id=${ID}}`,
   ':claim[x]{id=0190a8c4-5e2b-7c3d-8a1f-c1a000000009}',
   '::cite{',
+  `\n::cite{id=${ID} kind=paraphrase src="${SRC}"}\n`,
+  '[](https://e.org)',
+  '[a <https://e.org> b](https://e.org)',
+  '[<a@b.co>',
   '::image{media=0190a8c4-5e2b-7c3d-8a1f-ed1000000001 alt="x"}',
   '::image{decorative}',
   '::video{',
@@ -257,6 +262,8 @@ function checkInvariants(source: string, options: ParseOptions = {}): ParseResul
   const normalized = source.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
   if (result.ok) {
     expect(validateAst(result.ast), summarize(validateAst.errors)).toBe(true);
+    // the rules of §6 that JSON Schema cannot express (links in links, anchors, ids, text merging)
+    expect(checkAstRules(result.ast), JSON.stringify(source)).toEqual([]);
     expect(JSON.parse(JSON.stringify(result.ast))).toEqual(result.ast);
     const types = new Set<string>();
     typesOf(result.ast, types);
