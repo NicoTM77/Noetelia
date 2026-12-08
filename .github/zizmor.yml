@@ -1,0 +1,9 @@
+# zizmor configuration (D-058, docs/CI_CD.md §2). Changes need owner review like all of .github/.
+rules:
+  adhoc-packages:
+    ignore:
+      # .github/actions/setup/action.yml installs pnpm with `npm install --global`: pnpm cannot be
+      # locked by a lockfile before pnpm exists. The exact version comes from the root
+      # package.json "packageManager" field and lifecycle scripts are disabled. (zizmor matches
+      # the file by name; this is the only action.yml.)
+      - action.yml
