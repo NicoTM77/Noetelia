@@ -118,3 +118,5 @@ and detailed design proposals still need review.
   is replaced in place (not left beside the new text).
 - Architecture-significant decisions additionally get an ADR in `adr/`.
 - A requirement change must update `REQUIREMENTS_TRACEABILITY.md` in the same commit.
+
+<!-- do-not-merge: CODEOWNERS enforcement test (t_165b1d47, #5) -->
