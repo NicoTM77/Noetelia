@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rest/v1/rest-conventions.schema.json",
+  "title": "REST conventions constants",
+  "description": "Schema of spec/openapi/rest-conventions.json. docs/API_SPECIFICATION.md owns the prose.",
+  "type": "object",
+  "required": [
+    "convention_version",
+    "description",
+    "api",
+    "media_types",
+    "media",
+    "limits",
+    "pagination",
+    "concurrency",
+    "idempotency",
+    "deprecation",
+    "error_registry",
+    "validation_item_codes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "convention_version": { "const": "1" },
+    "description": { "type": "string" },
+    "api": {
+      "type": "object",
+      "required": ["base_path", "unversioned_paths", "openapi"],
+      "additionalProperties": false,
+      "properties": {
+        "base_path": { "const": "/api/v1" },
+        "unversioned_paths": { "type": "array", "items": { "type": "string", "pattern": "^/" } },
+        "openapi": {
+          "type": "object",
+          "required": ["file", "version", "json_schema_dialect"],
+          "additionalProperties": false,
+          "properties": {
+            "file": { "type": "string" },
+            "version": { "type": "string", "pattern": "^3\\.1\\.[0-9]+$" },
+            "json_schema_dialect": { "const": "https://json-schema.org/draft/2020-12/schema" }
+          }
+        }
+      }
+    },
+    "media_types": {
+      "type": "object",
+      "required": ["request", "response", "error", "merge_patch"],
+      "additionalProperties": { "type": "string" }
+    },
+    "media": {
+      "description": "The binary exception of API_SPECIFICATION.md §8.5.1 (D-016, D-077). The per-type upload byte limits are not constants of this file: they are owned by SEC-P5.",
+      "type": "object",
+      "required": ["operations", "allowed_types", "upload_body_limit_source", "etag", "fingerprint_body_members"],
+      "additionalProperties": false,
+      "properties": {
+        "operations": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "allowed_types": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z]+/[a-z0-9.+-]+$" }
+        },
+        "upload_body_limit_source": { "const": "SEC-P5" },
+        "etag": { "type": "string" },
+        "fingerprint_body_members": { "const": ["content_type", "length", "sha256"] }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "json_body_default_max_bytes",
+        "json_body_operation_ceiling_bytes",
+        "unauthenticated_body_max_bytes",
+        "request_target_max_bytes",
+        "headers_total_max_bytes",
+        "json_max_depth",
+        "array_default_max_items",
+        "validation_errors_max"
+      ],
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
+    "pagination": {
+      "type": "object",
+      "required": [
+        "limit",
+        "cursor_max_length",
+        "items_member",
+        "next_cursor_member",
+        "unknown_query_parameters"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "type": "object",
+          "required": ["default", "min", "max"],
+          "additionalProperties": false,
+          "properties": {
+            "default": { "type": "integer", "minimum": 1 },
+            "min": { "type": "integer", "minimum": 1 },
+            "max": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "cursor_max_length": { "type": "integer", "minimum": 1 },
+        "items_member": { "type": "string" },
+        "next_cursor_member": { "type": "string" },
+        "unknown_query_parameters": { "const": "reject" }
+      }
+    },
+    "concurrency": {
+      "type": "object",
+      "required": ["etag", "precondition_header", "wildcard_allowed", "multiple_values_allowed"],
+      "additionalProperties": false,
+      "properties": {
+        "etag": { "const": "strong" },
+        "precondition_header": { "const": "If-Match" },
+        "wildcard_allowed": { "const": false },
+        "multiple_values_allowed": { "const": false }
+      }
+    },
+    "idempotency": {
+      "type": "object",
+      "required": ["header", "key_pattern", "retention_seconds", "recorded_outcomes", "fingerprint", "replay_header"],
+      "additionalProperties": false,
+      "properties": {
+        "header": { "type": "string" },
+        "key_pattern": { "type": "string" },
+        "retention_seconds": { "type": "integer", "minimum": 1 },
+        "recorded_outcomes": { "const": "2xx-only" },
+        "fingerprint": {
+          "type": "object",
+          "required": ["hash", "encoding", "canonicalization", "members"],
+          "additionalProperties": false,
+          "properties": {
+            "hash": { "const": "SHA-256" },
+            "encoding": { "const": "lowercase-hex" },
+            "canonicalization": { "type": "string" },
+            "members": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "replay_header": { "type": "string" }
+      }
+    },
+    "deprecation": {
+      "type": "object",
+      "required": [
+        "minimum_notice_months",
+        "previous_major_support_months",
+        "deprecation_header",
+        "sunset_header"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "minimum_notice_months": { "type": "integer", "minimum": 1 },
+        "previous_major_support_months": { "type": "integer", "minimum": 1 },
+        "deprecation_header": { "type": "string" },
+        "sunset_header": { "type": "string" }
+      }
+    },
+    "error_registry": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["code", "status", "category", "retryable", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+          "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+          "category": { "$ref": "common.schema.json#/$defs/ErrorCategory" },
+          "retryable": { "type": "boolean" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 }
+        }
+      }
+    },
+    "validation_item_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "common.schema.json#/$defs/ErrorCode" }
+    }
+  }
+}

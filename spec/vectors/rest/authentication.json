@@ -1,0 +1,169 @@
+{
+  "family": "authentication",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §4.3", "NFR-SEC-001", "API2:2023", "SEC-C06", "SEC-C07", "SEC-C08"],
+  "cases": [
+    {
+      "id": "auth-bearer-unknown-token",
+      "refs": ["API2:2023", "D-035"],
+      "description": "A bearer token that was never issued.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:unknown>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-bearer-expired-token",
+      "refs": ["API2:2023", "D-034"],
+      "description": "An expired access token is indistinguishable from an unknown one (no oracle); clients refresh and retry.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:expired>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-bearer-revoked-token",
+      "refs": ["API2:2023", "FR-AUTH-005"],
+      "description": "A revoked agent or device token.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:revoked>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-bearer-malformed-token",
+      "refs": ["API2:2023"],
+      "description": "Syntactically implausible token (wrong length/alphabet) is rejected the same way, without a database lookup oracle.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer !!not a token!!" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-bearer-refresh-token-as-access-token",
+      "refs": ["D-034", "SEC-C09"],
+      "description": "A refresh token presented as an access token.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:refresh>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-no-credentials",
+      "refs": ["API2:2023"],
+      "description": "No credential at all: same status and code, challenge without an error attribute (RFC 6750 §3.1).",
+      "evaluation": "implementation",
+      "group": "no-credential",
+      "request": { "operation": "article.get", "headers": {} },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-basic-scheme",
+      "refs": ["API2:2023"],
+      "description": "A non-Bearer authorization scheme is not a credential this API accepts.",
+      "evaluation": "implementation",
+      "group": "no-credential",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Basic <b64:user-and-password>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-basic-scheme-valid-cookie",
+      "refs": ["API2:2023", "D-036"],
+      "description": "An Authorization header with any scheme is the only credential evaluated: a non-Bearer scheme is an invalid credential and a valid session cookie does not rescue it.",
+      "evaluation": "implementation",
+      "group": "no-credential",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Basic <b64:user-and-password>", "Cookie": "<session-cookie:valid>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-token-in-query-string",
+      "refs": ["NFR-SEC-008", "API2:2023"],
+      "description": "Tokens are never accepted in the URL (they would reach logs, referrers and history).",
+      "evaluation": "implementation",
+      "group": "no-credential",
+      "request": { "operation": "article.get", "headers": {}, "query": { "access_token": "<token:valid-agent>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-expired-session-cookie",
+      "refs": ["SEC-C07", "D-036"],
+      "description": "An expired or revoked session cookie without an Authorization header: 401, never a redirect.",
+      "evaluation": "implementation",
+      "group": "no-credential",
+      "request": { "operation": "article.get", "headers": { "Cookie": "<session-cookie:expired>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-invalid-bearer-valid-cookie",
+      "refs": ["API2:2023"],
+      "description": "When Authorization is present it is the only credential evaluated; a valid session cookie does not rescue an invalid bearer token.",
+      "evaluation": "implementation",
+      "group": "invalid-bearer",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:unknown>", "Cookie": "<session-cookie:valid>" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"" } }
+    },
+    {
+      "id": "auth-valid-bearer-invalid-cookie",
+      "refs": ["API2:2023"],
+      "description": "A valid bearer token succeeds; the invalid cookie is ignored (and CSRF does not apply to a bearer request).",
+      "evaluation": "implementation",
+      "group": "accepted",
+      "request": { "operation": "article.get", "headers": { "Authorization": "Bearer <token:valid-agent>", "Cookie": "<session-cookie:expired>" } },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "auth-login-wrong-password",
+      "refs": ["D-036", "SEC-C06"],
+      "description": "Failed login: uniform 401; no distinction between a wrong password and anything else.",
+      "evaluation": "implementation",
+      "group": "login-failure",
+      "request": { "operation": "auth.login", "headers": { "Content-Type": "application/json" } },
+      "expected": { "status": 401, "code": "unauthenticated", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\"" } }
+    },
+    {
+      "id": "auth-login-throttled",
+      "refs": ["D-036", "SEC-C06"],
+      "description": "Throttled login attempt (correct or incorrect password alike): 429 with Retry-After; throttle values are owned by SEC-P1.",
+      "evaluation": "implementation",
+      "group": "login-throttled",
+      "request": { "operation": "auth.login", "headers": { "Content-Type": "application/json" } },
+      "expected": { "status": 429, "code": "rate_limited", "headers": { "Retry-After": "<integer-seconds>" } }
+    },
+    {
+      "id": "auth-cookie-session-without-csrf",
+      "refs": ["NFR-SEC-004", "SEC-C03"],
+      "description": "A valid session cookie without the CSRF defence must not authorize a state-changing request. The mechanism is owned by the authentication card.",
+      "evaluation": "implementation",
+      "group": "csrf",
+      "request": { "operation": "article.create", "headers": { "Cookie": "<session-cookie:valid>", "Content-Type": "application/json" } },
+      "expected": { "status": 403, "code": "csrf_failed" }
+    },
+    {
+      "id": "authz-missing-scope-before-existence",
+      "refs": ["API1:2023", "SEC-C08"],
+      "description": "The scope check runs before the target is resolved: an agent without knowledge:write gets 403 for a non-existent article, not 404 (no existence oracle).",
+      "evaluation": "implementation",
+      "group": "authorization-order",
+      "request": { "operation": "article.update", "headers": { "Authorization": "Bearer <token:agent-read-only>", "If-Match": "\"r1\"" } },
+      "expected": { "status": 403, "code": "insufficient_scope", "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"insufficient_scope\", scope=\"knowledge:write knowledge:read\"" } }
+    },
+    {
+      "id": "authz-device-content-write",
+      "refs": ["D-033", "D-038"],
+      "description": "A device token cannot write content even if it somehow carried knowledge:write.",
+      "evaluation": "implementation",
+      "group": "authorization-order",
+      "request": { "operation": "article.update", "headers": { "Authorization": "Bearer <token:device-with-write-scope>", "If-Match": "\"r1\"" } },
+      "expected": { "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "authz-agent-purge",
+      "refs": ["D-038", "D-053"],
+      "description": "Agent tokens never purge, regardless of scopes.",
+      "evaluation": "implementation",
+      "group": "authorization-order",
+      "request": { "operation": "trash.purge", "headers": { "Authorization": "Bearer <token:agent-all-grantable-scopes>", "If-Match": "\"r1\"" } },
+      "expected": { "status": 403, "code": "principal_not_permitted" }
+    }
+  ]
+}
