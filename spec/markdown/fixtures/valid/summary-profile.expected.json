@@ -1,0 +1,75 @@
+{
+  "id": "summary-profile",
+  "title": "The summary profile: one paragraph of inline content",
+  "refs": [
+    "D-013",
+    "FR-KB-007",
+    "D-012"
+  ],
+  "profile": "summary",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "summary",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "A "
+            },
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "short"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " summary with a "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "article",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "link"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "math_inline",
+              "tex": "x^2"
+            },
+            {
+              "type": "text",
+              "value": "."
+            },
+            {
+              "type": "softbreak"
+            },
+            {
+              "type": "text",
+              "value": "Second line."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

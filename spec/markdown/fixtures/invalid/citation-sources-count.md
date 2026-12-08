@@ -1,0 +1,5 @@
+A.:cite{id=0190a8c4-5e2b-7c3d-8a1f-c17000000001 kind=quote src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000001" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000002" passage="x"}
+
+B.:cite{id=0190a8c4-5e2b-7c3d-8a1f-c17000000002 kind=paraphrase src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000001" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000002"}
+
+C.:cite{id=0190a8c4-5e2b-7c3d-8a1f-c17000000003 kind=synthesis src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000001" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000002" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000003" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000004" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000005" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000006" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000007" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000008" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c000000009" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c00000000a" src="noetelia:source/0190a8c4-5e2b-7c3d-8a1f-50c00000000b"}

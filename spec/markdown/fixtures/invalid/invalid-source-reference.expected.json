@@ -1,0 +1,82 @@
+{
+  "id": "invalid-source-reference",
+  "title": "src must be a noetelia:source/<uuid> reference",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "invalid_source_reference",
+        "rule": "NMD-E033",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 65,
+            "offset": 64
+          },
+          "end": {
+            "line": 1,
+            "column": 90,
+            "offset": 89
+          }
+        }
+      },
+      {
+        "code": "invalid_source_reference",
+        "rule": "NMD-E033",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 65,
+            "offset": 156
+          },
+          "end": {
+            "line": 3,
+            "column": 124,
+            "offset": 215
+          }
+        }
+      },
+      {
+        "code": "invalid_source_reference",
+        "rule": "NMD-E033",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 65,
+            "offset": 282
+          },
+          "end": {
+            "line": 5,
+            "column": 90,
+            "offset": 307
+          }
+        }
+      },
+      {
+        "code": "invalid_source_reference",
+        "rule": "NMD-E033",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 65,
+            "offset": 374
+          },
+          "end": {
+            "line": 7,
+            "column": 107,
+            "offset": 416
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

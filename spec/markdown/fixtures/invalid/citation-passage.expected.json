@@ -1,0 +1,56 @@
+{
+  "id": "citation-passage",
+  "title": "A quote needs its verbatim passage; other kinds must not carry one",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "citation_passage",
+        "rule": "NMD-E032",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 3,
+            "offset": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 119,
+            "offset": 118
+          }
+        },
+        "details": {
+          "reason": "missing"
+        }
+      },
+      {
+        "code": "citation_passage",
+        "rule": "NMD-E032",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 3,
+            "offset": 122
+          },
+          "end": {
+            "line": 3,
+            "column": 136,
+            "offset": 255
+          }
+        },
+        "details": {
+          "reason": "unexpected"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

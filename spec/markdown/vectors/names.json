@@ -1,0 +1,1631 @@
+{
+  "suite": "markdown-names-and-aliases",
+  "spec_version": "1.0",
+  "cases": [
+    {
+      "id": "simple",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "Linear Algebra"
+      },
+      "expected": {
+        "display": "Linear Algebra",
+        "key": "linear algebra"
+      }
+    },
+    {
+      "id": "unicode-space-collapse",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": " Linear  Algebra  "
+      },
+      "expected": {
+        "display": "Linear Algebra",
+        "key": "linear algebra"
+      }
+    },
+    {
+      "id": "fullwidth-compat-fold",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "ＡＢＣ"
+      },
+      "expected": {
+        "display": "ＡＢＣ",
+        "key": "abc"
+      }
+    },
+    {
+      "id": "sharp-s-not-expanded",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "Straße"
+      },
+      "expected": {
+        "display": "Straße",
+        "key": "straße"
+      }
+    },
+    {
+      "id": "nfc-display",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "Ångström"
+      },
+      "expected": {
+        "display": "Ångström",
+        "key": "ångström"
+      }
+    },
+    {
+      "id": "final-sigma",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "ΟΔΟΣ"
+      },
+      "expected": {
+        "display": "ΟΔΟΣ",
+        "key": "οδος"
+      }
+    },
+    {
+      "id": "dotted-capital-i",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "İstanbul"
+      },
+      "expected": {
+        "display": "İstanbul",
+        "key": "i̇stanbul"
+      }
+    },
+    {
+      "id": "ligature-compat-fold",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "ﬁnance"
+      },
+      "expected": {
+        "display": "ﬁnance",
+        "key": "finance"
+      }
+    },
+    {
+      "id": "emoji",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "🧠 Brain"
+      },
+      "expected": {
+        "display": "🧠 Brain",
+        "key": "🧠 brain"
+      }
+    },
+    {
+      "id": "max-length",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "display": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "id": "too-long",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "too_long"
+          }
+        }
+      }
+    },
+    {
+      "id": "empty",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": ""
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "only-spaces",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "   "
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "control-bel",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "a\u0007b"
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "control_character"
+          }
+        }
+      }
+    },
+    {
+      "id": "control-newline",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "normalize",
+      "input": {
+        "name": "line\nbreak"
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "control_character"
+          }
+        }
+      }
+    },
+    {
+      "id": "create-tag",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "create_tag",
+        "name": "  Topology ",
+        "new_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004",
+              "name": "Topology",
+              "aliases": []
+            }
+          ]
+        },
+        "result": {
+          "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004"
+        }
+      }
+    },
+    {
+      "id": "create-tag-collides-with-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "create_tag",
+        "name": "linear ALGEBRA",
+        "new_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004"
+      },
+      "expected": {
+        "error": {
+          "code": "name_collision",
+          "details": {
+            "with": {
+              "kind": "tag",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "create-tag-collides-with-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "create_tag",
+        "name": "LINALG",
+        "new_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004"
+      },
+      "expected": {
+        "error": {
+          "code": "name_collision",
+          "details": {
+            "with": {
+              "kind": "alias",
+              "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "create-tag-invalid-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "create_tag",
+        "name": "",
+        "new_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000004"
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "empty"
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": " Analysis "
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": [
+                "Analysis"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "id": "add-alias-orders-by-key",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "alias": "Matrices"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrices",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "id": "add-alias-equals-own-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": "calculus"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_equals_target"
+        }
+      }
+    },
+    {
+      "id": "add-alias-collides-with-other-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": "STATS"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_collision",
+          "details": {
+            "with": {
+              "kind": "alias",
+              "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias-collides-with-other-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": "linear algebra"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_collision",
+          "details": {
+            "with": {
+              "kind": "tag",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias-twice-same-tag",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "alias": "linalg"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_collision",
+          "details": {
+            "with": {
+              "kind": "alias",
+              "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias-invalid-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": "a\u0007"
+      },
+      "expected": {
+        "error": {
+          "code": "invalid_name",
+          "details": {
+            "reason": "control_character"
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias-unknown-tag",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000009",
+        "alias": "X"
+      },
+      "expected": {
+        "error": {
+          "code": "tag_not_found",
+          "details": {
+            "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000009"
+          }
+        }
+      }
+    },
+    {
+      "id": "add-alias-limit",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": [
+              "alias 01",
+              "alias 02",
+              "alias 03",
+              "alias 04",
+              "alias 05",
+              "alias 06",
+              "alias 07",
+              "alias 08",
+              "alias 09",
+              "alias 10",
+              "alias 11",
+              "alias 12",
+              "alias 13",
+              "alias 14",
+              "alias 15",
+              "alias 16",
+              "alias 17",
+              "alias 18",
+              "alias 19",
+              "alias 20"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "add_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "alias": "one too many"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_limit",
+          "details": {
+            "max": 20
+          }
+        }
+      }
+    },
+    {
+      "id": "remove-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "remove_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "alias": "LINALG"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "id": "remove-alias-missing",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "remove_alias",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "alias": "nothing"
+      },
+      "expected": {
+        "error": {
+          "code": "alias_not_found",
+          "details": {
+            "alias": "nothing"
+          }
+        }
+      }
+    },
+    {
+      "id": "rename-collides-with-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "rename_tag",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "name": "Linear Algebra"
+      },
+      "expected": {
+        "error": {
+          "code": "name_collision",
+          "details": {
+            "with": {
+              "kind": "tag",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "rename-collides-with-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "rename_tag",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "name": "Stats"
+      },
+      "expected": {
+        "error": {
+          "code": "name_collision",
+          "details": {
+            "with": {
+              "kind": "alias",
+              "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "rename-to-own-alias-consumes-it",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "rename_tag",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "name": "LinAlg"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "LinAlg",
+              "aliases": [
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "id": "rename-case-only",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "rename_tag",
+        "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+        "name": "CALCULUS"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "CALCULUS",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": null
+      }
+    },
+    {
+      "id": "merge-keeps-names-as-aliases",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "merge_tags",
+        "source_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "target_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "LinAlg",
+                "Linear Algebra",
+                "Matrix theory",
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": {
+          "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003"
+        }
+      }
+    },
+    {
+      "id": "merge-into-itself",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "merge_tags",
+        "source_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "target_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001"
+      },
+      "expected": {
+        "error": {
+          "code": "merge_self"
+        }
+      }
+    },
+    {
+      "id": "merge-unknown-tag",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "merge_tags",
+        "source_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+        "target_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000009"
+      },
+      "expected": {
+        "error": {
+          "code": "tag_not_found",
+          "details": {
+            "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000009"
+          }
+        }
+      }
+    },
+    {
+      "id": "resolve-alias",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "resolve",
+        "name": " linalg "
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": {
+          "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+          "matched_via": "alias"
+        }
+      }
+    },
+    {
+      "id": "resolve-name",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "resolve",
+        "name": "LINEAR algebra"
+      },
+      "expected": {
+        "state": {
+          "tags": [
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+              "name": "Linear Algebra",
+              "aliases": [
+                "LinAlg",
+                "Matrix theory"
+              ]
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+              "name": "Calculus",
+              "aliases": []
+            },
+            {
+              "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+              "name": "Statistics",
+              "aliases": [
+                "Stats"
+              ]
+            }
+          ]
+        },
+        "result": {
+          "tag_id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+          "matched_via": "name"
+        }
+      }
+    },
+    {
+      "id": "resolve-unknown",
+      "refs": [
+        "D-018",
+        "D-054",
+        "BR-24"
+      ],
+      "op": "apply",
+      "state": {
+        "tags": [
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000001",
+            "name": "Linear Algebra",
+            "aliases": [
+              "LinAlg",
+              "Matrix theory"
+            ]
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000002",
+            "name": "Calculus",
+            "aliases": []
+          },
+          {
+            "id": "0190a8c4-5e2b-7c3d-8a1f-7a6000000003",
+            "name": "Statistics",
+            "aliases": [
+              "Stats"
+            ]
+          }
+        ]
+      },
+      "operation": {
+        "kind": "resolve",
+        "name": "Unknown"
+      },
+      "expected": {
+        "error": {
+          "code": "tag_not_found",
+          "details": {
+            "name": "Unknown"
+          }
+        }
+      }
+    }
+  ]
+}

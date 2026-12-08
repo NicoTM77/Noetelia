@@ -1,0 +1,161 @@
+{
+  "id": "references-resolved",
+  "title": "All references resolve against the validation context (layer 2 passes)",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "D-016",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "context": {
+    "section_id": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001",
+    "known": {
+      "article": [
+        "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+      ],
+      "section": [
+        "0190a8c4-5e2b-7c3d-8a1f-5ec000000001"
+      ],
+      "objective": [],
+      "source": [
+        "0190a8c4-5e2b-7c3d-8a1f-50c000000001"
+      ],
+      "path": []
+    },
+    "media": {
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000001": "image",
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000002": "audio",
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000003": "video"
+    },
+    "claims": {
+      "0190a8c4-5e2b-7c3d-8a1f-c1a000000001": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001"
+    },
+    "citations": {
+      "0190a8c4-5e2b-7c3d-8a1f-c17000000001": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001"
+    },
+    "video_hosts": [
+      "www.youtube-nocookie.com"
+    ]
+  },
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "See "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "article",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "A"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "section",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "S"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        },
+        {
+          "type": "image",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001",
+          "alt": "Alt",
+          "decorative": false,
+          "caption": [],
+          "attribution": null,
+          "licence": null
+        },
+        {
+          "type": "audio",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000002",
+          "title": "Audio",
+          "caption": []
+        },
+        {
+          "type": "video",
+          "media_id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000003",
+          "url": null,
+          "title": "Local",
+          "caption": []
+        },
+        {
+          "type": "video",
+          "media_id": null,
+          "url": "https://www.youtube-nocookie.com/embed/x",
+          "title": "External",
+          "caption": []
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "claim_span",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000001",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Existing claim, same section."
+                }
+              ]
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": null
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 0,
+                "end": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

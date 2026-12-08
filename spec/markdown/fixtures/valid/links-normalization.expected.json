@@ -1,0 +1,123 @@
+{
+  "id": "links-normalization",
+  "title": "Scheme case folding, bracketed destinations, decoded references, autolink schemes",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "FR-KB-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "link",
+              "url": "https://Example.org/Path?Q=1#Top",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Upper"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "link",
+              "url": "mailto:Me@Example.org",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Mail"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and "
+            },
+            {
+              "type": "internal_link",
+              "target": {
+                "kind": "article",
+                "id": "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+              },
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Internal"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Bracketed "
+            },
+            {
+              "type": "link",
+              "url": "https://example.org/a_b?x=1",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "B"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and entity "
+            },
+            {
+              "type": "link",
+              "url": "https://example.org/?a=1&b=2",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "E"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": " and autolink "
+            },
+            {
+              "type": "link",
+              "url": "http://Example.org/X",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "HTTP://Example.org/X"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

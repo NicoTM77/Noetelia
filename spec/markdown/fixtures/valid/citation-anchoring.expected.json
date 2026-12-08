@@ -1,0 +1,193 @@
+{
+  "id": "citation-anchoring",
+  "title": "Bare, grouped, wrapped and block citations; anchors, defaults, quote passage",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Sentence one."
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": null
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 0,
+                "end": 1
+              }
+            },
+            {
+              "type": "text",
+              "value": " Sentence two with "
+            },
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "emphasis"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "value": "."
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000002",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": {
+                    "paragraph": "4"
+                  }
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 2,
+                "end": 5
+              }
+            },
+            {
+              "type": "text",
+              "value": " "
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000003",
+              "kind": "paraphrase",
+              "stance": "contradicts",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000002",
+                  "locator": null
+                }
+              ],
+              "passage": null,
+              "note": "Disagrees on the date.",
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 2,
+                "end": 5
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "A "
+            },
+            {
+              "type": "text",
+              "value": "wrapped span"
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000004",
+              "kind": "quote",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": {
+                    "pages": {
+                      "from": "7",
+                      "to": null
+                    }
+                  }
+                }
+              ],
+              "passage": "The exact words.",
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 1,
+                "end": 2
+              }
+            },
+            {
+              "type": "text",
+              "value": " inside prose."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Quoted block."
+            }
+          ]
+        },
+        {
+          "type": "citation_block",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000005",
+          "kind": "quote",
+          "stance": "supports",
+          "sources": [
+            {
+              "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000002",
+              "locator": null
+            }
+          ],
+          "passage": "Line one.\nLine two.",
+          "note": null,
+          "target": {
+            "type": "section"
+          },
+          "anchor": {
+            "start": 2,
+            "end": 3
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "id": "unknown-reference",
+  "title": "Layer 2: references that do not exist in the validation context",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "FR-KB-005",
+    "D-014"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "context": {
+    "section_id": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001",
+    "known": {
+      "article": [],
+      "section": [],
+      "objective": [],
+      "source": [],
+      "path": []
+    },
+    "media": {},
+    "claims": {},
+    "citations": {},
+    "video_hosts": [
+      "www.youtube-nocookie.com"
+    ]
+  },
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unknown_reference",
+        "rule": "NMD-E035",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 9,
+            "offset": 8
+          },
+          "end": {
+            "line": 1,
+            "column": 62,
+            "offset": 61
+          }
+        },
+        "details": {
+          "kind": "article",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-a47000000001"
+        }
+      },
+      {
+        "code": "unknown_reference",
+        "rule": "NMD-E035",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 69,
+            "offset": 133
+          },
+          "end": {
+            "line": 3,
+            "column": 127,
+            "offset": 191
+          }
+        },
+        "details": {
+          "kind": "source",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001"
+        }
+      },
+      {
+        "code": "unknown_reference",
+        "rule": "NMD-E035",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 9,
+            "offset": 202
+          },
+          "end": {
+            "line": 5,
+            "column": 51,
+            "offset": 244
+          }
+        },
+        "details": {
+          "kind": "media",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

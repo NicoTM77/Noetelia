@@ -1,0 +1,55 @@
+{
+  "id": "directive-syntax-in-code",
+  "title": "Colon fences and directive lines inside code and math blocks are literal, also inside a container",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "callout",
+          "kind": "note",
+          "title": [],
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Write a callout like this:"
+                }
+              ]
+            },
+            {
+              "type": "code_block",
+              "lang": "text",
+              "value": ":::callout{kind=tip}\n::image{media=x}\n:::"
+            },
+            {
+              "type": "math_block",
+              "tex": ":::"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "After the callout."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -38,7 +38,7 @@ Noetelia is single-user initially, with an explicit user record and separate web
 | `packages/learning` | FSRS-6 policy, grade mapping, event replay/projections, session rules and deterministic evaluation. | Pure/framework-independent; conformance vectors in `spec/`. **[Approved, D-020…D-029, D-040, D-059]** |
 | `packages/domain` | Domain rules and use cases, including authorization policy and orchestration. | Framework-independent; ports/interfaces to persistence and external adapters. **[Approved, D-038, D-040]** |
 | `spec/` | OpenAPI, JSON Schemas, markdown fixtures and test vectors. | Apache-2.0; generated schemas checked for drift. **[Approved, D-011, D-059]** |
-| `packages/contract-tests` | Private, test-only workspace: validates every `spec/` artifact against its JSON Schema and runs the reference evaluators of the conformance vectors. | No runtime consumers; depends only on `spec/` files and the Ajv validator (MIT, dev-only). **[Specified: BR-19]** |
+| `packages/contract-tests` | Private, test-only workspace: validates every `spec/` artifact against its JSON Schema and runs the reference evaluators of the conformance vectors (REST conventions, BR-19; Noetelia Markdown fixtures and vectors, BR-24). | No runtime consumers; depends only on `spec/` files and the Ajv validator (MIT, dev-only). **[Specified: BR-19, BR-24]** |
 
 ## 4. Components and dependency rules
 

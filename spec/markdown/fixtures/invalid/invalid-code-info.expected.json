@@ -1,0 +1,55 @@
+{
+  "id": "invalid-code-info",
+  "title": "Fence info string must be one language tag",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "invalid_code_info",
+        "rule": "NMD-E015",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 4,
+            "offset": 3
+          },
+          "end": {
+            "line": 1,
+            "column": 18,
+            "offset": 17
+          }
+        },
+        "details": {
+          "reason": "extra_tokens"
+        }
+      },
+      {
+        "code": "invalid_code_info",
+        "rule": "NMD-E015",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 4,
+            "offset": 31
+          },
+          "end": {
+            "line": 5,
+            "column": 8,
+            "offset": 35
+          }
+        },
+        "details": {
+          "reason": "invalid_language"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

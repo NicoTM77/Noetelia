@@ -25,6 +25,19 @@ Planning owners: [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md),
 [`OFFLINE_SYNC_PROTOCOL.md`](../docs/OFFLINE_SYNC_PROTOCOL.md),
 [`TESTING_STRATEGY.md`](../docs/TESTING_STRATEGY.md).
 
+## Delivered contracts
+
+- **Noetelia Markdown 1.0 and provenance (BR-24)** — [`markdown/`](markdown/README.md) (dialect
+  specification, citation/coverage/source-pin rules, tag-alias rules, fixtures, vectors) and
+  [`schemas/content/`](schemas/content/) (AST, citation, validation error/context, coverage, source pins,
+  fixture and vector schemas). Executed by `packages/contract-tests/src/markdown-contract.test.ts`
+  (`pnpm --filter @noetelia/contract-tests test`). Layout note: unlike the REST vectors in `vectors/rest/`,
+  the Markdown fixtures and vectors live beside the dialect specification in `markdown/`
+  (`markdown/fixtures/`, `markdown/vectors/`), because the specification owns the input → AST fixtures
+  (D-059 lists `markdown/` as the fixture location). Pending owner approval of the specification PR.
+- **REST wire conventions (BR-19, REST part)** — see the REST conventions paragraph above
+  (`schemas/rest/`, `openapi/`, `vectors/rest/`); executed by `packages/contract-tests`.
+
 ## Licence
 
 Everything in this directory is licensed under the **Apache License 2.0** (see `LICENSE`,

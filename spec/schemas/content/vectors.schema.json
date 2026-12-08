@@ -1,0 +1,772 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/vectors.schema.json",
+  "title": "Noetelia Markdown provenance and naming vectors (dialect 1.x)",
+  "description": "Hand-maintained reference vectors (TEST-P3 envelope: stable case id, rule references, versions, explicit input and expected output). Coverage and source-pin cases name valid fixtures by id; the reference evaluators live in packages/content tests.",
+  "$defs": {
+    "coverage_vectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec_version": {
+          "const": "1.0"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "refs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1
+              },
+              "inputs": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(valid|invalid)/[a-z0-9]+(-[a-z0-9]+)*$"
+                },
+                "minItems": 1
+              },
+              "expected": {
+                "$ref": "coverage.schema.json"
+              }
+            },
+            "required": [
+              "id",
+              "refs",
+              "inputs",
+              "expected"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "suite",
+        "spec_version",
+        "cases"
+      ]
+    },
+    "source_pin_vectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec_version": {
+          "const": "1.0"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "op": {
+                    "const": "compute"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "fixture": {
+                        "type": "string",
+                        "pattern": "^(valid|invalid)/[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "current_revisions": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "patternProperties": {
+                          "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "fixture",
+                      "current_revisions"
+                    ]
+                  },
+                  "expected": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "pins": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "additionalProperties": false,
+                              "properties": {
+                                "source_id": {
+                                  "$ref": "citation.schema.json#/$defs/uuid7"
+                                },
+                                "source_revision_id": {
+                                  "$ref": "citation.schema.json#/$defs/uuid7"
+                                }
+                              },
+                              "required": [
+                                "source_id",
+                                "source_revision_id"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "pins"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "const": "unknown_source"
+                          },
+                          "source_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          }
+                        },
+                        "required": [
+                          "error",
+                          "source_id"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refs",
+                  "op",
+                  "input",
+                  "expected"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "op": {
+                    "const": "verify"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "fixture": {
+                        "type": "string",
+                        "pattern": "^(valid|invalid)/[a-z0-9]+(-[a-z0-9]+)*$"
+                      },
+                      "pins": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "source_id": {
+                              "$ref": "citation.schema.json#/$defs/uuid7"
+                            },
+                            "source_revision_id": {
+                              "$ref": "citation.schema.json#/$defs/uuid7"
+                            }
+                          },
+                          "required": [
+                            "source_id",
+                            "source_revision_id"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "fixture",
+                      "pins"
+                    ]
+                  },
+                  "expected": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "valid": {
+                        "type": "boolean"
+                      },
+                      "missing": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "citation.schema.json#/$defs/uuid7"
+                        }
+                      },
+                      "extra": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "citation.schema.json#/$defs/uuid7"
+                        }
+                      }
+                    },
+                    "required": [
+                      "valid",
+                      "missing",
+                      "extra"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refs",
+                  "op",
+                  "input",
+                  "expected"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "op": {
+                    "const": "resolve"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "pins": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "source_id": {
+                              "$ref": "citation.schema.json#/$defs/uuid7"
+                            },
+                            "source_revision_id": {
+                              "$ref": "citation.schema.json#/$defs/uuid7"
+                            }
+                          },
+                          "required": [
+                            "source_id",
+                            "source_revision_id"
+                          ]
+                        }
+                      },
+                      "retained_revisions": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "citation.schema.json#/$defs/uuid7"
+                        }
+                      },
+                      "current_revisions": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "patternProperties": {
+                          "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          }
+                        }
+                      },
+                      "source_id": {
+                        "$ref": "citation.schema.json#/$defs/uuid7"
+                      }
+                    },
+                    "required": [
+                      "pins",
+                      "retained_revisions",
+                      "current_revisions",
+                      "source_id"
+                    ]
+                  },
+                  "expected": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "source_id": {
+                        "$ref": "citation.schema.json#/$defs/uuid7"
+                      },
+                      "revision_id": {
+                        "$ref": "citation.schema.json#/$defs/uuid7"
+                      },
+                      "pinned": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "enum": [
+                          "pin_unavailable",
+                          "not_pinned",
+                          null
+                        ]
+                      }
+                    },
+                    "required": [
+                      "source_id",
+                      "revision_id",
+                      "pinned"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refs",
+                  "op",
+                  "input",
+                  "expected"
+                ]
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "suite",
+        "spec_version",
+        "cases"
+      ]
+    },
+    "name_vectors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suite": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spec_version": {
+          "const": "1.0"
+        },
+        "cases": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "op": {
+                    "const": "normalize"
+                  },
+                  "input": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ]
+                  },
+                  "expected": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "display": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "display",
+                          "key"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "enum": [
+                                  "invalid_name",
+                                  "alias_collision",
+                                  "name_collision",
+                                  "alias_equals_target",
+                                  "alias_limit",
+                                  "alias_not_found",
+                                  "tag_not_found",
+                                  "merge_self"
+                                ]
+                              },
+                              "details": {
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "error"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refs",
+                  "op",
+                  "input",
+                  "expected"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  },
+                  "refs": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "minItems": 1
+                  },
+                  "op": {
+                    "const": "apply"
+                  },
+                  "state": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "tags": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "$ref": "citation.schema.json#/$defs/uuid7"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "aliases": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "aliases"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "tags"
+                    ]
+                  },
+                  "operation": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "create_tag"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "new_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name",
+                          "new_id"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "add_alias"
+                          },
+                          "tag_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          },
+                          "alias": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tag_id",
+                          "alias"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "remove_alias"
+                          },
+                          "tag_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          },
+                          "alias": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tag_id",
+                          "alias"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "rename_tag"
+                          },
+                          "tag_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "tag_id",
+                          "name"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "merge_tags"
+                          },
+                          "source_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          },
+                          "target_id": {
+                            "$ref": "citation.schema.json#/$defs/uuid7"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "source_id",
+                          "target_id"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "resolve"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "name"
+                        ]
+                      }
+                    ]
+                  },
+                  "expected": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "state": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "tags": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "$ref": "citation.schema.json#/$defs/uuid7"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "aliases": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "aliases"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "tags"
+                            ]
+                          },
+                          "result": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "result"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "error": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "enum": [
+                                  "invalid_name",
+                                  "alias_collision",
+                                  "name_collision",
+                                  "alias_equals_target",
+                                  "alias_limit",
+                                  "alias_not_found",
+                                  "tag_not_found",
+                                  "merge_self"
+                                ]
+                              },
+                              "details": {
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "code"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "error"
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "refs",
+                  "op",
+                  "state",
+                  "operation",
+                  "expected"
+                ]
+              }
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "suite",
+        "spec_version",
+        "cases"
+      ]
+    }
+  }
+}

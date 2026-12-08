@@ -1,0 +1,41 @@
+{
+  "id": "coverage-uncited",
+  "title": "Eligible paragraphs without any citation",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009",
+    "BR-24"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Own explanation, first paragraph."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Own explanation, second paragraph."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

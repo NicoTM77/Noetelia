@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/coverage.schema.json",
+  "title": "Section provenance coverage (dialect 1.x)",
+  "description": "Deterministic provenance-coverage indicator of one section body (D-014, FR-SRC-005). Formula: spec/markdown/provenance-1.md §3.",
+  "$ref": "#/$defs/coverage",
+  "$defs": {
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "eligible": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cited": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncited": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncited_percent": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "state": {
+          "enum": [
+            "no_eligible_content",
+            "fully_cited",
+            "partially_cited",
+            "uncited"
+          ]
+        }
+      },
+      "required": [
+        "eligible",
+        "cited",
+        "uncited",
+        "uncited_percent",
+        "state"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "no_eligible_content"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "eligible": {
+                "const": 0
+              },
+              "uncited_percent": {
+                "type": "null"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "not": {
+                  "const": "no_eligible_content"
+                }
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "eligible": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "uncited_percent": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          }
+        }
+      ]
+    }
+  }
+}

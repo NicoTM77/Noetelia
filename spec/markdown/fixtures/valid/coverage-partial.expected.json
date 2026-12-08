@@ -1,0 +1,84 @@
+{
+  "id": "coverage-partial",
+  "title": "One cited paragraph, two uncited, a code block",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009",
+    "BR-24"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Cited sentence."
+            },
+            {
+              "type": "citation",
+              "id": "0190a8c4-5e2b-7c3d-8a1f-c17000000001",
+              "kind": "paraphrase",
+              "stance": "supports",
+              "sources": [
+                {
+                  "source_id": "0190a8c4-5e2b-7c3d-8a1f-50c000000001",
+                  "locator": null
+                }
+              ],
+              "passage": null,
+              "note": null,
+              "target": {
+                "type": "section"
+              },
+              "anchor": {
+                "start": 0,
+                "end": 1
+              }
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Uncited paragraph one."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Uncited paragraph two with "
+            },
+            {
+              "type": "code",
+              "value": "code"
+            },
+            {
+              "type": "text",
+              "value": "."
+            }
+          ]
+        },
+        {
+          "type": "code_block",
+          "lang": "text",
+          "value": "not prose"
+        }
+      ]
+    }
+  }
+}
