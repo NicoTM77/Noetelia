@@ -30,6 +30,26 @@
           "directive": "cite",
           "reason": "not_allowed_in_profile"
         }
+      },
+      {
+        "code": "directive_context",
+        "rule": "NMD-E020",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 129
+          },
+          "end": {
+            "line": 3,
+            "column": 8,
+            "offset": 136
+          }
+        },
+        "details": {
+          "directive": "image",
+          "reason": "not_allowed_in_profile"
+        }
       }
     ],
     "errors_truncated": false

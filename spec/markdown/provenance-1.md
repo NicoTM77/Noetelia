@@ -56,10 +56,22 @@ A locator is the pinpoint inside the source (FR-SRC-009). Syntax: `key=value` pa
 | `timestamp` | `timestamp: {start, end\|null}` | seconds from the start of the audio/video, `start` or `start..end`, decimal `[0-9]+(\.[0-9]+)?`, `end ≥ start` (D-016: video ranges are locators) |
 
 Decoded values contain no control characters. A locator has at least one key; an absent fragment means
-`locator: null`. Errors (`invalid_locator`, `details.reason`): `duplicate_key`, `unknown_key`, `empty`
-(`#` alone), `invalid_value` (malformed percent-encoding, empty or out-of-range value, bad number),
-`range_order` (`end` < `start`). The key set is closed for dialect 1.0; new keys arrive in a minor
-version. Locator values are not validated against the source's content.
+`locator: null`. Errors (`invalid_locator`, `details.reason`, `details.key` where §7.4 of the grammar
+says): `duplicate_key`, `unknown_key`, `empty` (`#` alone), `invalid_value` (malformed percent-encoding,
+empty or out-of-range value, bad number, a pair without `=`, an empty pair such as `pages=1&&figure=2`),
+`range_order` (`end` < `start`; `timestamp` only — page labels are free text and are not ordered).
+The key set is closed for dialect 1.0; new keys arrive in a minor version. Locator values are not
+validated against the source's content.
+
+**Order of checks.** The pairs are examined left to right and the first defect ends the check (one
+`invalid_locator` per `src`): `empty` (the fragment is empty); then, per pair, where the *key* is the
+text before the first `=` (the whole pair when there is none): an empty pair, or a pair whose key is
+empty (`=5`), is `invalid_value` without `key`; otherwise `unknown_key` (the key is not in the table), `duplicate_key` (the key occurred in an
+earlier pair), `invalid_value` (a pair without `=`, or a bad value), `range_order`. A pair is always
+judged as a whole before the next pair is looked at, so `pages=1&pages=2&line=3` is `duplicate_key`
+(the second `pages`), and `line=3&pages=` is `unknown_key`.
+`invalid_source_reference` (§2.2) is checked before any locator rule. A `src` whose base is
+`noetelia:source/<uuid>` is valid for §2.2 whatever follows `#`.
 
 ## 3. Anchoring
 

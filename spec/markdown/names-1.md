@@ -31,6 +31,16 @@ For an input string `s`:
 Implementations without NFKC or default lower-casing MUST use ICU/Unicode tables of the same Unicode
 version family; vectors `vectors/names.json` (`normalize` cases) pin the observable behaviour.
 
+**Format characters (decision recorded for the owner, security-adjacent).** Only `Cc` is rejected.
+Format characters (`Cf`: zero-width space, joiners, soft hyphen, bidirectional controls) and other
+default-ignorable code points are **kept** in the display form and the key. The consequences are
+accepted for 1.0: two tag names that render identically can be distinct tags, and a display name can
+contain bidirectional controls. They are kept because rejecting `Cf` would also reject legitimate text
+(ZWJ in emoji sequences, ZWNJ in Persian and Indic scripts). Consumers MUST therefore render tag names
+and aliases as isolated plain text (bidi isolation, no markup interpretation, §8 of
+`noetelia-markdown-1.md` applies by analogy). Tightening this — rejecting `Cf` outside an allow-list — is
+an owner decision that can be made in a minor version without invalidating stored names that contain none.
+
 ## 2. Collision rules
 
 1. **One namespace.** Keys of tag names and of aliases share one namespace: no key is owned twice.

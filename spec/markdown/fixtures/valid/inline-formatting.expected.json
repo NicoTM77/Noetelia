@@ -110,7 +110,7 @@
           "children": [
             {
               "type": "text",
-              "value": "Escapes: * not emphasis, $ not math, : not a directive, & entities: & < > \" A B and unknown &copy; stays."
+              "value": "Escapes: * not emphasis, $ not math, : not a directive, & entities: & < > \" ' A B and unknown &copy; stays."
             }
           ]
         }

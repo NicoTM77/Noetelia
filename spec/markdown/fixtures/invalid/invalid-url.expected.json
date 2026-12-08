@@ -124,6 +124,120 @@
         "details": {
           "reason": "malformed"
         }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 13,
+            "column": 5,
+            "offset": 136
+          },
+          "end": {
+            "line": 13,
+            "column": 2054,
+            "offset": 2185
+          }
+        },
+        "details": {
+          "reason": "too_long"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 15,
+            "column": 6,
+            "offset": 2193
+          },
+          "end": {
+            "line": 15,
+            "column": 36,
+            "offset": 2223
+          }
+        },
+        "details": {
+          "reason": "malformed"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 17,
+            "column": 5,
+            "offset": 2231
+          },
+          "end": {
+            "line": 17,
+            "column": 28,
+            "offset": 2254
+          }
+        },
+        "details": {
+          "reason": "malformed"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 5,
+            "offset": 2261
+          },
+          "end": {
+            "line": 19,
+            "column": 28,
+            "offset": 2284
+          }
+        },
+        "details": {
+          "reason": "non_ascii"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 21,
+            "column": 5,
+            "offset": 2291
+          },
+          "end": {
+            "line": 21,
+            "column": 29,
+            "offset": 2315
+          }
+        },
+        "details": {
+          "reason": "malformed"
+        }
+      },
+      {
+        "code": "invalid_url",
+        "rule": "NMD-E012",
+        "location": {
+          "start": {
+            "line": 23,
+            "column": 5,
+            "offset": 2322
+          },
+          "end": {
+            "line": 23,
+            "column": 35,
+            "offset": 2352
+          }
+        },
+        "details": {
+          "reason": "malformed"
+        }
       }
     ],
     "errors_truncated": false

@@ -1,6 +1,6 @@
 {
   "id": "thematic-break",
-  "title": "Thematic breaks",
+  "title": "Thematic breaks, also directly below paragraph text (only a setext underline is an error)",
   "refs": [
     "ADR-0001",
     "D-012",
@@ -33,6 +33,42 @@
             {
               "type": "text",
               "value": "After."
+            }
+          ]
+        },
+        {
+          "type": "thematic_break"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Directly above"
+            }
+          ]
+        },
+        {
+          "type": "thematic_break"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Directly above too"
+            }
+          ]
+        },
+        {
+          "type": "thematic_break"
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "and a spaced one"
             }
           ]
         },

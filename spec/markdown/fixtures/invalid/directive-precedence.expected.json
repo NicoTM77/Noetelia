@@ -1,0 +1,483 @@
+{
+  "id": "directive-precedence",
+  "title": "One directive with several defects: the first failing check of the fixed order wins (§7.2)",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 123,
+            "offset": 122
+          },
+          "end": {
+            "line": 1,
+            "column": 128,
+            "offset": 127
+          }
+        },
+        "details": {
+          "directive": "cite",
+          "attribute": "foo"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 9,
+            "offset": 138
+          },
+          "end": {
+            "line": 3,
+            "column": 19,
+            "offset": 148
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 9,
+            "offset": 159
+          },
+          "end": {
+            "line": 5,
+            "column": 19,
+            "offset": 169
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 9,
+            "offset": 189
+          },
+          "end": {
+            "line": 7,
+            "column": 17,
+            "offset": 197
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "size"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 9,
+            "column": 9,
+            "offset": 219
+          },
+          "end": {
+            "line": 9,
+            "column": 15,
+            "offset": 225
+          }
+        },
+        "details": {
+          "directive": "cite",
+          "attribute": "id"
+        }
+      },
+      {
+        "code": "invalid_source_reference",
+        "rule": "NMD-E033",
+        "location": {
+          "start": {
+            "line": 11,
+            "column": 60,
+            "offset": 322
+          },
+          "end": {
+            "line": 11,
+            "column": 83,
+            "offset": 345
+          }
+        }
+      },
+      {
+        "code": "citation_sources_count",
+        "rule": "NMD-E031",
+        "location": {
+          "start": {
+            "line": 13,
+            "column": 3,
+            "offset": 350
+          },
+          "end": {
+            "line": 13,
+            "column": 178,
+            "offset": 525
+          }
+        },
+        "details": {
+          "kind": "quote",
+          "count": 2
+        }
+      },
+      {
+        "code": "duplicate_attribute",
+        "rule": "NMD-E025",
+        "location": {
+          "start": {
+            "line": 15,
+            "column": 71,
+            "offset": 597
+          },
+          "end": {
+            "line": 15,
+            "column": 113,
+            "offset": 639
+          }
+        },
+        "details": {
+          "directive": "image",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 17,
+            "column": 1,
+            "offset": 642
+          },
+          "end": {
+            "line": 17,
+            "column": 99,
+            "offset": 740
+          }
+        },
+        "details": {
+          "directive": "video",
+          "attribute": "title"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 9,
+            "offset": 750
+          },
+          "end": {
+            "line": 19,
+            "column": 18,
+            "offset": 759
+          }
+        },
+        "details": {
+          "directive": "audio",
+          "attribute": "media"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 21,
+            "column": 8,
+            "offset": 778
+          },
+          "end": {
+            "line": 21,
+            "column": 14,
+            "offset": 784
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "id"
+        }
+      },
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 23,
+            "column": 10,
+            "offset": 796
+          },
+          "end": {
+            "line": 23,
+            "column": 11,
+            "offset": 797
+          }
+        }
+      },
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 23,
+            "column": 57,
+            "offset": 843
+          },
+          "end": {
+            "line": 23,
+            "column": 66,
+            "offset": 852
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "color"
+        }
+      },
+      {
+        "code": "unknown_directive",
+        "rule": "NMD-E018",
+        "location": {
+          "start": {
+            "line": 25,
+            "column": 1,
+            "offset": 855
+          },
+          "end": {
+            "line": 25,
+            "column": 5,
+            "offset": 859
+          }
+        },
+        "details": {
+          "directive": "foo"
+        }
+      },
+      {
+        "code": "raw_html",
+        "rule": "NMD-E005",
+        "location": {
+          "start": {
+            "line": 25,
+            "column": 8,
+            "offset": 862
+          },
+          "end": {
+            "line": 25,
+            "column": 9,
+            "offset": 863
+          }
+        }
+      },
+      {
+        "code": "unknown_attribute",
+        "rule": "NMD-E022",
+        "location": {
+          "start": {
+            "line": 27,
+            "column": 51,
+            "offset": 918
+          },
+          "end": {
+            "line": 27,
+            "column": 60,
+            "offset": 927
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "color"
+        }
+      },
+      {
+        "code": "duplicate_id",
+        "rule": "NMD-E028",
+        "location": {
+          "start": {
+            "line": 27,
+            "column": 76,
+            "offset": 943
+          },
+          "end": {
+            "line": 27,
+            "column": 115,
+            "offset": 982
+          }
+        },
+        "details": {
+          "entity": "claim",
+          "id": "0190a8c4-5e2b-7c3d-8a1f-c1a000000002"
+        }
+      },
+      {
+        "code": "nested_claim",
+        "rule": "NMD-E029",
+        "location": {
+          "start": {
+            "line": 29,
+            "column": 20,
+            "offset": 1004
+          },
+          "end": {
+            "line": 29,
+            "column": 26,
+            "offset": 1010
+          }
+        }
+      },
+      {
+        "code": "directive_context",
+        "rule": "NMD-E020",
+        "location": {
+          "start": {
+            "line": 31,
+            "column": 1,
+            "offset": 1124
+          },
+          "end": {
+            "line": 31,
+            "column": 8,
+            "offset": 1131
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "reason": "wrong_form"
+        }
+      },
+      {
+        "code": "malformed_directive",
+        "rule": "NMD-E019",
+        "location": {
+          "start": {
+            "line": 33,
+            "column": 6,
+            "offset": 1146
+          },
+          "end": {
+            "line": 33,
+            "column": 10,
+            "offset": 1150
+          }
+        },
+        "details": {
+          "reason": "unterminated_label"
+        }
+      },
+      {
+        "code": "missing_attribute",
+        "rule": "NMD-E023",
+        "location": {
+          "start": {
+            "line": 35,
+            "column": 1,
+            "offset": 1154
+          },
+          "end": {
+            "line": 35,
+            "column": 10,
+            "offset": 1163
+          }
+        },
+        "details": {
+          "directive": "video",
+          "attribute": "title"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 37,
+            "column": 9,
+            "offset": 1173
+          },
+          "end": {
+            "line": 37,
+            "column": 35,
+            "offset": 1199
+          }
+        },
+        "details": {
+          "directive": "video",
+          "attribute": "url"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 39,
+            "column": 11,
+            "offset": 1222
+          },
+          "end": {
+            "line": 39,
+            "column": 13,
+            "offset": 1224
+          }
+        },
+        "details": {
+          "directive": "claim",
+          "attribute": "id"
+        }
+      },
+      {
+        "code": "invalid_attribute_value",
+        "rule": "NMD-E024",
+        "location": {
+          "start": {
+            "line": 41,
+            "column": 12,
+            "offset": 1238
+          },
+          "end": {
+            "line": 41,
+            "column": 23,
+            "offset": 1249
+          }
+        },
+        "details": {
+          "directive": "callout",
+          "attribute": "kind"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

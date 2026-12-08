@@ -58,6 +58,11 @@ contains data from layer 2.
 3. **Characters.** Control characters (Unicode `Cc`) other than `TAB` and `LF` MUST NOT occur
    (`invalid_character`); neither may a numeric character reference (§4.1) to one, to `U+0000`, to a
    surrogate or to a non-character. `TAB` is whitespace. No Unicode normalization is applied to text.
+   A raw control character is found by a pass over the whole source (code, math and attribute strings
+   included) and a numeric reference wherever references are decoded (§4.1; not in code, math or
+   attribute values); in every other check the character or reference is treated as an ordinary
+   non-whitespace character, so it never hides or causes another error. A decoded AST string
+   therefore never contains a `Cc` character other than `TAB` and, where the field allows it, `LF`.
 4. **Positions.** Locations count **Unicode code points**, not UTF-16 units or bytes. `line` and
    `column` are 1-based (`column` counts code points since the line start); `offset` is the 0-based
    code-point offset in the normalized source; ranges are half-open.
@@ -91,9 +96,13 @@ paragraph is a `softbreak`, or a `hardbreak` after two or more trailing spaces o
 ### 3.3 Thematic break
 
 `---`, `***` or `___` (three or more of one character, optional internal spaces, up to three spaces of
-indentation) on a line of their own **preceded by a blank line or a block start** yield
-`thematic_break`. The same underline directly below a paragraph line is a setext heading and therefore
-an error (§3.9).
+indentation) on a line of their own yield `thematic_break`, with CommonMark's precedence: a thematic
+break interrupts a paragraph, and `***`, `___`, `* * *` and `- - -` are therefore thematic breaks even
+directly below a paragraph line. The only line that is not a thematic break there is a *setext
+underline* — a line of `=` characters, or of `-` characters without internal spaces, directly below
+paragraph text — which is a setext heading and therefore an error (§3.9). So `Text` followed by `---`
+is `heading_not_allowed`, while `Text` followed by `***`, `___` or `- - -` is a paragraph and a
+thematic break.
 
 ### 3.4 Fenced code
 
@@ -132,14 +141,29 @@ directive line **interrupts** a paragraph, a list item and a table; no blank lin
 ### 3.8 Interruption and laziness
 
 CommonMark paragraph continuation applies except that the line forms of §3.3–§3.7 and the closing fence
-of the innermost open container end the paragraph. A closing fence always closes its container first
-(it is never a lazy continuation line).
+of the innermost open container end the paragraph. A closing fence closes its container first (it is
+never a lazy continuation line).
+
+**Literal content wins.** Inside an open fenced code block (§3.4) or display math block (§3.5) every
+line up to that block's own closing line is content: a colon-only line or a `::`/`:::` directive line is
+never a closing fence or an opener there. So documenting directive
+syntax inside a callout works with a plain code fence, and a code fence that is never closed inside a
+container swallows the container's closing fence (both `unterminated_fence` and, as the container then
+lacks its fence, `unterminated_container` are reported). The closing fence of an outer *directive*
+container does not end an inner fenced code block; the closing of a blockquote or list item (CommonMark
+container end) does, as in CommonMark.
+
+**Block starts** are recognised in this order within the content of the innermost container: (1) the
+content or closing line of an open fence or display math block; (2) a closing colon fence of the
+innermost directive container; (3) a code fence opener; (4) display math (`$$`); (5) a directive line;
+(6) the CommonMark constructs in CommonMark's order (thematic break, ATX heading, blockquote, list
+item, table, reference definition, indented code, paragraph).
 
 ### 3.9 Disabled block constructs (always errors)
 
 | Construct | Error |
 |---|---|
-| ATX heading (`# …` to `###### …`, space or end of line after the hashes) and setext heading (`===`/`---` underline below a paragraph line) | `heading_not_allowed` |
+| ATX heading (`# …` to `###### …`, space or end of line after the hashes) and setext heading (a `=…` or `-…` underline without internal spaces below a paragraph line; `***`/`___` are thematic breaks, §3.3) | `heading_not_allowed` |
 | Indented code block (a block-start line indented by four or more spaces and not part of a list item or lazy continuation) | `indented_code_not_allowed` |
 | HTML block or any raw HTML (§4.8) | `raw_html` |
 | Link reference definition (`[label]: destination`) | `reference_definition_not_allowed` |
@@ -182,26 +206,42 @@ without spaces and with balanced parentheses (CommonMark). A title is an error
 (`link_title_not_allowed`). Reference links (`[a][b]`, `[a][]`, `[a]`) are not links: their text stays
 literal. Link text is inline content without links, citations or claims.
 
-The destination, after unescaping, determines the node:
+The destination is decoded first (backslash escapes and the character references of §4.1, as in
+CommonMark; the stored and the checked string is the decoded one). Its **scheme** is a leading
+`[A-Za-z][A-Za-z0-9+.-]*` followed by `:`; scheme names are case-insensitive and are **stored lower-cased**
+(`HTTPS://Example.org/A` is stored as `https://Example.org/A`: only the scheme is folded, the rest is
+stored as written — no host or path case folding, no percent-decoding, no trailing-slash change). The
+checks run in this order, the first failure being the error of the link (§7.2):
 
-| Destination | Node | Rules |
+1. `link_title_not_allowed` — a title after the destination.
+2. By scheme:
+
+| Scheme | Node | Rules |
 |---|---|---|
-| `noetelia:<kind>/<uuid>` | `internal_link` | `kind` ∈ `article`, `section`, `objective`, `source`, `path` (FR-KB-005); `uuid` is a lower-case UUIDv7; no query, fragment or further path (`invalid_internal_link`: reasons `unknown_kind`, `invalid_id`, `unexpected_suffix`). Targets are IDs, never titles. |
-| `http://…`, `https://…` | `link` | host `[A-Za-z0-9.-]+`, optional port, optional path/query/fragment of ASCII characters only (non-ASCII MUST be percent-encoded), no credentials, ≤ 2048 characters |
-| `mailto:local@domain.tld` | `link` | simple address form `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`, no query |
+| `noetelia` | `internal_link` | `noetelia:<kind>/<id>`; `kind` ∈ `article`, `section`, `objective`, `source`, `path` (lower-case, FR-KB-005); `id` is the text after `kind/` up to the first `/`, `?` or `#` and is a lower-case UUIDv7; nothing may follow it. Failures in this order: `unknown_kind`, `invalid_id`, `unexpected_suffix` (`invalid_internal_link`). Targets are IDs, never titles. |
+| `http`, `https` | `link` | `scheme://host[:port]` then optional `/`, `?` or `#` and a rest; host `[A-Za-z0-9.-]+` (non-empty), port 1–5 digits; the rest consists of the ASCII graphic characters U+0021–U+007E **except** `<`, `>`, `"`, `\`, `^`, `` ` ``, `{`, `\|`, `}` (so a space, or any of these, is not allowed; non-ASCII MUST be percent-encoded); no credentials; ≤ 2048 characters |
+| `mailto` | `link` | `mailto:` + address `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}` and nothing else (no query), ≤ 2048 characters |
 | any other scheme | — | `url_scheme_not_allowed` (`details.scheme`, lower-cased; covers `javascript:`, `data:`, `vbscript:`, `file:`, `ftp:`, …) |
-| no scheme (relative path, `#fragment`, `//host`) or a violated rule above | — | `invalid_url` with `details.reason` ∈ `relative`, `malformed`, `userinfo`, `non_ascii`, `too_long` (checked in this order) |
+| none (relative path, `#fragment`, `//host`, `?query`, empty) | — | `invalid_url`, reason `relative` |
 
-`link.url` and the internal target are stored exactly as written after unescaping: no case
-folding, no percent-decoding, no trailing-slash change. **Autolinks** `<https://…>`, `<http://…>` and
-`<local@domain.tld>` (CommonMark autolink grammar) produce a `link` whose text is the part between the
-angle brackets (an e-mail autolink yields `mailto:`); an autolink with another scheme is
-`url_scheme_not_allowed`. Bare URLs in text are not linked.
+3. For `http`, `https` and `mailto`, the rules above are judged by `invalid_url` with `details.reason`,
+   **the first that applies** in the order: `non_ascii` (any code point above U+007F anywhere in the
+   destination, host included), `userinfo` (`user@` or `user:pw@` before the host), `malformed` (any other
+   violation of the table: empty host, bad port, a character outside the allowed set, extra mailto parts),
+   `too_long` (more than 2048 code points). `relative` is the reason of a destination without scheme.
+
+The destination may be written `<…>` (so that it may contain spaces, which then fail as `malformed`) or
+bare; both forms are the same destination. **Autolinks** `<https://…>`, `<http://…>`, `<mailto:…>` and
+`<local@domain.tld>` (CommonMark autolink syntax) produce a `link` whose text is the part between the
+angle brackets, and go through the same checks (an e-mail autolink yields a `mailto:` url and the address
+as text; an autolink of another scheme is `url_scheme_not_allowed`). Bare URLs in text are not linked.
 
 ### 4.6 Breaks
 
-`softbreak` and `hardbreak` as in §3.2. Table cells and directive labels are single-line and contain
-none.
+`softbreak` and `hardbreak` as in §3.2. Table cells and directive labels (and every single-line field,
+§5.2) are single-line and contain none (a label that is not closed on its line is
+`unterminated_label`, §5.1). The AST therefore never has a `softbreak` or `hardbreak` in a `table_cell`,
+a caption, a callout title or a details summary.
 
 ### 4.7 Images
 
@@ -212,10 +252,15 @@ explicit `decorative` flag (D-016). A `!` that does not start an image is text.
 ### 4.8 Raw HTML
 
 Raw HTML is disabled (NFR-SEC-005). A `<` immediately followed by an ASCII letter, `/`, `!` or `?`
-that is not a valid autolink (§4.5) is `raw_html`, **whether or not it forms a complete tag**; the error
-covers the `<` only. Write `\<` or `&lt;` (or use math/code) for a literal less-than sign. A `<`
-followed by anything else (space, digit, `=`) is plain text. No HTML is ever allowed through, no
-sanitizer is involved.
+is `raw_html`, **whether or not it forms a complete tag**; the error covers the `<` only. Two kinds of `<`
+are exempt because they belong to link syntax and are judged by §4.5 alone: the `<` that opens an
+**autolink** (CommonMark autolink syntax, whatever its scheme — `<javascript:x>` is
+`url_scheme_not_allowed`, not `raw_html`), and every `<` inside the **destination of an inline link**,
+bare or bracketed, i.e. after `](` (`[a](<https://example.org>)`, `[a](https://example.org/a<b)`): the
+link consumes its destination before anything in it is examined, so such a `<` (or an escaped `\<`,
+which decodes to `<`) is at most `malformed` under §4.5 and is never `raw_html`.
+Write `\<` or `&lt;` (or use math/code) for a literal less-than sign. A `<` followed by anything else
+(space, digit, `=`) is plain text. No HTML is ever allowed through, no sanitizer is involved.
 
 ## 5. Directives
 
@@ -246,7 +291,10 @@ quoted           = DQUOTE *( unescaped / "\" ( DQUOTE / "\" / "n" ) ) DQUOTE
 * **Attributes** are on one line. A bare value contains no `:`, `/`, `#` or whitespace — quote it.
   Quoted values support only the escapes `\"`, `\\` and `\n`; character references are **not** decoded
   and Markdown is not parsed inside attribute values. Keys are unique except `src` of `cite`
-  (`duplicate_attribute`). A flag (key without `=`) is allowed only where the registry says so.
+  (`duplicate_attribute`). A flag (key without `=`) is allowed only where the registry says so
+  (`decorative`); a flag written where a value is required, or a value given to a flag, is
+  `invalid_attribute_value`. An empty bare value (`id=`) is `malformed_directive`
+  (`attribute_syntax`); an empty quoted value (`title=""`) is a value and is judged by its rule.
 * **Containers.** The fence of a container MUST be strictly shorter than the fence of every enclosing
   container, and a closing fence MUST have exactly the same number of colons as the innermost open
   container (`malformed_directive` reasons `fence_length`, `stray_fence`). End of the enclosing block or
@@ -287,7 +335,7 @@ a missing label is `missing_label`):
 | `note`, `attribution`, `licence` | 1–500 (`note`) / 1–200 code points, single line |
 | `alt` | 1–500 code points, single line; mutually exclusive with `decorative` (`conflicting_attributes`); `decorative` takes no value |
 | `title` (audio, video) | 1–200 code points, single line |
-| `url` (video) | `https` URL per §4.5, ≤ 2048; `media` and `url` are mutually exclusive; a missing pair is `missing_attribute` with `details.attribute: media_or_url`; the missing `alt`/`decorative` pair is `alt_or_decorative` |
+| `url` (video) | `https` URL per §4.5 (scheme stored lower-cased), ≤ 2048; any violation — another scheme, a relative or malformed URL, credentials, non-ASCII, too long — is `invalid_attribute_value` on the `url` attribute (never `invalid_url`/`url_scheme_not_allowed`, which belong to Markdown links); `media` and `url` are mutually exclusive; the missing pair is `missing_attribute` with `details.attribute: media_or_url`; the missing `alt`/`decorative` pair is `missing_attribute` with `details.attribute: alt_or_decorative` |
 
 Citation arity: `quote` and `paraphrase` take exactly one `src`, `synthesis` one to ten
 (`citation_sources_count`, `details: {kind, count}`; zero `src` is `missing_attribute`). Claim and
@@ -353,7 +401,10 @@ Rules the JSON Schema cannot express and that every conforming AST satisfies (ch
 reference tests on all fixtures): claim/citation `id` unique in a body; `anchor` valid and covering no
 citation; `target` equal to the nearest enclosing claim or the section; no citation, claim or link inside
 link text; no claim inside a claim; table rows as §3.6; adjacent `text` nodes only at a wrapped-span
-boundary; captions, titles and summaries free of directives.
+boundary; captions, titles and summaries free of directives; no `softbreak`/`hardbreak` in a
+`table_cell`, caption, callout title or details summary (§4.6). The schema itself enforces the character
+rules of §2.3 on every string (no `Cc` character except `TAB` and, where allowed, `LF`) and the
+single-line rule of §5.2 (`alt`, `note`, `title`, `attribution`, `licence`).
 
 ## 7. Validation
 
@@ -368,12 +419,76 @@ errors are carried as path-addressed `validation` errors (`API_SPECIFICATION.md`
 
 ### 7.2 Order, recovery and cap
 
-Errors are sorted by start offset, then end offset, then rule. **One error per construct** is reported
-(the first violated rule of the construct, in the order of §5.2 and §4.5); the parser then continues
-after the construct, so independent defects are all reported. Recovery rules: an invalid or unknown
-container opener still opens its container; a rejected table or fence is skipped as a whole; an inline
-construct in error contributes no node. At most **100** errors are returned; more set
-`errors_truncated` (the cap of the REST conventions).
+Errors are sorted by start offset, then end offset, then rule. **One error per construct** is reported:
+the **first failing check** of the construct in the fixed order below; later checks of that construct are
+not run. The parser continues after the construct, so independent defects are all reported.
+
+**Constructs.** A construct is one of: a character defect (`invalid_character`); an ATX or setext
+heading, an indented code line or a reference definition (one line or setext pair); a code fence (its
+opening line, info string and termination); a display math block; a table; a block directive opening
+line; a text directive; a link or autolink; a Markdown image; a `<` (`raw_html`); a dialect or profile
+defect. The **content of a label** (directive label, link text) and the **content of a container** are
+constructs of their own: they are examined and report their own errors even when the enclosing
+construct is in error. Exceptions: nothing inside a Markdown image, a rejected (skipped, below) block or
+a malformed directive's unparsed remainder is examined. Because a result with errors carries no AST,
+recovery decides only *which later constructs are examined*, never which nodes exist.
+
+**Check order within a construct** (first failure wins):
+
+1. *Links and autolinks* — `link_title_not_allowed`, then the scheme checks and the `invalid_url`
+   reasons in the order of §4.5.
+2. *Code fence* — `invalid_code_info` (`extra_tokens` before `invalid_language`), then
+   `unterminated_fence`.
+3. *Display math* — `unterminated_math_block`, then `limit_exceeded` (`math_length`).
+4. *Table* — `limit_exceeded` (`table_columns`, header row), then `table_column_mismatch` for the
+   delimiter row, then for the body rows in order (only the first mismatching row is reported).
+5. *Directive* (block opening line or text directive) — in this order:
+   1. `malformed_directive`, scanning left to right: `fence_length` (container openers only), then
+      `unterminated_label`, then `attribute_syntax` (the first offending attribute), then
+      `trailing_content` (leaf and container openers only). A closing-fence candidate that closes
+      nothing is `stray_fence`.
+   2. `unknown_directive`.
+   3. `directive_context`, `wrong_form`.
+   4. `directive_context`, `not_allowed_in_profile`.
+   5. `nested_claim`.
+   6. `directive_context`, `not_allowed_here`.
+   7. **Attribute walk** — the attributes in source order; for each attribute, in this order:
+      `unknown_attribute`; `duplicate_attribute` (a key already seen; `src` of `cite` excepted); its value
+      rule (`invalid_attribute_value`, including a flag where a value is required and vice versa); for
+      `src`, `invalid_source_reference` then `invalid_locator` (`provenance-1.md` §2.3 gives the order
+      inside a locator); for `id` of `claim`/`cite`, `duplicate_id`. The first failing attribute ends the
+      walk. A claim or citation `id` with a valid value is registered for `duplicate_id` when its attribute
+      is walked, in source order of the `id` attributes of the body, **even if its directive later fails**.
+   8. `missing_attribute`, in the order of the *Attributes* column of the registry (§5.2; the pairs
+      `alt_or_decorative` and `media_or_url` stand at the position of the pair).
+   9. `conflicting_attributes`.
+   10. `missing_label`.
+   11. `citation_sources_count`.
+   12. `citation_passage`.
+   13. `citation_missing_anchor` (`provenance-1.md` §3).
+   14. `unterminated_container` (container openers only; reported on the opener when its closing fence is
+       missing, and only if the opener has no other error — one defect, one error).
+
+**Document-level checks.** `unsupported_dialect_version` is raised before anything else and is the only
+error: the source is not parsed. `invalid_character` is found by its own pass (§2.3) and never
+suppresses or causes another error. `limit_exceeded` (`nesting_depth`) is raised at the first token of
+the container that would be one level too deep. In the summary profile `profile_violation` is checked on
+the top-level blocks of the document only (every top-level block other than the first paragraph); a
+top-level block directive is `directive_context`/`not_allowed_in_profile` instead (check 5.4).
+
+**Recovery.** An invalid or unknown container opener still opens its container (its closing fence is
+matched as usual). A construct rejected by `invalid_code_info`, `unterminated_fence`,
+`unterminated_math_block`, `table_column_mismatch`, `limit_exceeded` or a profile violation is **skipped
+as a whole**: to its closing line, or — when it has none — to the end of the enclosing container or the
+document. A `malformed_directive` construct extends to the end of its line: nothing after the point of
+failure on that line is examined (a label that was closed before the failure is still examined). An
+inline construct in error does not stop the examination of the text around it.
+
+**Cap.** The whole source is examined; the first **100** errors of the sorted list are returned and
+`errors_truncated` is `true` if more were found (the cap of the REST conventions). Layer 2 (§7.3) has the
+same cap and order, one error per reference: each link destination, each `src`, `media`, `url` or `id`
+attribute is its own construct, and an unknown reference is reported before any kind or provider check
+of the same reference.
 
 ### 7.3 Layer 2 — referential validation
 
@@ -401,7 +516,7 @@ first heading-text character to the last underline character.
 | `invalid_character` | NMD-E001 | 1 | char | — | forbidden control character or reference to one (§2.3) |
 | `limit_exceeded` | NMD-E002 | 1 | first token of the construct (`table_columns`: header row line; `math_length`: the math line/construct) | `limit`, `max` | §2.5 |
 | `unsupported_dialect_version` | NMD-E003 | 1 | empty range at 1:1 | `requested` | version outside §1 |
-| `profile_violation` | NMD-E004 | 1 | line of the first offending block | `construct` | summary profile has a second paragraph or a block other than a paragraph |
+| `profile_violation` | NMD-E004 | 1 | line of each offending top-level block | `construct` | summary profile: a top-level block other than the first paragraph (a block directive is `directive_context` instead, §7.2) |
 | `raw_html` | NMD-E005 | 1 | char (`<`) | — | §4.8 |
 | `heading_not_allowed` | NMD-E006 | 1 | line / setext | — | §3.9 |
 | `indented_code_not_allowed` | NMD-E007 | 1 | line | — | §3.9 |
@@ -434,13 +549,36 @@ first heading-text character to the last underline character.
 | `invalid_locator` | NMD-E034 | 1 | attribute (`src`) | `reason`, `key` (if any) | `provenance-1.md` §2.3 |
 | `unknown_reference` | NMD-E035 | 2 | destination / attribute | `kind`, `id` | §7.3 |
 | `media_kind_mismatch` | NMD-E036 | 2 | attribute (`media`) | `id`, `expected`, `actual` | §7.3 |
-| `video_provider_not_allowed` | NMD-E037 | 2 | attribute (`url`) | `host` | §7.3 |
+| `video_provider_not_allowed` | NMD-E037 | 2 | attribute (`url`) | `host` (lower-cased) | §7.3 |
 | `id_conflict` | NMD-E038 | 2 | attribute (`id`) | `entity`, `id` | §7.3 |
 
-Rule identifiers are stable and never reused. `reason` values are enumerated where the text above
-names them (`invalid_locator`: `duplicate_key`, `unknown_key`, `empty`, `invalid_value`, `range_order`).
-`profile_violation.construct` is the node type of the offending block (`paragraph`, `list`, …);
-`directive_context.directive` and the other `directive` details name the directive written in the source.
+Rule identifiers are stable and never reused. **`details` is part of the contract and is closed:** it
+holds exactly the keys listed (no others), a code with `—` has no `details`, and
+`validation-error.schema.json` encodes the shape per code (required keys, enumerations, value patterns),
+so fixtures are checked against this catalogue by machine. Value domains:
+
+* `limit` ∈ `nesting_depth` (`max` 16), `table_columns` (32), `math_length` (4096);
+* `construct` (profile_violation) ∈ `paragraph`, `blockquote`, `list`, `code_block`, `math_block`,
+  `table`, `thematic_break`;
+* `scheme` — the lower-cased scheme, never `http`, `https`, `mailto` or `noetelia`;
+* `invalid_url.reason` ∈ `relative`, `non_ascii`, `userinfo`, `malformed`, `too_long`;
+  `invalid_internal_link.reason` ∈ `unknown_kind`, `invalid_id`, `unexpected_suffix`;
+  `invalid_code_info.reason` ∈ `extra_tokens`, `invalid_language`;
+  `malformed_directive.reason` ∈ `fence_length`, `unterminated_label`, `attribute_syntax`,
+  `trailing_content`, `stray_fence`; `directive_context.reason` ∈ `wrong_form`, `not_allowed_in_profile`,
+  `not_allowed_here`; `citation_passage.reason` ∈ `missing`, `unexpected`;
+  `invalid_locator.reason` ∈ `duplicate_key`, `unknown_key`, `empty`, `invalid_value`, `range_order`
+  (`key`: the locator key as written; absent for `empty`; present for `duplicate_key`, `unknown_key`,
+  `range_order` (`timestamp`) and for `invalid_value` unless the pair has no key);
+* `directive` — the directive name written in the source (for `unknown_directive` any name matching the
+  `name` grammar; elsewhere a registered name); `attribute` — the key written in the source, or
+  `alt_or_decorative` / `media_or_url` for the missing pairs of `missing_attribute`; each pair
+  `(directive, attribute)` of `missing_attribute`, `invalid_attribute_value` and `duplicate_attribute` is
+  a registry attribute of that directive (§5.2);
+* `entity` ∈ `claim`, `citation` (`duplicate_id`, `id_conflict`); `kind` (`unknown_reference`) ∈
+  `article`, `section`, `objective`, `source`, `path`, `media`; `expected`, `actual` (`media_kind_mismatch`)
+  ∈ `image`, `audio`, `video` and different; `kind`, `count` (`citation_sources_count`): a `quote` or
+  `paraphrase` with `count` ≥ 2, or a `synthesis` with `count` ≥ 11.
 
 ## 8. Consumer obligations (NFR-SEC-005)
 

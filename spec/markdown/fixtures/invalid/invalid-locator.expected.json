@@ -150,6 +150,85 @@
           "reason": "invalid_value",
           "key": "pages"
         }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 15,
+            "column": 65,
+            "offset": 1012
+          },
+          "end": {
+            "line": 15,
+            "column": 137,
+            "offset": 1084
+          }
+        },
+        "details": {
+          "reason": "unknown_key",
+          "key": "line"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 17,
+            "column": 65,
+            "offset": 1151
+          },
+          "end": {
+            "line": 17,
+            "column": 141,
+            "offset": 1227
+          }
+        },
+        "details": {
+          "reason": "invalid_value"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 19,
+            "column": 65,
+            "offset": 1294
+          },
+          "end": {
+            "line": 19,
+            "column": 129,
+            "offset": 1358
+          }
+        },
+        "details": {
+          "reason": "invalid_value",
+          "key": "pages"
+        }
+      },
+      {
+        "code": "invalid_locator",
+        "rule": "NMD-E034",
+        "location": {
+          "start": {
+            "line": 21,
+            "column": 65,
+            "offset": 1425
+          },
+          "end": {
+            "line": 21,
+            "column": 146,
+            "offset": 1506
+          }
+        },
+        "details": {
+          "reason": "duplicate_key",
+          "key": "pages"
+        }
       }
     ],
     "errors_truncated": false
