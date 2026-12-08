@@ -1,0 +1,148 @@
+# Build and test validation (docs/CI_CD.md §2; PRC-CI-001/002/004, PRC-TEST-001/002).
+# Validates only; nothing is published here (publication workflows are separate, D-057/D-058).
+#
+# The job `name:` values below are the required status check names for the rulesets
+# (docs/CI_CD.md §2.1). Changing one is a breaking change for the rulesets: update the document
+# and ask the owner to update the required checks in the same step.
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+# D-058: no permissions by default; every job grants only what it needs. No secrets are used, so
+# runs for outside contributions behave exactly like owner runs (D-063).
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: ESLint
+        run: pnpm lint
+
+  format:
+    name: Format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: Prettier
+        run: pnpm format:check
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: tsc in every workspace package
+        run: pnpm typecheck
+
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: Vitest in every workspace package (includes spec/ contract and vector tests)
+        run: pnpm test
+      - name: Tests of the CI scripts (licence and DCO checks)
+        run: pnpm test:scripts
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: Compile every package
+        run: pnpm build
+
+  integration-tests:
+    name: Integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    services:
+      # Digest-pinned PostgreSQL 18 (D-042, D-058). The suite refuses any other major version and
+      # creates/drops its own databases, hence a role with CREATEDB (the superuser of this
+      # throw-away service container). The password protects nothing: the container is private to
+      # the job and bound to the runner's loopback interface.
+      postgres:
+        image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+        env:
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres:ci-throwaway@127.0.0.1:5432/postgres
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup
+      - name: Database, queue and health integration tests (PostgreSQL 18)
+        run: pnpm test:integration
+
+  compose-smoke:
+    name: Compose smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds the application image from the Dockerfile (container build validation, PRC-CI-002)
+      # and exercises clean start, readiness, restart persistence (NFR-DEP-001/002). Never pushes.
+      - name: docker compose smoke test
+        run: bash scripts/compose-smoke.sh

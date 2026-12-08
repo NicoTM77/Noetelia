@@ -16,6 +16,8 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
     "test": "pnpm -r --workspace-concurrency=1 run test",
+    "test:scripts": "node --test \"scripts/*.test.js\"",
+    "licenses:check": "node scripts/check-licenses.js",
     "test:integration": "pnpm --filter @noetelia/server run test:integration",
     "build": "pnpm -r --workspace-concurrency=1 run build"
   },
