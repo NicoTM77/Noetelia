@@ -10,7 +10,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | Order | Area | Questions | Why this position | State |
 |---|---|---|---|---|
 | 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Done** (D-001…D-011) |
-| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** (Q-010…Q-013 done) |
+| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** (Q-010…Q-014 done) |
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | Research done (`research/2026-12-08-learning-engine.md`) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | Research done (`research/2026-12-08-sync-auth-stack.md`) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | Research done (`research/2026-12-08-sync-auth-stack.md`, `research/2026-12-08-mcp.md`) |
@@ -44,11 +44,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-011** Sections as first-class entities. *Decided → D-013.*
 - **Q-012** Claim granularity. *Decided → D-014.*
 - **Q-013** Citation model. *Decided → D-015.*
-- **Q-014** Media/attachment storage, allowed types and size limits; handling of embedded video;
-  offline copies of externally hosted media (legal permissibility is a user responsibility).
-  [Proposed] Content-addressed files on a data volume + metadata rows (UUID, hash, MIME, size,
-  alt text, attribution/licence note, origin URL); type allow-list; external video via provider
-  allow-list with click-to-load; optional user-supplied local copy linked to the source.
+- **Q-014** Media/attachments. *Decided → D-016.*
 - **Q-015** Folder membership cardinality (one folder per article vs. several).
   [Proposed] Exactly one folder per article; multi-context reuse via tags, paths, relationships.
 - **Q-016** Which entity types are taggable and which can participate in relationships.
@@ -160,7 +156,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | T-004 | Material content changes flag objectives for relearning, while offline reviews may target obsolete versions. | FR-REV-003, FR-MOB-010 | Q-030, Q-041 |
 | T-005 | "No AI" vs. FSRS parameter optimization (numerical model fitting). | CON-001 | Q-026 |
 | T-006 | Mobile and web must produce equivalent sessions including "randomized selection" — requires specified PRNG for reproducibility. | FR-SES-010 | Learning-engine spec |
-| T-007 | Embedded external video (e.g. YouTube) causes third-party requests from the browser, in tension with private/no-telemetry operation. | NFR-DEP-004/005 | [Proposed] click-to-load embeds, privacy-enhanced domains |
+| T-007 | Embedded external video (e.g. YouTube) causes third-party requests from the browser, in tension with private/no-telemetry operation. | NFR-DEP-004/005 | Resolved by D-016 (click-to-load facade, provider allow-list) |
 | T-008 | Re-running a failed `main` pipeline must not overwrite a published version tag, but must be able to complete a partially failed publication. | PRC-CI-008 | Q-073 |
 | T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Q-082 |
 | T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Exercise-engine spec |

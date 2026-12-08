@@ -236,3 +236,24 @@ here; changing any of them requires a new entry below.
 - **Formatting:** human-readable citations are rendered from CSL data with an established CSL
   processor (library choice and licence: Area 4, D-007).
 - **Affects:** FR-SRC-001…009, FR-EXP-*, `SOURCE_PROVENANCE.md`, `DATA_MODEL.md`.
+
+### D-016 · 2026-12-08 · Media and attachments
+
+- **Storage:** immutable, content-addressed files (SHA-256) on a persistent data volume;
+  metadata in the database; behind a storage interface (S3-compatible backend possible later via
+  ADR, not now). Files are garbage-collected only when no revision references them, after a
+  grace period, on owner trigger.
+- **Types (allow-list, content-sniffed, size limits configurable):** PNG, JPEG, WebP, GIF;
+  SVG with strict server-side sanitization, served non-executable, plus a generated PNG rendition;
+  MP4 (H.264/AAC) and M4A audio; PDF only as private source copy (download, no inline render).
+- **Processing:** strip EXIF/GPS and similar metadata from images; generate responsive
+  renditions for bandwidth-efficient clients.
+- **Metadata:** alt text mandatory for non-decorative images; caption; attribution/licence note;
+  link to source citation where derived from a source.
+- **External video:** provider allow-list; click-to-load facade (no third-party request before
+  interaction; privacy-enhanced domains); timestamp ranges via citation locators; offline
+  placeholder on clients.
+- **Local copies:** accepted as uploads linked to a source; **no built-in media downloader**;
+  legal permissibility is the user's responsibility; private copies excluded from exports.
+- **Note:** image-processing library licensing (e.g. libvips, LGPL) is subject to D-007 (Area 4).
+- **Affects:** FR-KB-003, FR-MOB-001…003, NFR-SEC-006, NFR-DEP-002, NFR-ACC-001, T-007, `KNOWLEDGE_MANAGEMENT.md`, `SECURITY.md`, `DEPLOYMENT.md`.
