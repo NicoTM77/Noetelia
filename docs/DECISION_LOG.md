@@ -618,3 +618,16 @@ here; changing any of them requires a new entry below.
 - **Enforcement:** every REST/MCP operation declares its required scope; checks are centralized
   in the application layer shared by all interfaces.
 - **Affects:** FR-AUTH-005/007, FR-MCP-*, NFR-SEC-*, `SECURITY.md`, `MCP_SPECIFICATION.md`, `API_SPECIFICATION.md`.
+
+### D-039 · 2026-12-08 · Security baseline: OWASP ASVS 5.0.0 Level 2
+
+- **Decision:** Noetelia's application security baseline is **OWASP ASVS 5.0.0 (stable,
+  published 2025-05-30), Level 2**. Relevant chapters are mapped in `SECURITY.md` to testable
+  requirements with verification method (test, CI check, review).
+- **Exceptions:** documented and owner-approved; first exception — single-factor password login
+  (D-036, R-017).
+- **Supplementary checklists:** OWASP API Security Top 10 (2023) for REST; MCP specification
+  security best practices for the MCP server (no token passthrough, per-call authorization,
+  stored content as untrusted data).
+- **Supply chain** (signing, SBOM, provenance, scanning): Area 7.
+- **Affects:** NFR-SEC-*, `SECURITY.md`, `TESTING_STRATEGY.md`, `CI_CD.md`.
