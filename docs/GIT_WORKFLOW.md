@@ -31,35 +31,23 @@ Merge strategy per target branch (Q-079), the list of required checks (Area 7), 
 responsibilities and merge actor (Q-082), branch cleanup, PR template, release/hotfix flow
 (Q-071, Q-077).
 
-## 5. Enforcement limitations (D-001)
+## 5. Branch enforcement (D-008)
 
-**[Approved]** The repository is private on a GitHub plan without branch protection or rulesets.
-Consequences, stated explicitly:
+**[Approved]** Rulesets (owner-applied, see §6):
 
-| Not enforceable by GitHub | Effect |
-|---|---|
-| Required pull requests | Anyone with write access (including the agent GitHub App) *can* push directly to `develop`/`main`. |
-| Required status checks | A PR *can* be merged while checks are failing or pending. |
-| Force-push / deletion protection | `develop`/`main` history *can* be rewritten or the branches deleted. |
-| Required reviews | Not available; review is procedural. |
+| Rule | `develop` | `main` |
+|---|---|---|
+| Require pull request | Yes, 0 approvals | Yes, 0 approvals |
+| Require status checks, branch up to date | Yes (check list added by the CI-skeleton task) | Yes, plus source-branch check (`develop` or `hotfix/*`) |
+| Block force pushes | Yes | Yes |
+| Restrict deletions | Yes | Yes |
+| Bypass | Repository admin, pull requests only; agent App: none | Same |
 
-**Merge rule [Approved]:** a PR may be merged only when every required check has passed on the
-PR's exact current head commit. Merging with failing, pending or missing checks is prohibited.
+**Merge rule:** a PR may be merged only when every required check has passed on its current
+head; the ruleset enforces this once required checks are configured. Until the CI skeleton
+exists (planning phase), the merge rule is procedural for documentation PRs.
 
-**Compensating controls [Proposed — to be specified in `CI_CD.md`]:**
-
-1. *Procedural:* `AGENTS.md` prohibits direct pushes to `develop`/`main`; the merging actor must
-   verify `gh pr checks` against the exact head SHA immediately before merging.
-2. *Publication gating:* the `develop`/`main` publication workflows re-run the full validation
-   themselves and publish nothing if it fails — an unvalidated merge can never become an image.
-3. *Provenance check:* on every push to `develop`/`main`, a workflow job verifies that the pushed
-   commit belongs to a merged PR (and, for `main`, a release PR from `develop` or a hotfix PR) and
-   that the push was not forced; otherwise it fails, blocks publication and makes the violation
-   visible.
-4. *Detection:* force pushes and direct pushes surface as failed workflow runs.
-
-These controls **detect and contain**; they do not **prevent** a bad merge. Revisit D-001 if
-the repository becomes public or moves to a plan with rulesets.
+D-001 (private, unprotected) is superseded; its limitation table no longer applies.
 
 ## 6. Owner-applied repository settings checklist (D-005)
 
@@ -69,7 +57,9 @@ may only propose checklist changes via PR. Agents verify the read-visible settin
 
 | ID | Setting | Target | Status |
 |---|---|---|---|
-| S-01 | Default branch | `develop` | **[Approved, D-005]** — owner action pending |
+| S-01 | Default branch | `develop` | **[Approved, D-005]** — owner action pending; do **before** S-10/S-11 |
+| S-10 | Ruleset `develop` | Per §5 (structural rules first; required checks added by CI-skeleton task) | **[Approved, D-008]** — owner action pending |
+| S-11 | Ruleset `main` | Per §5 | **[Approved, D-008]** — owner action pending |
 | S-02 | Automatically delete head branches | On | [Proposed] |
 | S-03 | Allowed merge methods | Per Q-079 | [Open] |
 | S-04 | Actions → Workflow permissions | Read repository contents (read-only default `GITHUB_TOKEN`); jobs request writes explicitly | [Proposed] |

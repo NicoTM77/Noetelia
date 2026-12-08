@@ -12,11 +12,11 @@ milestones and releases (B§22, PRC-PM-001).
 
 | Item | Observation |
 |---|---|
-| Repository | `NicoTM77/Noetelia`, **private**, default branch `main`; `main` and `develop` both at the initial commit (README only). |
+| Repository | `NicoTM77/Noetelia`, **public** since 2026-12-08 (D-006), default branch `main` (→ `develop`, S-01); `main` and `develop` both at the initial commit (README only). |
 | Local clone | `/workspaces/Noetelia`, remote `origin` = `https://github.com/NicoTM77/Noetelia.git`. |
 | Agent identity | Agents authenticate to Git and `gh` as the GitHub App `axiom-hermes-agent[bot]` (installation tokens via a host-side credential helper; no personal tokens). |
 | App permissions | actions:write, checks:read, code_quality:read, contents:write, issues:write, metadata:read, pull_requests:write, security_events:write, statuses:read, vulnerability_alerts:write, workflows:write. No `administration`, no `packages`. |
-| Branch protection / rulesets | Not available: rulesets API returns *"Upgrade to GitHub Pro or make this repository public"*; protection API not accessible to the App. → Q-001, T-001. |
+| Branch protection / rulesets | Available since the repository became public; none configured yet. Rulesets approved in D-008 (owner applies). |
 | GitHub Project | None exists; the brief's "GitHub Project" meant the repository (D-002). GitHub Apps cannot be granted access to user-owned Projects v2 (only organization projects). |
 | Issues / labels / milestones | Issues enabled; default label set; no milestones. |
 | Merge settings | Merge, squash and rebase all allowed; branch auto-delete on merge off. |

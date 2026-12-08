@@ -16,7 +16,7 @@ here; changing any of them requires a new entry below.
 
 ### D-001 · 2026-12-08 · Repository stays private without server-side branch protection
 
-> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
+> **Status: Superseded by D-008.**
 
 - **Decision:** `NicoTM77/Noetelia` remains a private repository on the current (free) GitHub
   plan for now. Branch protection/rulesets are therefore unavailable. A pull request may be
@@ -115,3 +115,22 @@ here; changing any of them requires a new entry below.
 - **Contract artifacts** (OpenAPI, JSON Schemas, test vectors) must contain no third-party
   material that would prevent permissive licensing, so the external mobile app can embed them.
 - **Affects:** NFR-MAINT-001, NFR-SEC-007, `TECHNOLOGY_EVALUATION.md`, `CI_CD.md`.
+
+### D-008 · 2026-12-08 · Branch rulesets for `develop` and `main` (supersedes D-001)
+
+- **Decision:** With the repository public (D-006), rulesets are enforced server-side:
+  - **`develop` and `main`:** require a pull request before merging with **0 required
+    approvals**; require status checks to pass with branches **up to date** before merging;
+    block force pushes; restrict deletions. Bypass: **no** bypass for the agent App; repository
+    admin may bypass **only via pull request** (emergency use, e.g. broken CI infrastructure).
+  - **`main` source restriction:** rulesets cannot restrict PR source branches; a required CI
+    check fails any PR into `main` whose head is not `develop` or `hotfix/*` (flow: Q-071).
+- **Sequencing:** (1) change the default branch to `develop` (S-01) before activating rulesets,
+  because blocked force pushes prevent default-branch changes without bypass; (2) activate
+  rulesets with structural rules only; (3) the CI-skeleton implementation task adds its check
+  names to the required-checks list — a ruleset requiring a check that never reports blocks
+  all merges.
+- **Dropped:** D-001's provenance/force-push detection job (now prevented server-side).
+  Retained: publication workflows re-validate before publishing (required by B§20 anyway).
+- **Open:** tag protection (Area 7); review responsibility (Q-082).
+- **Affects:** PRC-CI-003, PRC-GIT-001…004, T-001, R-005, `GIT_WORKFLOW.md` §5–6.

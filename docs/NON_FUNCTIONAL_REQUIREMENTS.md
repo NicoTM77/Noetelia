@@ -102,7 +102,7 @@
 |---|---|---|
 | PRC-CI-001 | MUST | GitHub Actions validates every PR to `develop` and `main` before merge. |
 | PRC-CI-002 | MUST | Quality gates: automated tests, linting, formatting, static analysis, type checking, application build, dependency vulnerability checks, container build. |
-| PRC-CI-003 | MUST | Mandatory checks are documented and configured to block unvalidated merges and publication. *Per D-001, merge blocking is procedural (no branch protection on the current plan); publication blocking is enforced by the workflows.* |
+| PRC-CI-003 | MUST | Mandatory checks are documented and configured to block unvalidated merges and publication. *Enforced by repository rulesets (D-008) and by publication workflows.* |
 | PRC-CI-004 | MUST | CI/CD workflows are version-controlled and documented. |
 | PRC-CI-005 | MUST | Publication matrix (B§20.4): PRs → validate, never publish; push to `develop` → validate then publish `:dev`; push to `main` → validate then publish `:<version>` and `:latest` (same image); feature/task branches → never publish; Git tags → no independent duplicate publication. |
 | PRC-CI-006 | MUST | Failed validation prevents publication. |

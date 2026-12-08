@@ -24,9 +24,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 ### Area 0 — GitHub environment (observed 2026-12-08; see `PROJECT_MANAGEMENT.md` §2)
 
-- **Q-001 Branch protection is unavailable.** *Decided → D-001:* stay private on the current
-  plan; merge only when all checks pass on the exact head; limitations and compensating controls
-  documented in `GIT_WORKFLOW.md` §5.
+- **Q-001 Branch protection.** *Decided → D-001, superseded by D-008:* repository public;
+  rulesets on `develop`/`main` (`GIT_WORKFLOW.md` §5).
 - **Q-002 GitHub Project not accessible to the agent.** *Decided → D-002:* no separate Project
   exists (the brief meant the repository); Kanban authoritative; Issues + Milestones for overview;
   any future Project is a passive view fed by built-in workflows.
@@ -173,7 +172,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 | ID | Tension | Affects | Handling |
 |---|---|---|---|
-| T-001 | Brief requires enforced checks/branch protection (B§18.2, §19.3); plan/visibility does not allow it. | PRC-CI-003 | Accepted limitation, D-001; compensating controls in `GIT_WORKFLOW.md` §5 |
+| T-001 | Brief requires enforced checks/branch protection (B§18.2, §19.3); plan/visibility does not allow it. | PRC-CI-003 | Resolved by D-006/D-008 (public repository, rulesets) |
 | T-002 | Brief states GitHub Project access is granted; the GitHub App cannot see it. | PRC-PM-001 | Resolved by D-002 (no Project; "GitHub Project" meant the repository) |
 | T-003 | Mobile schedules offline independently, yet the server is authoritative (B§12.6–12.7). Divergence possible when parameters/algorithm versions differ. | FR-MOB-*, FR-ENG-* | Q-041; versioned parameters in events |
 | T-004 | Material content changes flag objectives for relearning, while offline reviews may target obsolete versions. | FR-REV-003, FR-MOB-010 | Q-030, Q-041 |
