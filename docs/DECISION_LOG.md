@@ -975,3 +975,28 @@ here; changing any of them requires a new entry below.
   add or modify `.github/workflows/*` (observed on another project using the same App), which
   would block the first CI task.
 - **Affects:** `GIT_WORKFLOW.md` §6, D-005.
+
+### D-065 · 2026-12-08 · Initial-release (1.0.0) scope and milestone sequence
+
+- **1.0.0 scope:** all requirements in scope **except** (scheduled for 1.x, still in scope):
+  exercise wave 3 (image hotspot, branching scenarios — D-028; starts right after 1.0);
+  OIDC/Authentik login (D-036); MCP-spec OAuth (D-035); user-triggered FSRS optimization (D-026).
+- **Milestones (GitHub milestones per D-062):**
+  - `v0.1.0` Foundation — monorepo, CI/CD incl. `:dev` and release pipelines (D-057/D-058),
+    database and migrations, local authentication with CLI setup/recovery, audit log, health
+    checks, Compose deployment, Noetelia-Markdown parser, `spec/` skeleton.
+  - `v0.2.0` Knowledge base — articles, sections, claims, sources/citations, media, editor with
+    live preview, folders/tags/relationships, revisions, trash, search.
+  - `v0.3.0` MCP — agent tokens, scopes, full tool surface (D-054…D-056), authoring guide.
+  - `v0.4.0` Learning engine — objectives, FSRS-6, event history, exercise wave 1, sessions,
+    reading state, conformance vectors.
+  - `v0.5.0` Sync API — device tokens and authorization flow, sync protocol, `spec/` v1 frozen
+    (mobile project can start).
+  - `v0.6.0` Learning depth — exercise wave 2, dashboard/statistics/mastery, learning paths, graph.
+  - `v0.7.0` Maintenance and export — volatility/verification/queue, material-change processing
+    (D-051), Markdown and PDF export.
+  - `v0.8.0` Hardening → `v1.0.0` — ASVS L2 verification, performance targets (Q-091),
+    accessibility audit, backup/restore drill, operator documentation; release candidate.
+- **Rationale:** highest-risk foundations first (release pipeline, parser); agent content
+  creation (0.3) and mobile development (0.5) unblocked early.
+- **Affects:** `IMPLEMENTATION_ROADMAP.md`, `PROJECT_SCOPE.md`, D-028.
