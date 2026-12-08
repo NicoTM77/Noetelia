@@ -236,13 +236,15 @@ Chapter names were checked against OWASP's 5.0.0 release CSV. Durable source loc
 
 ## 10. Documented exception register
 
-**[Approved, D-039]** Exceptions require explicit owner approval and documented scope; an open verification gap is not an accepted exception. The register starts with the sole approved exception below.
+**[Approved, D-039]** Exceptions require explicit owner approval and documented scope; an open verification gap is not an accepted exception. The register lists the approved exceptions below.
 
 | ID | Baseline area / deviation | Approval / rationale | Compensating controls | Revisit condition | Evidence status |
 |---|---|---|---|---|---|
 | EX-001 | Authentication: single-factor password login rather than a second-factor-capable initial interactive login | D-036/D-039; R-017; owner-approved for private-network deployment; OIDC deferred after initial release | ≥15-character passwords, offline blocklist, Argon2id, throttling, secure/expiring/revocable sessions, audit, owner CLI setup/recovery | Before exposure beyond the private network, add a second factor or OIDC as advised by D-036/R-017; reassess when OIDC ships | Design approval only; implementation and deployment evidence pending |
 
-No new exception is created for missing absolute refresh expiry, media scanning, secret storage, backend-link protection or unresolved security parameter values. These need evidence/design disposition before a Level 2 verification claim.
+| EX-002 | File Handling: no malware scan of uploads when the optional scanner sidecar is disabled (default) | D-077; ClamAV memory footprint exceeds the D-066 reference hardware budget | Raster re-encoding; SVG sanitization; PDF download-only; media-element playback with validated type; `nosniff` and sandboxing CSP; authenticated, write-scoped uploads; optional ClamAV sidecar with quarantine-until-scanned | When hardware baseline changes or a lightweight offline scanner becomes viable | Design approval only; implementation evidence pending |
+
+Absolute refresh-token expiry is resolved by D-072 (no exception needed). No exception is created for secret storage, backend-link protection or unresolved security parameter values; these need evidence/design disposition before a Level 2 verification claim.
 
 ## 11. OWASP API Security Top 10 — 2023 checklist
 
