@@ -65,7 +65,7 @@ A session configuration declares scope, eligibility, prioritization, limit, and 
 
 Prioritization respects urgency, importance, personal difficulty and weaknesses. Limited selection uses importance-weighted urgency. The decision log assigns this formula to this specification but does not approve a formula; therefore the exact score and tie-breaks are **[Proposed]**. Do not silently label any specific weighting approved.
 
-**[Proposed; T-006]** For reproducible random ordering/subselection, use a versioned, explicitly specified PRNG (suggestion: PCG32 with unsigned 64-bit state and fixed stream selection) initialized from a documented session seed. Encode seed bytes and candidate IDs canonically, sort candidates by stable ID before shuffling, use rejection sampling for bounded integers, and record algorithm/version/seed in session metadata. A session seed is generated once and persisted; clients reproduce the same order and option subsets from the same candidate set. Add cross-language vectors for empty/singleton sets, bounds, candidate ordering, repeated seeds, and selection limits. Owner approval is required before this proposal becomes normative.
+**[Approved, D-069]** Reproducible randomization uses SHA-256-based derivation (no custom PRNG): shuffle by sorting candidates on `SHA-256(seed ‖ candidate_id)`, subsets as the first k, bounded integers via counter-based hashing with rejection sampling, canonical byte encoding (UUID 16 bytes, length-prefixed UTF-8, fixed-width big-endian integers). The starting client generates a 128-bit session seed recorded in `session_start`; review events also record the presented options, order and generator version.
 
 At session start, dormant objectives prompt activation (then scheduling applies) or practice-only inclusion. By default counted reviews update scheduling in all session types using actual elapsed time; at most one scheduling-relevant attempt per objective per session, except learning/relearning steps. Additional representations are practice events. Practice-only events set `counts_for_scheduling=false`; failures may be explicitly marked for relearning at session end. **[Approved, D-025]** (FR-SES-009/010)
 
@@ -93,7 +93,6 @@ CI vectors under `spec/vectors/{fsrs,grading,scheduling}/` must cover FSRS-6 rep
 
 - **[Proposed]** `ts-fsrs` adapter/library pin and the exact 21 default FSRS-6 weights; learning/relearning step schedule, day boundary/timezone, elapsed-time precision and interval rounding; decisions require explicit numeric conventions (D-020).
 - **[Proposed]** Due-date hash encoding/spread mapping and exact importance-weighted urgency formula and tie-breaks (D-020, D-023).
-- **[Proposed]** Session PRNG/seed protocol and cross-client candidate ordering (T-006).
 - **[Proposed]** Definition windows for “recent” success/repeated lapses in mastery (D-027).
 - **[Proposed]** Tie-breaking within daily new-objective ordering (D-024), stage-dependent representation selection thresholds/tie-breaks (D-021), and evidence window/success/trend/personal-difficulty calculations (D-021/D-022). These must be versioned and frozen with v0.4.0 vectors, with mastery/display details completed by v0.6.0; a description of their purpose is not an executable formula.
 
@@ -101,4 +100,3 @@ CI vectors under `spec/vectors/{fsrs,grading,scheduling}/` must cover FSRS-6 rep
 
 - D-020 delegates scheduler policy details to this specification, but the decision log fixes no values for steps, rounding, day-boundary/time-zone semantics, due-date spread encoding or urgency formula. They remain approval-gated rather than invented.
 - D-021 records a recognition-credit example (“at most Hard”) while D-022 fully specifies recognition correct → Hard; this is consistent, but exercise type dimension defaults/allowed overrides need the exercise contract.
-- FR-SES-010 calls seeded randomization proposed, while T-006 explicitly remains open; this document preserves it as a proposal pending approval.

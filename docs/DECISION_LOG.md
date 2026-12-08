@@ -1045,3 +1045,22 @@ here; changing any of them requires a new entry below.
 - **Sequencing:** BR-10, BR-11 and BR-12 must be decided before v0.4.0 work starts.
 - **Unchanged:** milestone order, 1.0 scope and post-1.0 items of D-065.
 - **Affects:** D-065, `IMPLEMENTATION_ROADMAP.md`, `MCP_SPECIFICATION.md`, `API_SPECIFICATION.md`, `OFFLINE_SYNC_PROTOCOL.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`, `BASELINE_REVIEW.md`.
+
+### D-069 · 2026-12-08 · Reproducible randomness (resolves T-006, BR-10)
+
+- **Primitive:** SHA-256-based derivation, no custom PRNG (SHA-256 is native on all target
+  platforms, so parity needs no reimplementation).
+  - Shuffle: sort candidates by `SHA-256(seed ‖ candidate_id)` (ties impossible in practice;
+    break by candidate ID bytes); subset: first k after shuffle.
+  - Bounded integer in `[0, n)`: from `SHA-256(seed ‖ purpose ‖ counter)` with rejection
+    sampling (unbiased).
+  - Canonical byte encoding: UUIDs as 16 raw bytes, labels/purposes as UTF-8 with length prefix,
+    integers as unsigned big-endian of fixed width.
+- **Seeds:** the client starting a session generates a random 128-bit session seed and records
+  it in `session_start`; representation seed = `SHA-256(session_seed ‖ objective_id ‖ kind)`.
+- **Recorded presentation:** review events also store what was shown (options, order,
+  generator version), so history and evaluation never depend on recomputation and generator
+  upgrades remain safe.
+- **Verification:** `spec/vectors/` cover all primitives and every generator; server and clients
+  must reproduce them exactly. Due-date spread hash (D-020) uses the same encoding rules.
+- **Affects:** D-020, D-029, FR-SES-010, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `TESTING_STRATEGY.md`, `spec/`.
