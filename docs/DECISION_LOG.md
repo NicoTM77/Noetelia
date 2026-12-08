@@ -510,3 +510,13 @@ here; changing any of them requires a new entry below.
   on the dashboard and via MCP; Axiom fills them only on user request (B§10.1).
 - **Curated paths:** order conflicting with prerequisite edges is allowed but flagged in UI and MCP.
 - **Affects:** FR-PATH-*, FR-GRAPH-*, FR-ORG-005, FR-DASH-*, `LEARNING_ENGINE.md`, `KNOWLEDGE_MANAGEMENT.md`.
+
+### D-032 · 2026-12-08 · Offline sync architecture (ADR-0003)
+
+- **Decision:** Custom protocol: commit-ordered change log with cursor-based, repeat-safe pull of
+  selected content (tombstones, resync fallback); idempotent push of UUIDv7 events acknowledged
+  after durable commit; pull of server-recomputed projections; push before pull. The server's
+  replay is authoritative; clients compute identically offline. Late events are ordered by
+  occurrence time per objective with plausibility checks. No maximum offline period. Sync
+  engines rejected (licence/maintenance/Swift support). Details: `adr/0003-sync-architecture.md`.
+- **Affects:** FR-MOB-*, NFR-REL-*, NFR-CONS-001, `OFFLINE_SYNC_PROTOCOL.md`, `API_SPECIFICATION.md`, `DATA_MODEL.md`.

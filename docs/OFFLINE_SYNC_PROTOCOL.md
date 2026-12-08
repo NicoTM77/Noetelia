@@ -8,6 +8,10 @@
 
 **Blocking questions:** Q-040…Q-044 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Sync architecture: ADR-0003 (D-032). Relearning/offline outdated versions: D-030. Reading-state events: D-024.
+
 ## Planned outline
 
 1. Model and guarantees
