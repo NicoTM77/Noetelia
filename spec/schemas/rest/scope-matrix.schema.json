@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rest/v1/scope-matrix.schema.json",
+  "title": "REST operation/scope matrix",
+  "description": "Schema of spec/openapi/scope-matrix.json (SEC-P3, BR-19). docs/API_SPECIFICATION.md §4.2 owns the rules.",
+  "type": "object",
+  "required": ["matrix_version", "description", "principal_scopes", "conditions", "operations"],
+  "additionalProperties": false,
+  "properties": {
+    "matrix_version": { "const": "1" },
+    "description": { "type": "string" },
+    "principal_scopes": {
+      "description": "Explicit scope set of principals that are not tokens. Only the interactive owner session holds scopes by definition.",
+      "type": "object",
+      "required": ["session"],
+      "additionalProperties": false,
+      "properties": {
+        "session": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Scope" }
+        }
+      }
+    },
+    "conditions": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/Operation" }
+    }
+  },
+  "$defs": {
+    "Operation": {
+      "type": "object",
+      "required": [
+        "key",
+        "group",
+        "milestone",
+        "summary",
+        "authentication",
+        "scopes",
+        "principals",
+        "precondition",
+        "idempotency",
+        "refs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$" },
+        "group": { "enum": ["operational", "authentication", "knowledge"] },
+        "milestone": { "enum": ["v0.1.0", "v0.2.0"] },
+        "summary": { "type": "string", "minLength": 1 },
+        "authentication": { "enum": ["none", "required"] },
+        "scopes": {
+          "description": "AND-set: every listed scope is required. Empty = authenticated principal of a listed type, no scope.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/Scope" }
+        },
+        "conditional_scopes": {
+          "description": "Scopes added to the AND-set when the named condition (see conditions) applies to the request.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["when", "scopes"],
+            "additionalProperties": false,
+            "properties": {
+              "when": { "type": "string" },
+              "scopes": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "$ref": "common.schema.json#/$defs/Scope" }
+              }
+            }
+          }
+        },
+        "principals": {
+          "description": "Principal types that may call the operation. Empty only for authentication = none.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "common.schema.json#/$defs/PrincipalType" }
+        },
+        "precondition": { "enum": ["none", "if-match"] },
+        "idempotency": { "enum": ["none", "key-supported"] },
+        "refs": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    }
+  }
+}

@@ -1,0 +1,225 @@
+{
+  "family": "scope-decisions",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §4.2", "D-038", "SEC-P3", "SEC-C08", "API5:2023"],
+  "cases": [
+    {
+      "id": "anonymous-public-health",
+      "refs": ["D-048"],
+      "description": "Liveness needs no authentication.",
+      "evaluation": "reference",
+      "operation": "health.live",
+      "principal": { "type": "anonymous" },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "anonymous-article-read",
+      "refs": ["API2:2023"],
+      "description": "Anonymous callers of an authenticated operation get 401, never 403/404.",
+      "evaluation": "reference",
+      "operation": "article.get",
+      "principal": { "type": "anonymous" },
+      "expected": { "decision": "deny", "status": 401, "code": "unauthenticated" }
+    },
+    {
+      "id": "session-holds-every-scope",
+      "refs": ["D-038"],
+      "description": "The interactive owner session holds all six scopes explicitly (including admin).",
+      "evaluation": "reference",
+      "operation": "article.update",
+      "principal": { "type": "session" },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "session-purge",
+      "refs": ["D-038", "D-053"],
+      "description": "Purge is for the interactive owner session only.",
+      "evaluation": "reference",
+      "operation": "trash.purge",
+      "principal": { "type": "session" },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "agent-preset-update",
+      "refs": ["D-038"],
+      "description": "Axiom curator preset (knowledge:read, knowledge:write, learning:read) may update content.",
+      "evaluation": "reference",
+      "operation": "article.update",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "agent-write-without-read",
+      "refs": ["SEC-P3"],
+      "description": "Writes require knowledge:read as well; the response names the complete AND-set.",
+      "evaluation": "reference",
+      "operation": "article.update",
+      "principal": { "type": "agent", "scopes": ["knowledge:write"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:write", "knowledge:read"] }
+    },
+    {
+      "id": "agent-read-only-update",
+      "refs": ["D-038"],
+      "description": "A read-only agent token cannot update.",
+      "evaluation": "reference",
+      "operation": "article.update",
+      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:write", "knowledge:read"] }
+    },
+    {
+      "id": "agent-preset-delete-denied",
+      "refs": ["D-038"],
+      "description": "knowledge:delete is off by default in the agent preset: no implicit grant from knowledge:write.",
+      "evaluation": "reference",
+      "operation": "article.delete",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:delete", "knowledge:read"] }
+    },
+    {
+      "id": "agent-with-delete-optional-scope",
+      "refs": ["D-038"],
+      "description": "The optional delete scope enables soft delete.",
+      "evaluation": "reference",
+      "operation": "article.delete",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "knowledge:delete"] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "agent-restore-needs-delete-scope",
+      "refs": ["D-038", "D-053"],
+      "description": "Restoring from the trash is bound to the delete scope: knowledge:write must not undo an owner's deliberate deletion.",
+      "evaluation": "reference",
+      "operation": "trash.restore",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:delete", "knowledge:read"] }
+    },
+    {
+      "id": "agent-revert-allowed-with-write",
+      "refs": ["D-051", "SEC-P3"],
+      "description": "Revert creates a restoring revision: write + read, no delete.",
+      "evaluation": "reference",
+      "operation": "revision.revert",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write"] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "agent-purge-never",
+      "refs": ["D-038", "D-053", "API5:2023"],
+      "description": "Even a (hypothetical, ungrantable) agent token carrying every scope cannot purge: principal type is checked before scopes.",
+      "evaluation": "reference",
+      "operation": "trash.purge",
+      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "knowledge:delete", "learning:read", "learning:write", "admin"] },
+      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "agent-admin-session-list",
+      "refs": ["D-038"],
+      "description": "Session administration is interactive-session-only.",
+      "evaluation": "reference",
+      "operation": "session.list",
+      "principal": { "type": "agent", "scopes": ["admin"] },
+      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "admin-scope-is-not-a-wildcard",
+      "refs": ["SEC-P3"],
+      "description": "A token carrying only admin does not read knowledge: no implicit scope inheritance.",
+      "evaluation": "reference",
+      "operation": "article.get",
+      "principal": { "type": "agent", "scopes": ["admin"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+    },
+    {
+      "id": "learning-write-does-not-imply-knowledge-read",
+      "refs": ["SEC-P3"],
+      "description": "learning:write grants nothing on knowledge operations.",
+      "evaluation": "reference",
+      "operation": "article.get",
+      "principal": { "type": "device", "scopes": ["learning:write"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+    },
+    {
+      "id": "device-preset-reads-content",
+      "refs": ["D-034", "D-038"],
+      "description": "Device preset (knowledge:read, learning:read, learning:write) may read content.",
+      "evaluation": "reference",
+      "operation": "article.get",
+      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read", "learning:write"] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "device-content-write-never",
+      "refs": ["D-033", "D-038"],
+      "description": "API v1 devices cannot write content even with knowledge:write (interface restriction, not a scope question).",
+      "evaluation": "reference",
+      "operation": "article.create",
+      "principal": { "type": "device", "scopes": ["knowledge:read", "knowledge:write"] },
+      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "device-trash-listing-not-offered",
+      "refs": ["D-033"],
+      "description": "Trash and recent-changes feeds are not device operations (deletions reach devices as sync tombstones).",
+      "evaluation": "reference",
+      "operation": "trash.list",
+      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read", "learning:write"] },
+      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "device-meta-needs-no-scope",
+      "refs": ["D-057"],
+      "description": "meta.get requires authentication but no scope.",
+      "evaluation": "reference",
+      "operation": "meta.get",
+      "principal": { "type": "device", "scopes": [] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "device-media-without-read-scope",
+      "refs": ["D-077"],
+      "description": "Media bytes are authenticated and scoped like other knowledge reads.",
+      "evaluation": "reference",
+      "operation": "media.read",
+      "principal": { "type": "device", "scopes": [] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+    },
+    {
+      "id": "agent-logout-not-offered",
+      "refs": ["D-036"],
+      "description": "Logout ends an interactive session; tokens are revoked by admin operations instead.",
+      "evaluation": "reference",
+      "operation": "auth.logout",
+      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
+      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+    },
+    {
+      "id": "search-plain-knowledge-read",
+      "refs": ["D-043"],
+      "description": "Plain search needs knowledge:read only.",
+      "evaluation": "reference",
+      "operation": "search.query",
+      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
+      "expected": { "decision": "allow" }
+    },
+    {
+      "id": "search-learning-filter-without-learning-read",
+      "refs": ["D-043", "SEC-P3"],
+      "description": "Filtering by a learning-derived attribute additionally requires learning:read.",
+      "evaluation": "reference",
+      "operation": "search.query",
+      "conditions": ["learning_derived_filter"],
+      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
+      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read", "learning:read"] }
+    },
+    {
+      "id": "search-learning-filter-with-learning-read",
+      "refs": ["D-043", "SEC-P3"],
+      "description": "With learning:read the filtered search is allowed.",
+      "evaluation": "reference",
+      "operation": "search.query",
+      "conditions": ["learning_derived_filter"],
+      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read"] },
+      "expected": { "decision": "allow" }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@noetelia/contract-tests",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Validates the machine-readable contract artifacts in spec/ (schemas, conventions, scope matrix, conformance vectors) and runs their reference evaluators (docs/TESTING_STRATEGY.md §2-3).",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "ajv": "8.20.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

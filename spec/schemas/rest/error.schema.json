@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rest/v1/error.schema.json",
+  "title": "REST error body (application/problem+json, RFC 9457 profile)",
+  "description": "Every non-2xx, non-304 REST response carries this body. docs/API_SPECIFICATION.md §8 owns the prose; spec/openapi/rest-conventions.json owns the code registry. Clients ignore unknown members (D-068).",
+  "type": "object",
+  "required": ["type", "title", "status", "category", "code", "retryable", "request_id"],
+  "properties": {
+    "type": { "type": "string", "pattern": "^urn:noetelia:error:[a-z][a-z0-9_]{0,63}$" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "status": { "type": "integer", "minimum": 400, "maximum": 599 },
+    "category": { "$ref": "common.schema.json#/$defs/ErrorCategory" },
+    "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+    "detail": { "type": "string", "maxLength": 500 },
+    "retryable": { "type": "boolean" },
+    "retry_after_seconds": { "type": "integer", "minimum": 0 },
+    "request_id": { "$ref": "common.schema.json#/$defs/RequestId" },
+    "errors": {
+      "type": "array",
+      "maxItems": 100,
+      "items": { "$ref": "#/$defs/ValidationItem" }
+    },
+    "errors_truncated": { "type": "boolean" },
+    "current": {
+      "description": "Current revision reference of the conflicting entity; present only where the caller may read it.",
+      "type": "object",
+      "required": ["id", "revision"],
+      "properties": {
+        "id": { "$ref": "common.schema.json#/$defs/Uuid" },
+        "revision": { "$ref": "common.schema.json#/$defs/RevisionToken" }
+      }
+    },
+    "required_scopes": {
+      "type": "array",
+      "uniqueItems": true,
+      "minItems": 1,
+      "items": { "$ref": "common.schema.json#/$defs/Scope" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "code": { "const": "invalid_request" } }, "required": ["code"] },
+      "then": { "required": ["errors"], "properties": { "errors": { "type": "array", "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "code": { "const": "field_not_permitted" } }, "required": ["code"] },
+      "then": { "required": ["errors"], "properties": { "errors": { "type": "array", "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "code": { "const": "stale_revision" } }, "required": ["code"] },
+      "then": { "required": ["current"] }
+    },
+    {
+      "if": { "properties": { "code": { "const": "insufficient_scope" } }, "required": ["code"] },
+      "then": { "required": ["required_scopes"] }
+    },
+    {
+      "if": { "properties": { "errors_truncated": { "const": true } }, "required": ["errors_truncated"] },
+      "then": { "required": ["errors"], "properties": { "errors": { "type": "array", "minItems": 100 } } }
+    }
+  ],
+  "$defs": {
+    "ValidationItem": {
+      "type": "object",
+      "required": ["location", "path", "code", "message"],
+      "properties": {
+        "location": { "type": "string", "enum": ["body", "query", "path", "header"] },
+        "path": {
+          "description": "JSON Pointer (RFC 6901). For body: into the request body. For query, path and header: a single segment naming the parameter, e.g. /limit.",
+          "type": "string",
+          "pattern": "^(/([^/~]|~[01])*)*$"
+        },
+        "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 }
+      }
+    }
+  }
+}

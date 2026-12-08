@@ -1,0 +1,135 @@
+{
+  "family": "preconditions",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §8.3", "NFR-INT-003", "D-054"],
+  "cases": [
+    {
+      "id": "update-matching-revision",
+      "refs": ["NFR-INT-003"],
+      "description": "Matching strong ETag: the update proceeds.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "update-stale-revision",
+      "refs": ["NFR-INT-003"],
+      "description": "Stale ETag: 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "update-missing-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "No If-Match: 428 precondition_required, distinct from stale.",
+      "evaluation": "reference",
+      "input": { "method": "PUT", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "delete-missing-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "Soft delete is conditional as well.",
+      "evaluation": "reference",
+      "input": { "method": "DELETE", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "update-wildcard-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "If-Match: * would defeat the purpose and is rejected.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "*", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-weak-etag-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "Weak validators are not accepted for writes (RFC 9110 §13.1.1 requires strong comparison).",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "W/\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-multiple-etags-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "A list of ETags is rejected: one entity, one revision.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "\"r6\", \"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-unquoted-etag-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "The entity-tag must be quoted.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "r7", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-empty-header-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "An empty If-Match header is malformed, not missing.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-illegal-token-characters-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "Revision tokens are [A-Za-z0-9_-]{1,64}; anything else is malformed.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "\"r 7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-nonexistent-target",
+      "refs": ["NFR-INT-003"],
+      "description": "Well-formed precondition against a missing entity: 404.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": "\"r7\"", "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "error", "status": 404, "code": "not_found" }
+    },
+    {
+      "id": "update-nonexistent-target-missing-header",
+      "refs": ["NFR-INT-003"],
+      "description": "Header validation precedes target resolution: a missing If-Match on a non-existent entity is 428.",
+      "evaluation": "reference",
+      "input": { "method": "PATCH", "if_match": null, "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "get-if-none-match-hit",
+      "refs": ["FR-API-001"],
+      "description": "Conditional GET with the current ETag: 304, no body.",
+      "evaluation": "reference",
+      "input": { "method": "GET", "if_none_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "not_modified", "status": 304 }
+    },
+    {
+      "id": "get-if-none-match-miss",
+      "refs": ["FR-API-001"],
+      "description": "Conditional GET with an older ETag: normal 200.",
+      "evaluation": "reference",
+      "input": { "method": "GET", "if_none_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "get-without-conditions",
+      "refs": ["FR-API-001"],
+      "description": "GET needs no precondition.",
+      "evaluation": "reference",
+      "input": { "method": "GET", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "create-needs-no-precondition",
+      "refs": ["NFR-INT-003"],
+      "description": "Creating POSTs carry no If-Match (idempotency keys address retries, not ETags).",
+      "evaluation": "reference",
+      "input": { "method": "POST", "if_match": null, "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "proceed" }
+    }
+  ]
+}

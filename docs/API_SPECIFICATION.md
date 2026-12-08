@@ -1,8 +1,8 @@
 # REST API specification
 
-> **Status:** Draft for baseline review (2026-12-08). Planning only; no implementation is authorized (CON-012). Proposed API conventions below are recommendations, not owner decisions.
-> **Owns:** REST API conventions, independent API versioning and compatibility, pagination, filtering, errors, concurrency, idempotency, OpenAPI location and contract testing. Resource schemas are owned by their domain specifications and `spec/` artifacts; synchronization semantics are owned by `OFFLINE_SYNC_PROTOCOL.md`.
-> **Requirements:** FR-API-001…006, FR-SRCH-003/005, FR-MOB-001…017, NFR-INT-002/003, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004.
+> **Status:** In review (spec card v0.1-5, BR-19 REST part, D-079). The REST wire conventions are complete; sections marked **[Specified: BR-19]** become binding when the owner approves the spec PR that introduces them (D-079, D-061). Machine-readable counterparts and conformance vectors live in `spec/` (see §11). MCP wire conventions are a separate card (before v0.3.0).
+> **Owns:** REST API conventions, independent API versioning and compatibility, pagination, filtering, errors, concurrency, idempotency, the operation/scope matrix, OpenAPI dialect and contract testing. Resource schemas are owned by their domain specifications and `spec/` artifacts; synchronization semantics are owned by `OFFLINE_SYNC_PROTOCOL.md`.
+> **Requirements:** FR-API-001…006, FR-SRCH-003/005, FR-MOB-001…017, NFR-INT-002/003, NFR-SEC-003, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004.
 
 ## 1. Purpose and boundaries
 
@@ -12,33 +12,71 @@
 
 [Established: CON-003, CON-009, CON-010] This document specifies contracts only, not mobile code. The product is initially single-user, self-hosted, and must not require AI services. Agent behavior or approval policy is not implemented as an API-specific workflow; technical permissions are enforced by the application.
 
-[Open] API endpoint inventory and resource payloads depend on the domain, data, knowledge, learning, exercise, maintenance, security, and synchronization specifications. This document does not invent their schemas.
+Endpoint paths, verbs and resource payload schemas are not defined here: each owning domain specification defines its resources, and the generated OpenAPI document (§3.4) is the authority for routes. This document fixes everything those definitions must share. Capabilities are identified by **operation keys** (§4.2), which are not routes.
 
 ## 2. Conventions
 
-[Proposed] Use HTTPS in deployments where TLS is provided by the configured reverse proxy; the application must honor forwarded headers only from configured trusted proxies (NFR-SEC-010). Use JSON request and response bodies for structured resources, UTF-8, and standard HTTP methods/status codes. Exact media types, date/time representation, UUID encoding, nullability, and envelope policy remain subject to the OpenAPI contract and relevant schemas.
+[Specified: BR-19] Deployments terminate TLS at the configured reverse proxy; the application honours forwarded headers only from configured trusted proxies (NFR-SEC-010).
 
-[Approved: D-042] Entity identifiers are UUIDv7. Stable identifiers must survive edits and moves where specified (FR-KB-009, D-013). Resource representations and schemas must not expose internal database structure.
+| Topic | Rule |
+|---|---|
+| Media types | Requests with a body use `application/json` (charset UTF-8 only; `PATCH` uses `application/merge-patch+json`, RFC 7396). Success responses are `application/json`; every error response is `application/problem+json` (§8.1). Other request media types are rejected with 415. |
+| Encoding | UTF-8; JSON text without BOM. Object member order is not significant. |
+| Identifiers | Entity identifiers are lowercase canonical UUIDv7 text (D-042); inputs with upper-case letters or a different version are validation errors. Identifiers never change when an entity is edited or moved (FR-KB-009). |
+| Timestamps | RFC 3339 UTC with a literal `Z` and exactly three fractional digits (`2026-12-08T14:03:09.120Z`), for server-produced and client-supplied values alike. Offsets other than `Z` are rejected. Time-zone-dependent concepts (the learning day boundary) are owned by the learning specifications. |
+| Absent vs null | Optional members with no value are omitted. `null` appears only where the schema declares a nullable member. In a merge patch, `null` clears a nullable member and is a validation error elsewhere; arrays are replaced as a whole. |
+| Requests are strict | Request schemas are closed: an unknown member or query parameter is a validation error (`unknown_field`, `unknown_parameter`), never silently ignored. This is the mass-assignment defence (API3:2023); protected fields such as principal, grants or projection state are never accepted. |
+| Responses are open | Clients must ignore unknown members in responses and tolerate unknown values of response enumerations, unknown entity types and unknown error codes (falling back to the error `category`) — the binding forward-compatibility rule of D-068. Request enumerations are closed. |
+| Representations | Resource representations do not expose internal database structure. Every mutable entity representation carries `id` and `revision` (§8.3). |
+| Determinism | A response is a deterministic function of the persisted state and the request parameters, except explicitly time-varying derived values; collections follow §7 ordering. |
+| Request correlation | The server generates a request ID for every request, returns it as `X-Request-Id` and in every error body, and records it in operational logs (D-048). An inbound `X-Request-Id` is never trusted or echoed (log-injection defence). |
+| Default headers | All API responses carry `X-Content-Type-Options: nosniff`. Authentication, session, credential and error responses carry `Cache-Control: no-store`; content `GET` responses carry `Cache-Control: private, no-cache` so clients revalidate with `ETag`. |
+| Default status codes | `GET` 200 (304 on a matching `If-None-Match`); creating `POST` 201 with `Location` and `ETag`; update, soft delete, restore and revert 200 with the resulting representation and its new `ETag`; purge and logout 204. OpenAPI states any deviation per operation. |
 
-[Proposed] Responses should be deterministic for the same persisted state and request parameters, except explicitly time-varying derived values and paginated snapshots. Unknown fields and enum evolution behavior must be specified per schema before clients rely on it.
+[Approved: D-042] Entity identifiers are UUIDv7. Resource representations and schemas must not expose internal database structure.
+
+Machine-readable scalar definitions (UUID, timestamp, revision token, idempotency key, cursor, request ID, scope, principal type, error category/code) are in `spec/schemas/rest/common.schema.json`.
 
 ## 3. Base path and API versioning
 
-[Approved: D-057] REST major versions are independent of application versioning. The initial route prefix is `/api/v1`; the first application version is separately governed by the release policy. Sync protocol versioning is also independent and must be documented with its contract.
+[Approved: D-057] REST major versions are independent of application versioning. The route prefix is `/api/v1`. Sync protocol versioning is also independent and is documented with its contract. Three operational paths sit outside the version prefix and are stable across majors: `/health/live`, `/health/ready` (D-048) and `/api/meta` (D-057); all three are described in the OpenAPI document (tag `operational`).
 
-[Approved: D-059] The machine-readable OpenAPI contract belongs at `spec/openapi/v1.yaml`; JSON Schemas belong under `spec/schemas/`. OpenAPI and schemas are generated from TypeBox definitions and committed; CI must detect drift. Contract artifacts are Apache-2.0 licensed. The exact OpenAPI dialect/version is **[Open: Q-076 follow-up]** if not settled in the generated artifact specification.
+### 3.1 Compatibility policy
 
-### Compatibility policy
+[Approved: D-057, D-059] Breaking changes require a new API major version. While `/api/v1` is supported, its schemas and contract remain available and old schema versions are retained. Contract changes are recorded in `spec/CHANGELOG.md`; CI performs breaking-change detection against the last release.
 
-[Approved: D-057, D-059] Breaking changes require a new API major version. While `/api/v1` is supported, its schemas and contract remain available; breaking schema changes require a new major, and old schema versions are retained while API v1 is supported. Contract changes are recorded in `spec/CHANGELOG.md`; CI performs breaking-change detection against the last release.
+[Specified: BR-19] Within a major, the following are **compatible** and need only a changelog entry: new operations; new optional request members or query parameters; new response members; new values of response enumerations; new error codes within an existing category and status; new validation item codes; relaxed validation; raised limits. The following are **breaking**: removing or renaming an operation, member, parameter or error code; making an optional request member required or adding a required one; narrowing a type, range or limit; changing a status code, error category or code of an existing outcome; adding a scope to an operation's required set (§4.2) or removing a principal type from it; changing the meaning of a member, the ordering of a collection or the revision/`ETag` semantics.
 
-[Proposed] Compatible additions may be made within a major version only when they do not invalidate conforming clients under the chosen schema evolution rules. Deprecation periods, support lifetime, and exact compatibility guarantees remain for owner review; do not infer them from application SemVer.
+[Approved: D-068] From the v0.5.0 milestone no breaking change is made to v1; later features are additive minor versions of the contract. Until then v1 is not frozen, and a breaking change is allowed only if `spec/CHANGELOG.md` flags it as breaking and the affected conformance vectors change in the same PR.
+
+### 3.2 Deprecation and support
+
+[Specified: BR-19] Deprecation is signalled in three places at once: `deprecated: true` in OpenAPI, the response header `Deprecation: @<unix-seconds>` (RFC 9745) on every response of the deprecated operation, and an entry in `spec/CHANGELOG.md`. Nothing is removed within a major. When a new major is released the previous major keeps being served for at least 12 months (the same period as the minimum deprecation notice), announced by `Sunset: <HTTP-date>` (RFC 8594) on every response of the old major from the day the new major is released, with a `Sunset` date at least 12 months later. The 12-month figure is independent of the application version and of pre-1.0 SemVer (D-057).
+
+### 3.3 Contract artifacts
+
+[Approved: D-059] The machine-readable OpenAPI contract is `spec/openapi/v1.yaml`; JSON Schemas are under `spec/schemas/`. They are generated from TypeBox definitions and committed; CI detects drift. Contract artifacts are Apache-2.0 licensed. The REST convention constants are in `spec/openapi/rest-conventions.json`, the operation/scope matrix in `spec/openapi/scope-matrix.json`; both are hand-maintained references (§11).
+
+### 3.4 OpenAPI dialect
+
+[Specified: BR-19] The contract is **OpenAPI 3.1.2** (the latest patch of the 3.1 line; patch releases do not change semantics). Its `jsonSchemaDialect` is JSON Schema 2020-12 (`https://json-schema.org/draft/2020-12/schema`), identical to the dialect of every `spec/schemas/` file (D-059), so schemas are shared without translation. OpenAPI 3.2 is not adopted: it adds no feature the contract needs, and the TypeBox → `@fastify/swagger` generation path targets 3.1. A later move is a documented contract change with its own changelog entry.
+
+Every operation in `v1.yaml` follows these rules, enforced by the CI contract checks:
+
+- `operationId` is the operation key of §4.2. A route absent from the matrix fails CI; a matrix entry may be bound to a route that merges several operations only if the route requires the AND-union of their scopes.
+- Extension members: `x-noetelia-scopes` (the AND-set), `x-noetelia-principals`, `x-noetelia-precondition` (`none` | `if-match`), `x-noetelia-idempotency` (`none` | `key-supported`) and, where a larger body limit applies, `x-noetelia-max-body-bytes` (§8.5). Their values must equal the matrix entry.
+- Security schemes: HTTP `bearer` for agent and device tokens and a session-cookie scheme for the interactive web session (cookie name and CSRF mechanism are defined by the authentication implementation).
+- Error responses use `application/problem+json` and reference `spec/schemas/rest/error.schema.json`; each operation documents every status it can produce from §8.2 (always 400 unless it has no input, 401 unless public, 403, and 404/409/412/413/415/428/429 where applicable).
+- Collections use the page envelope and parameters of §7; mutable entities declare `ETag` response and `If-Match` request headers.
+- OpenAPI `examples` reuse the representative cases of the conformance vectors (§11): success, validation, authorization, stale revision, key reuse, duplicate/rejected events and conflicts.
 
 ## 4. Authentication and authorization
 
+### 4.1 Principals and scopes
+
 [Approved: D-034, D-035, D-036] Native mobile clients use the system-browser Authorization Code + PKCE flow against Noetelia's authorization endpoint, then Noetelia-issued short-lived access tokens and rotating per-device refresh tokens. Initial interactive login is local password; OIDC/Authentik follows after the initial release. Offline study does not require a valid token; a client re-authenticates before syncing after expiry. Agent bearer tokens are individually revocable and may also authorize REST calls with the same scopes as MCP.
 
-[Approved: D-037, D-038] v1 has one user and explicit client principals. Every REST operation declares and enforces its required scope in the shared application layer:
+[Approved: D-037, D-038] v1 has one user and explicit client principals of three types: `session` (interactive owner web session), `device` and `agent`. Every REST operation declares and enforces its required scopes in the shared application layer:
 
 | Scope | Intended capability |
 |---|---|
@@ -53,24 +91,77 @@ Device preset: `knowledge:read`, `learning:read`, `learning:write`. Agent preset
 
 [Approved: D-033] API v1 mobile writes are limited to learning events, reading/learning state, and personal configuration as detailed in the sync contract; content, exercises, importance/volatility, learning settings, relationships, tags, and paths are read-only to mobile. REST/MCP clients do not submit review events on behalf of an agent; learning data originates from user clients.
 
+### 4.2 Operation/scope matrix (v0.1.0–v0.2.0)
+
+[Specified: BR-19; closes SEC-P3 for these operations] The authoritative machine-readable form is `spec/openapi/scope-matrix.json` (schema `spec/schemas/rest/scope-matrix.schema.json`); this section states its rules and a readable summary. Keys are operation keys, not routes; OpenAPI binds them to routes (§3.4). Operations of later milestones (learning, sync, export, merge/unmerge, feedback, tokens, devices) enter the matrix by spec PR together with their milestone, before their routes are registered.
+
+Rules:
+
+- **R1 — explicit AND-set.** An operation requires every scope listed for it. No scope implies another: `knowledge:write` does not imply `knowledge:read`, `learning:write` grants nothing on knowledge, and `admin` is not a wildcard. Because preconditions, referenced entities and returned representations expose existing state, every operation that changes knowledge lists `knowledge:read` next to its write or delete scope.
+- **R2 — principal types are part of the contract.** Each operation lists the principal types allowed to call it. The principal type is checked before scopes, so an ungrantable combination (a device with `knowledge:write`, an agent with `admin`) is refused as `principal_not_permitted` however its token was minted.
+- **R3 — interactive session.** The interactive owner session holds all six scopes by definition (D-038); this is the only principal whose scope set is not taken from a token.
+- **R4 — conditional scopes.** An operation may add scopes when a named condition holds. `search.query` adds `learning:read` when the request filters or orders by a learning-derived attribute (reading state, mastery; D-043).
+- **R5 — soft delete and restore.** Soft delete and restore of any knowledge entity use `knowledge:delete` (D-038/D-053), so `knowledge:write` can neither delete nor undo an owner's deliberate deletion. Purge is `admin` for the interactive session only (D-053/D-076).
+- **R6 — evaluation order** is authentication, CSRF, principal type, scopes (§8.6); the scope check precedes target resolution so a missing scope cannot be turned into an existence oracle.
+
+Field-level rule: a request member that exists in the entity schema but may not be written by the caller's principal type (D-033) is refused with `field_not_permitted` (403) and its path; a member that does not exist in the schema at all is `unknown_field` (400).
+
+**Non-entity operations**
+
+| Operation key | Scopes (AND) | Principal types | Precondition | Idempotency key |
+|---|---|---|---|---|
+| `health.live`, `health.ready` | none; unauthenticated | — | none | no |
+| `meta.get` | none; authenticated | session, device, agent | none | no |
+| `auth.login` | none; unauthenticated (throttled) | — | none | no |
+| `auth.logout`, `auth.session.get` | none; authenticated | session | none | no |
+| `auth.password.change`, `session.list`, `session.revoke` | `admin` | session | none | no |
+| `media.upload` | `knowledge:write` + `knowledge:read` | session, agent | none | yes |
+| `media.read` | `knowledge:read` | session, device, agent | none | no |
+| `revision.list`, `revision.get` | `knowledge:read` | session, device, agent | none | no |
+| `revision.revert` | `knowledge:write` + `knowledge:read` | session, agent | `If-Match` | no |
+| `change.list`, `trash.list` | `knowledge:read` | session, agent | none | no |
+| `trash.restore` | `knowledge:delete` + `knowledge:read` | session, agent | `If-Match` | no |
+| `trash.purge` | `admin` | session | `If-Match` | no |
+| `search.query` | `knowledge:read` (+ `learning:read` under R4) | session, device, agent | none | no |
+
+**Entity operations** apply to the entities `article`, `section`, `claim`, `source`, `folder`, `tag` and `relationship` (operation key `<entity>.<verb>`; relationships have no `update`):
+
+| Verb | Scopes (AND) | Principal types | Precondition | Idempotency key |
+|---|---|---|---|---|
+| `list`, `get` | `knowledge:read` | session, device, agent | none | no |
+| `create` | `knowledge:write` + `knowledge:read` | session, agent | none | yes |
+| `update` | `knowledge:write` + `knowledge:read` | session, agent | `If-Match` | no |
+| `delete` (soft, to trash) | `knowledge:delete` + `knowledge:read` | session, agent | `If-Match` | no |
+
+Devices are absent from every mutating knowledge operation (D-033) and from `change.list`/`trash.list` (deletions reach devices as sync tombstones). Token administration, device administration, OAuth endpoints, settings and recovery are specified with their own milestones; CLI setup and recovery are not REST operations.
+
+Conformance: `spec/vectors/rest/scope-decisions.json` (executable by a reference evaluator) and `spec/vectors/rest/authentication.json` cover missing scopes, wrong principal type, existence-oracle order and ungrantable combinations; the repository tests check matrix invariants (no `admin` outside the session, devices never write, delete/restore bound to `knowledge:delete`).
+
+### 4.3 Authentication error behaviour
+
+[Specified: BR-19] These rules implement API2:2023 and the uniform-error requirement of D-036 (NFR-SEC-001, SEC-C06/C07).
+
+- **Credential sources.** An agent or device token is sent as `Authorization: Bearer <token>`; the web session is an `HttpOnly` cookie (D-036). If `Authorization` is present it is the only credential evaluated: an invalid token is not rescued by a valid cookie, and a valid token is not affected by an invalid cookie (and CSRF does not apply to it). Tokens are never accepted in the URL, a cookie other than the session cookie, or a request body. Other schemes (Basic, Digest) are treated as no credential.
+- **One failure answer.** A missing, malformed, unknown, expired, revoked or wrong-type credential (for example a refresh token used as an access token) yields the same response: 401, category `forbidden`, code `unauthenticated`, no information about the reason. The `WWW-Authenticate` header is `Bearer realm="noetelia"`, with `error="invalid_token"` added when a bearer token was presented (RFC 6750 §3.1). An expired cookie session yields the same 401, never a redirect. The failed-login answer of `auth.login` is the same 401 and does not distinguish an unknown account from a wrong password. The precise reason is recorded only in the audit/operational log, redacted of the credential (D-048).
+- **Throttling.** Throttling applies before the credential is verified and answers 429 `rate_limited` with `Retry-After`, identically for correct and incorrect credentials; the limits themselves are owned by SEC-P1.
+- **Authorization failures.** 403 with `insufficient_scope` (body `required_scopes` lists the complete AND-set; bearer callers also receive `WWW-Authenticate: Bearer realm="noetelia", error="insufficient_scope", scope="<scopes>"`), `principal_not_permitted`, `field_not_permitted` or `csrf_failed`. A cookie session without a valid CSRF defence never authorizes an unsafe method (NFR-SEC-004); the mechanism is owned by the authentication implementation.
+- **No oracles.** Authentication, CSRF, principal type and scope checks complete before the target is resolved or the body is parsed (§8.6). Unauthenticated callers of authenticated operations get 401 without their body being read.
+- **Sync.** Authentication failure is a transport-level 401 for the whole request, produced before any event is examined; it is never expressed as a per-event result, so no event is acknowledged or dropped because a token expired (SECURITY.md §2.3, D-072).
+- **No secrets in errors.** Error bodies, logs and audit entries never contain tokens, passwords, cookies, recovery links or content excerpts (NFR-SEC-008/009).
+
+Conformance: `spec/vectors/rest/authentication.json` (executed against a server once endpoints exist; the repository tests check its internal consistency, including that every credential state of a group has a byte-identical expected answer).
+
 ## 5. Resource surface
 
 [Established] The API supports the complete mobile learning experience: retrieve structured content and citations, local-search source data, exercise definitions, learning state/statistics, and synchronization/reconciliation without requiring server-side real-time session generation or answer evaluation (FR-API-002, FR-MOB-006/007).
 
-[Proposed] The following resource groups describe capability areas, not finalized route names or schemas:
+The following resource groups describe capability areas, not route names or schemas: knowledge (articles, sections, claims, sources/citations, folders, tags, relationships, paths, attachments and revisions); learning (objectives, exercise representations, reading states, learning events, derived schedules/statistics and session configurations); search and bounded graph; maintenance (verification state and feedback flags where authorized); identity and client administration (as specified in `SECURITY.md`); sync (as specified in `OFFLINE_SYNC_PROTOCOL.md`).
 
-- Knowledge: articles, sections, claims, sources/citations, folders, tags, relationships, paths, attachments and revisions.
-- Learning: objectives, exercise representations, reading states, learning events, derived schedules/statistics and session configurations.
-- Search and graph: conventional search and bounded graph neighbourhoods.
-- Maintenance: verification state and feedback flags where authorized.
-- Identity/client administration: authorization, device/token operations as specified in `SECURITY.md`.
-- Sync: incremental pull, event push, acknowledgements and server projections, as specified in `OFFLINE_SYNC_PROTOCOL.md`.
-
-Do not treat this list as approval of CRUD operations for each resource. The owning domain and access-control contracts determine supported operations, lifecycle, validation and response fields. The API must expose complete provenance where applicable (FR-SRC-008) and preserve revision/version references needed by synchronization.
+The owning domain and access-control contracts determine supported operations, lifecycle, validation and response fields; the list above is not an approval of CRUD for each resource. The API exposes complete provenance where applicable (FR-SRC-008) and the revision/version references needed by synchronization.
 
 ## 6. Search and bounded graph retrieval
 
-[Approved: D-043] Conventional PostgreSQL full-text search is exposed through a shared application search service; no embedding model or AI service is required. Search covers articles, sections, claims, objectives, exercises, tags, sources and paths, with applicable filters for folders/descendants, tags, reading state, mastery, importance, volatility, verification status and relationship neighbourhood. The service uses cursor pagination. Mobile sync data includes extracted search text and language; tokenization rules are documented in the relevant knowledge/sync contracts. Mobile ranking may differ from server ranking.
+[Approved: D-043] Conventional PostgreSQL full-text search is exposed through a shared application search service; no embedding model or AI service is required. Search covers articles, sections, claims, objectives, exercises, tags, sources and paths, with applicable filters for folders/descendants, tags, reading state, mastery, importance, volatility, verification status and relationship neighbourhood. The service uses cursor pagination (§7). Mobile sync data includes extracted search text and language; tokenization rules are documented in the relevant knowledge/sync contracts. Mobile ranking may differ from server ranking. Filters on learning-derived attributes additionally require `learning:read` (§4.2, R4).
 
 [Established: FR-SRCH-001…005] REST search is available alongside web and MCP and returns structured content suitable for local mobile search.
 
@@ -78,67 +169,176 @@ Do not treat this list as approval of CRUD operations for each resource. The own
 
 ## 7. Pagination, filtering and ordering
 
-[Approved: D-043, D-054] Use cursor pagination for search and potentially large collections. The cursor is opaque to clients; stable ordering and cursor behavior across concurrent changes must be specified in OpenAPI. MCP uses cursor pagination and size limits (D-054); corresponding REST limits remain **[Proposed]** pending review.
+[Approved: D-043, D-054] Cursor pagination is used for search and for every collection that can grow without a fixed bound. The cursor is opaque to clients.
 
-[Proposed] Collection endpoints should document supported filters, default ordering, maximum page size, empty-result behavior, and whether cursors bind filter/sort parameters. Avoid offset pagination for changing large collections where it can skip or duplicate records. Exact query parameter names and limits are not yet approved.
+[Specified: BR-19] Machine-readable: `spec/schemas/rest/page.schema.json`; values: `spec/openapi/rest-conventions.json`; vectors: `spec/vectors/rest/pagination.json`.
+
+- **Parameters.** `limit` (integer, default 50, minimum 1, maximum 200) and `cursor` (opaque string of at most 1024 characters from `[A-Za-z0-9_-]`; omit it to request the first page). Integers use canonical decimal syntax (no sign other than `-`, no leading zeros, no whitespace, no decimals). An out-of-range `limit` is rejected, not clamped. A repeated single-valued parameter is rejected (`duplicate_parameter`). Unknown query parameters are rejected (`unknown_parameter`), so a mistyped filter cannot return an unfiltered page. An operation may lower the maximum or declare a different default in OpenAPI but never raise the maximum.
+- **Envelope.** `{ "items": [...], "next_cursor": "<cursor>" | null }`. `next_cursor` is `null` on the last page; servers look ahead so a non-null cursor means at least one further item existed when the page was built. A total count is returned only where an operation documents one. An empty result is `200` with `items: []` and `next_cursor: null`.
+- **Ordering.** Every collection documents its default order, and every order is total: it ends with the entity `id` as the final tiebreaker. A `sort` parameter, where offered, takes one value from an enumeration declared per operation (a leading `-` means descending).
+- **Stability.** Paging is keyset-based, never offset-based: an item present for the whole traversal is neither skipped nor repeated, and items created or deleted during a traversal may appear or not. Relevance-ordered results (search) are best-effort: an item may be skipped or repeated only if concurrent changes moved its rank.
+- **Binding.** A cursor is bound to the operation, filter and sort parameters it was issued for (and to the principal). Presenting it with different parameters is rejected with item code `cursor_parameter_mismatch`; a tampered, foreign or undecodable cursor with `invalid_cursor` (both `400 invalid_request`, location `query`, path `/cursor`). Cursors carry no time-based expiry; they become invalid only through a server key rotation or a new API major, and the client then restarts from the first page.
+- **Filters.** Filter parameter names, types and semantics are declared per operation in OpenAPI as flat query parameters; multi-valued filters repeat the parameter. Folder filters state whether descendants are included (FR-ORG-002).
+- **Sync.** Sync change-log cursors follow `OFFLINE_SYNC_PROTOCOL.md`; this section governs all other collections.
 
 ## 8. Errors, validation and conflicts
 
-[Approved: D-054 for MCP; Proposed for REST] Reuse MCP’s structured, path-addressed validation errors and stable categories `validation`, `not_found`, `conflict`, `forbidden`, and `transient` for REST. MCP must report all validation errors at once; the REST adoption, HTTP status mapping and exact body schema require review in OpenAPI. Do not expose secrets or sensitive internal details.
+### 8.1 Error body
 
-[Approved: NFR-INT-003] Mutable content updates require optimistic concurrency; concurrent writers must not silently overwrite each other. [Proposed] Use an entity revision in an `ETag` and require `If-Match` on updates. A missing precondition and a stale precondition should produce distinct documented client errors; exact status codes and whether every mutable endpoint uses this mechanism require owner review. On conflict, return a stable error code and current revision/reference where authorization permits.
+[Specified: BR-19] Every non-2xx response other than 304 carries `Content-Type: application/problem+json` and a body shaped as an RFC 9457 problem document, schema `spec/schemas/rest/error.schema.json`. Exceptions: failures produced by the HTTP server before routing (414 and 431, §8.5) and by an intermediary may use a minimal body.
 
-[Approved: D-033] Event-push results distinguish `accepted`, `duplicate`, `accepted_not_applied` (with reason), and `rejected` (with validation error). Events are never silently dropped; rejected events must remain recoverable by the client. Detailed reconciliation and acknowledgement rules are owned by `OFFLINE_SYNC_PROTOCOL.md`.
+| Member | Meaning |
+|---|---|
+| `type` | `urn:noetelia:error:<code>` (stable identifier; the URI base of contract `$id`s remains a separate decision of D-059 and is not needed here). |
+| `title` | Fixed English summary per code (the registry in `spec/openapi/rest-conventions.json`); not for programmatic use. |
+| `status` | The HTTP status. |
+| `category` | One of `validation`, `not_found`, `conflict`, `forbidden`, `transient` — the categories shared with MCP (D-054). |
+| `code` | Stable machine-readable code from §8.2. |
+| `detail` | Optional short, safe message; never a stack trace, SQL, secret, token or content excerpt. |
+| `retryable` | Whether the same request may be retried unchanged (§8.2). |
+| `retry_after_seconds` | Optional; mirrors the `Retry-After` header. |
+| `request_id` | The request ID (§2). |
+| `errors`, `errors_truncated` | Validation items (§8.4). |
+| `current` | `{ "id", "revision" }` of the conflicting entity on `stale_revision`, where the caller may read it. |
+| `required_scopes` | Complete AND-set on `insufficient_scope`. |
+
+### 8.2 Categories, codes and status mapping
+
+[Approved: D-054] The categories are exactly the five shared with MCP; REST introduces no sixth category. There is no category for authentication: an unauthenticated request is `forbidden` with code `unauthenticated`, mirroring how MCP authenticates at the transport. `[Specified: BR-19]` Codes are stable within a major and additive (§3.1); clients that meet an unknown code act on `category` and `status`.
+
+| Category | Status | Code | Retryable | Used when |
+|---|---|---|---|---|
+| `validation` | 400 | `invalid_request` | no | Malformed or invalid request; carries `errors[]` (§8.4). |
+| `validation` | 405 | `method_not_allowed` | no | Method not supported on the resource; `Allow` header lists the methods. |
+| `validation` | 413 | `payload_too_large` | no | Body above the limit (§8.5). |
+| `validation` | 415 | `unsupported_media_type` | no | Wrong or missing request media type (§8.5). |
+| `validation` | 428 | `precondition_required` | no | A conditional write lacks `If-Match` (§8.3). |
+| `not_found` | 404 | `not_found` | no | The addressed entity does not exist (or is not visible to the caller). |
+| `not_found` | 404 | `route_not_found` | no | No such route. |
+| `conflict` | 412 | `stale_revision` | no | `If-Match` does not match the current revision. |
+| `conflict` | 409 | `state_conflict` | no | The request conflicts with current state (unique constraint, folder not empty, cycle, dependents requiring reassignment); details in `errors[]`. |
+| `conflict` | 409 | `idempotency_key_reused` | no | Idempotency key reused with a different request (§9). |
+| `conflict` | 409 | `idempotency_in_progress` | yes | A request with this key is still executing (§9). |
+| `forbidden` | 401 | `unauthenticated` | no | Missing or invalid credential (§4.3). |
+| `forbidden` | 403 | `insufficient_scope` | no | Required scope missing (§4.2). |
+| `forbidden` | 403 | `principal_not_permitted` | no | The principal type may not perform the operation (§4.2, R2). |
+| `forbidden` | 403 | `field_not_permitted` | no | A supplied member may not be written by this principal type (§4.2). |
+| `forbidden` | 403 | `csrf_failed` | no | A cookie-session request without a valid CSRF defence (§4.3). |
+| `transient` | 429 | `rate_limited` | yes | Throttled; `Retry-After` set. |
+| `transient` | 500 | `internal_error` | no | Unexpected failure; no internal detail. |
+| `transient` | 503 | `unavailable` | yes | Temporarily unavailable (maintenance, readiness); `Retry-After` optional. |
+
+`retryable: false` means the client must not retry the same request unchanged and expect a different answer. A retry is nevertheless safe after an uncertain outcome (network failure, `500`, `503`, timeout) for `GET`, for creating operations that carried an `Idempotency-Key` (§9), and for conditional `PUT`/`PATCH`/`DELETE` (a repeated, already-applied write answers `412 stale_revision`, after which the client reads the entity to learn the outcome). `HEAD`/`OPTIONS` and CORS are not part of the contract (§1).
+
+### 8.3 Optimistic concurrency: `ETag` and `If-Match`
+
+[Approved: NFR-INT-003] Mutable content updates use optimistic concurrency; concurrent writers (web, agent) cannot silently overwrite each other. `[Specified: BR-19]` The mechanism, shared with MCP's `expected_revision` (D-054):
+
+- Every mutable entity has an opaque **revision token** (`[A-Za-z0-9_-]`, 1–64 characters). The `ETag` response header of `GET`, creating `POST`, update, delete, restore and revert is the strong entity tag `"<revision token>"`; the same token is the `revision` member of the representation and the value MCP calls `expected_revision`. Clients treat the token as opaque. Entities without revision history (tags, folders; D-052) still carry a version token.
+- `PUT`, `PATCH`, `DELETE` and the revision/trash write operations marked `if-match` in the matrix **require** `If-Match` with exactly one quoted strong entity tag. Absent: `428 precondition_required`. Present but malformed — `*`, a weak tag (`W/"…"`), a list, an unquoted or illegal token, an empty value: `400 invalid_request` with item code `invalid_if_match`. Well formed but not the current revision: `412 stale_revision` with `current` (id and revision) and the current `ETag` header; the client reads the entity, merges and retries. Wildcards are refused because they would defeat the purpose.
+- `GET` supports `If-None-Match`: a matching tag (weak comparison) answers `304` without a body.
+- Creating `POST`s and event pushes carry no `If-Match`; their retry safety comes from §9 and from event IDs respectively.
+- Evaluation order: header presence/syntax first (they need no state), then the target is resolved (`404`), then the tag is compared (`412`). A write conflicting on domain state rather than revision answers `409 state_conflict`.
+
+Conformance: `spec/vectors/rest/preconditions.json` (executable by the reference evaluator).
+
+### 8.4 Validation errors
+
+[Approved: D-054, NFR-SEC-003] All input is validated at the interface boundary, including agent-generated data. Validation reports **all** detected problems at once, path-addressed: `400 invalid_request` with `errors[]`, each item `{ "location": "body" | "query" | "path" | "header", "path": "<JSON Pointer>", "code": "<item code>", "message": "<safe text>" }`. For `body` the path is an RFC 6901 pointer into the request body; for the other locations it is a single segment naming the parameter or header (`/limit`, `/If-Match`). `[Specified: BR-19]` At most 100 items are reported (`spec/openapi/rest-conventions.json`, `validation_errors_max`); beyond that `errors_truncated` is `true` with exactly 100 items, and the client fixes those and resubmits.
+
+Item codes (open set; new codes are compatible additions): `required`, `invalid_type`, `invalid_format`, `out_of_range`, `too_short`, `too_long`, `too_many_items`, `not_one_of`, `unknown_field`, `unknown_parameter`, `duplicate_parameter`, `invalid_reference`, `invalid_cursor`, `cursor_parameter_mismatch`, `invalid_if_match`, `invalid_idempotency_key`, `idempotency_unsupported`, `malformed_json`, `nesting_too_deep`, `domain_rule`. Domain specifications add specific codes for their own rules and use `domain_rule` only as a fallback.
+
+[Approved: D-033] Event-push results distinguish `accepted`, `duplicate`, `accepted_not_applied` (with reason), and `rejected` (with validation error). Events are never silently dropped; rejected events must remain recoverable by the client. These are results inside a successful `2xx` push response, not HTTP errors; detailed reconciliation and acknowledgement rules are owned by `OFFLINE_SYNC_PROTOCOL.md`.
+
+### 8.5 Request size limits and media types
+
+[Specified: BR-19] Resource consumption is bounded (API4:2023) by limits enforced before the body is parsed; values are in `spec/openapi/rest-conventions.json` and exercised by `spec/vectors/rest/limits.json`.
+
+| Limit | Value | Outcome |
+|---|---|---|
+| JSON request body, default | 1048576 bytes (1 MiB) | 413 `payload_too_large` |
+| JSON request body, operation override | declared per operation (`x-noetelia-max-body-bytes`), never above 16777216 bytes (16 MiB) | 413 |
+| Body of an operation that needs no authentication | at most 16384 bytes (also bounds any override) | 413 |
+| Request target (path and query) | 8192 bytes | 414 from the HTTP layer |
+| Total header size | 16384 bytes | 431 from the HTTP layer |
+| JSON nesting depth | 32 | 400 `invalid_request`, item `nesting_too_deep` |
+| Array length | the schema's `maxItems`; 1000 where a schema declares none | 400 (`too_many_items`) |
+| Page size | 200 items (§7) | 400 |
+| Validation items per response | 100 (§8.4) | `errors_truncated` |
+
+Upload byte and decoded-resource limits for media are owned by SEC-P5. A declared `Content-Length` above the limit is refused before reading; without it the server counts streamed bytes and aborts with 413 (closing the connection) when the limit is crossed. A body whose `Content-Type` is not `application/json` (or `application/merge-patch+json` for `PATCH`) with charset UTF-8 or none is refused with 415; requests without a body need no `Content-Type`. Unauthenticated callers of authenticated operations are answered 401 before their body is evaluated (§4.3).
+
+### 8.6 Evaluation order
+
+[Specified: BR-19] A request is processed in this order, so that each failure answer depends only on information the caller is entitled to: (1) HTTP-layer limits (414/431); (2) authentication (401); (3) CSRF for cookie sessions on unsafe methods (403); (4) principal type, then scopes (403); (5) declared body size (413) and media type (415); (6) missing required precondition header (428); (7) body parsing and schema validation together with header syntax (`If-Match`, `Idempotency-Key`), reported at once (400, or 403 `field_not_permitted`); (8) target resolution (404); (9) revision comparison (412) and idempotency lookup (§9); (10) execution and domain conflicts (409).
 
 ## 9. Idempotency and retries
 
-[Approved: D-032, D-033] Learning events carry unique UUIDv7 event identifiers and are idempotently accepted/deduplicated. Acknowledgement occurs only after durable commit. Retry and interrupted-sync recovery are repeat-safe under the sync protocol.
+[Approved: D-032, D-033] Learning events carry unique UUIDv7 event identifiers and are idempotently accepted/deduplicated. Acknowledgement occurs only after durable commit. Retry and interrupted-sync recovery are repeat-safe under the sync protocol. Idempotency keys are not a substitute for event IDs, nor for optimistic concurrency.
 
-[Approved: D-054 for MCP; Proposed for REST] Creating calls that may be retried should accept an idempotency key and return the original result for a duplicate key within a documented scope/retention interval. This REST behavior, key format, retention, payload-mismatch behavior and covered operations remain **[Proposed]** for owner review; no arbitrary retention interval is set here. Do not use idempotency keys as a substitute for event IDs or optimistic concurrency.
+[Specified: BR-19; Approved for MCP: D-054] Creating operations that may be retried accept an `Idempotency-Key` header. Machine-readable: `spec/openapi/rest-conventions.json`; vectors: `spec/vectors/rest/idempotency.json` (fingerprint golden values hand-computed; scenarios executed by the reference model).
+
+- **Covered operations** are those marked `key-supported` in the matrix: the `create` operations and `media.upload`. The key is optional there; without it the request has no replay protection. On any other operation the header is refused with item code `idempotency_unsupported`.
+- **Key format.** 16–64 characters from `[A-Za-z0-9_-]`; a UUID is a good choice. Anything else: item code `invalid_idempotency_key`. The client generates a fresh key per logical operation and reuses it only for retries of that operation.
+- **Scope.** A key is scoped to the triple (authenticated principal, operation key, key): another principal or another operation reusing the same string neither replays nor conflicts.
+- **Request fingerprint.** SHA-256, lowercase hex, over the RFC 8785 (JCS) canonical form of `{ "operation", "path_params", "query", "body" }` (query values as arrays in received order; absent body = `null`). Headers are not part of it.
+- **Outcomes.** First use: executed. Same key and fingerprint after completion: the original `2xx` status and body (including `Location`/`ETag`) are replayed without executing again, marked `Idempotent-Replayed: true`; the replay still requires a currently valid credential and scopes, and returns the originally created representation even if the entity has since changed. Same key, different fingerprint: `409 idempotency_key_reused`. Same key and fingerprint while the first request is still executing: `409 idempotency_in_progress` with `Retry-After: 1`.
+- **Only `2xx` outcomes are recorded.** After a `4xx`/`5xx` the key is free again, so a client can correct a rejected request and reuse the key.
+- **Retention.** A completed record is replayable for 86400 seconds (24 hours) after completion; from that instant the key is free and may carry a different request. The window exceeds the longest retry back-off a client is expected to use; it is not a long-term uniqueness guarantee (use stable identifiers for that).
+- **Atomicity.** The key record is written in the same database transaction as the effect, so a crash leaves either both or neither; "in progress" exists only while that transaction is open and never persists.
 
 ## 10. Synchronization contract boundary
 
 [Approved: D-032, ADR-0003] The sync architecture is a custom commit-ordered change log with cursor-based repeat-safe pull of selected content, tombstones and resync fallback; idempotent event push with durable acknowledgements; server-recomputed projections; push before pull; server replay authoritative. There is no maximum offline period. Late events are ordered by occurrence time per objective with plausibility checks.
 
-[Approved: D-033] Client-writable registers use latest occurrence time wins for section reading state and objective activation/suspension/resumption; server-terminal states cannot be overridden. Saved session configurations use latest change wins per record, with deletion beating older edits. Sync selection is device-local and also stored server-side per device. See `OFFLINE_SYNC_PROTOCOL.md` for exact wire-level endpoints, cursors, payloads, ordering, conflict/reconciliation rules and examples; those details are not defined by this draft.
+[Approved: D-033] Client-writable registers use latest occurrence time wins for section reading state and objective activation/suspension/resumption; server-terminal states cannot be overridden. Saved session configurations use latest change wins per record, with deletion beating older edits. Sync selection is device-local and also stored server-side per device. See `OFFLINE_SYNC_PROTOCOL.md` for exact wire-level endpoints, cursors, payloads, ordering, conflict/reconciliation rules and examples; the conventions of §§2–9 apply to them except where that document states otherwise.
 
 ## 11. Machine-readable contract and testing
 
-[Approved: D-059] `spec/openapi/v1.yaml` is the published REST contract, with schemas in `spec/schemas/{content,exercises,events,sync}/`. Generated contract files must be drift-checked in CI; breaking changes checked against the last release. Hand-maintained fixtures and vectors remain the reference for client/server deterministic behavior.
+[Approved: D-059] `spec/openapi/v1.yaml` is the published REST contract, with schemas in `spec/schemas/{content,exercises,events,sync}/`. Generated contract files are drift-checked in CI; breaking changes are checked against the last release. Hand-maintained fixtures and vectors remain the reference for client/server deterministic behaviour.
 
-[Established: FR-API-004, FR-MOB-015, PRC-TEST-002] Contract tests validate API examples and schemas; Noetelia CI validates the language-independent learning and sync test vectors against the server implementation. The separate mobile project may consume the released contracts and vectors; this repository does not implement or test the Swift client. Tests are specified requirements here, not executed product tests.
+[Specified: BR-19] The REST conventions add these hand-maintained artifacts (layout extension recorded in `spec/README.md`):
 
-[Proposed] OpenAPI examples should cover representative successful, validation, authorization, stale-revision, duplicate-event, rejected-event and conflict responses once schemas are approved.
+| Artifact | Content |
+|---|---|
+| `spec/schemas/rest/*.schema.json` | JSON Schema 2020-12: common scalars, error body, page envelope, scope matrix, conventions file, vector-file envelope. `$id`s are relative and versioned (`rest/v1/…`); the absolute URI base remains open (D-059). |
+| `spec/openapi/rest-conventions.json` | Constants of §§2–9: limits, pagination bounds, idempotency retention and fingerprint, deprecation periods, error-code registry. |
+| `spec/openapi/scope-matrix.json` | The operation/scope matrix of §4.2. |
+| `spec/vectors/rest/{errors,authentication,preconditions,idempotency,pagination,limits,scope-decisions}.json` | Conformance vectors with the TEST-P3 envelope: case ID, requirement/decision references and expected result. `reference` cases are executable from the case alone; `implementation` cases describe an HTTP exchange to run against a server once the endpoint exists. Golden values are hand-written, never produced by the implementation under test (`TESTING_STRATEGY.md` §2.1). |
 
-## 12. Owner review: proposals and open items
+[Established: FR-API-004, FR-MOB-015, PRC-TEST-002] Contract tests validate API examples and schemas; Noetelia CI validates the language-independent learning and sync test vectors against the server implementation. `packages/contract-tests` validates every artifact above against its schema and runs the reference evaluators (`pnpm test`); the server's own HTTP tests will execute the `implementation` vectors. The separate mobile project may consume the released contracts and vectors; this repository does not implement or test the Swift client.
 
-The document is a baseline review draft, not an implementation contract. Owner approval is needed before proposals become normative API decisions.
+## 12. Decisions made by this specification
 
-### Proposed for review
+This section lists the choices that BR-19 left to the specification card, so that the owner approves them explicitly with the spec PR; none changes an approved decision of D-033…D-038, D-054, D-057, D-059, D-068 or D-072.
 
-1. JSON request/response conventions and exact HTTP status/error mappings.
-2. Conditional writes using `ETag`/`If-Match`, with distinct missing/stale precondition behavior.
-3. REST idempotency-key behavior for retriable resource creation beyond the already-approved event-ID deduplication.
-4. Cursor details, page-size limits, defaults and parameter binding.
-5. Compatible-addition and deprecation/support policy within each API major.
+1. Error body: RFC 9457 problem document with the five shared categories and a stable code registry; authentication failures are category `forbidden`, code `unauthenticated` (§8.1–8.2).
+2. HTTP status mapping and the single-answer authentication behaviour, including no credential oracle, no redirects and Bearer challenges (§4.3, §8.2).
+3. Strong `ETag` = opaque revision token, `If-Match` mandatory on conditional writes, distinct 428/400/412 outcomes, wildcard refused (§8.3).
+4. `Idempotency-Key` format, scope, fingerprint, 2xx-only recording and a 24-hour retention for creating operations (§9).
+5. Keyset cursor pagination: `limit` 1–200 (default 50), strict parameters, parameter-bound cursors (§7).
+6. Request limits: 1 MiB default JSON body (16 MiB ceiling, 16 KiB unauthenticated), depth 32, 100 reported validation items (§8.4–8.5).
+7. Versioning and deprecation: compatible/breaking catalogue, 12-month deprecation notice and previous-major support, `Deprecation`/`Sunset` headers (§3).
+8. OpenAPI 3.1.2 with the 2020-12 dialect, operation keys as `operationId`s and `x-noetelia-*` annotations (§3.4).
+9. Scope matrix rules R1–R6 and the v0.1–v0.2 table, in particular: write and delete operations also require `knowledge:read` (R1); restore uses `knowledge:delete` (R5); folder, tag and relationship removal use `knowledge:delete`; `meta.get` requires authentication but no scope; the health endpoints are unauthenticated (§4.2).
 
-### Gaps owned elsewhere or still unresolved
+### Owned elsewhere
 
-- Exact endpoint inventory, paths, verbs, parameters and request/response schemas: domain and API contract refinement; no endpoint map is approved here.
-- Exact sync request/response schemas, cursor/selection/snapshot bounds, clock policy and complete examples: `OFFLINE_SYNC_PROTOCOL.md` §§3–10 records approved semantics and explicitly proposed refinements; those details are not yet a frozen wire contract.
-- Native login/token endpoint details and remaining security profiles: `SECURITY.md` §2 and SEC-P1…P7 provide the substantive design and unresolved settings; D-034…D-039 remain the approved baseline.
-- OpenAPI dialect/version and generation details: reconcile with D-059 and the generated `spec/` contract.
-- Contract availability/support lifetime and deprecation periods: owner decision; do not infer from app release policy.
+- Endpoint inventory, paths, verbs and request/response schemas: the domain specifications and the generated OpenAPI document; no endpoint map is defined here.
+- Exact sync request/response schemas, cursor/selection/snapshot bounds and clock policy: `OFFLINE_SYNC_PROTOCOL.md` (BR-18, before v0.4.0).
+- Native login/token endpoint details, throttle and session values, CSRF mechanism and remaining security profiles: `SECURITY.md` §2 and SEC-P1…P6 (BR-20).
+- MCP wire conventions (tool schemas, limits, idempotency semantics for MCP): `MCP_SPECIFICATION.md` and `spec/mcp/` (separate BR-19 card, before v0.3.0); the REST values above are the shared baseline that card starts from.
 
 ## 13. Source references
 
 - `docs/README.md` — status labels and document ownership.
 - `docs/PROJECT_SCOPE.md` — CON-001…012, especially CON-003, CON-009, CON-010 and CON-012.
 - `docs/FUNCTIONAL_REQUIREMENTS.md` — FR-API-*, FR-SRCH-*, FR-MOB-*, FR-AUTH-*.
-- `docs/NON_FUNCTIONAL_REQUIREMENTS.md` — NFR-INT-*, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004 and PRC-TEST-002.
-- `docs/DECISION_LOG.md` — D-032…039, D-042…043, D-046, D-054, D-057 and D-059.
+- `docs/NON_FUNCTIONAL_REQUIREMENTS.md` — NFR-INT-*, NFR-SEC-*, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004 and PRC-TEST-002.
+- `docs/DECISION_LOG.md` — D-032…039, D-042…043, D-046, D-053, D-054, D-057, D-059, D-068, D-072, D-079 and D-080.
+- `docs/BASELINE_REVIEW.md` — BR-19.
 - `docs/adr/0003-sync-architecture.md` — approved synchronization architecture.
-- `docs/SECURITY.md`, `docs/OFFLINE_SYNC_PROTOCOL.md`, `docs/RELEASE_MANAGEMENT.md`, `docs/MOBILE_INTEGRATION_REQUIREMENTS.md` — owning detailed contracts and integration obligations.
+- `docs/SECURITY.md`, `docs/OFFLINE_SYNC_PROTOCOL.md`, `docs/MCP_SPECIFICATION.md`, `docs/RELEASE_MANAGEMENT.md`, `docs/MOBILE_INTEGRATION_REQUIREMENTS.md`, `docs/TESTING_STRATEGY.md` — owning detailed contracts and integration obligations.
 - `spec/README.md` — approved machine-readable contract layout and licensing.
 
 > **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.

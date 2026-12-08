@@ -1,0 +1,1125 @@
+{
+  "matrix_version": "1",
+  "description": "Operation/scope matrix for the v0.1.0–v0.2.0 REST operations (SEC-P3, BR-19, D-038, D-079). Keys are capability keys, not routes: the route binding is defined by the OpenAPI document. A route may merge capabilities only if it requires the AND-union of their scopes. No scope implies another and admin is not a wildcard.",
+  "principal_scopes": {
+    "session": [
+      "knowledge:read",
+      "knowledge:write",
+      "knowledge:delete",
+      "learning:read",
+      "learning:write",
+      "admin"
+    ]
+  },
+  "conditions": {
+    "learning_derived_filter": "The request filters or orders by a learning-derived attribute (reading state, mastery) — D-043."
+  },
+  "operations": [
+    {
+      "key": "health.live",
+      "group": "operational",
+      "milestone": "v0.1.0",
+      "summary": "Process liveness (D-048).",
+      "authentication": "none",
+      "scopes": [],
+      "principals": [],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-048"
+      ]
+    },
+    {
+      "key": "health.ready",
+      "group": "operational",
+      "milestone": "v0.1.0",
+      "summary": "Readiness: database reachable, migrations applied (D-048).",
+      "authentication": "none",
+      "scopes": [],
+      "principals": [],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-048"
+      ]
+    },
+    {
+      "key": "meta.get",
+      "group": "operational",
+      "milestone": "v0.1.0",
+      "summary": "Application version, commit and build time (D-057).",
+      "authentication": "required",
+      "scopes": [],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-057"
+      ]
+    },
+    {
+      "key": "auth.login",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "Local password login creating an interactive session (D-036).",
+      "authentication": "none",
+      "scopes": [],
+      "principals": [],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036",
+        "FR-AUTH-002"
+      ]
+    },
+    {
+      "key": "auth.logout",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "End the calling interactive session.",
+      "authentication": "required",
+      "scopes": [],
+      "principals": [
+        "session"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036"
+      ]
+    },
+    {
+      "key": "auth.session.get",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "Describe the calling interactive session (principal, expiry).",
+      "authentication": "required",
+      "scopes": [],
+      "principals": [
+        "session"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036"
+      ]
+    },
+    {
+      "key": "auth.password.change",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "Change the owner password; requires the current password (SECURITY.md §2.1).",
+      "authentication": "required",
+      "scopes": [
+        "admin"
+      ],
+      "principals": [
+        "session"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036",
+        "D-038"
+      ]
+    },
+    {
+      "key": "session.list",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "List the owner sessions (SECURITY.md §2.1).",
+      "authentication": "required",
+      "scopes": [
+        "admin"
+      ],
+      "principals": [
+        "session"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036",
+        "D-038"
+      ]
+    },
+    {
+      "key": "session.revoke",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "Revoke one owner session (SECURITY.md §2.1).",
+      "authentication": "required",
+      "scopes": [
+        "admin"
+      ],
+      "principals": [
+        "session"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036",
+        "D-038"
+      ]
+    },
+    {
+      "key": "article.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List article entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "article.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one article; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "article.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a article.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "article.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a article; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "article.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a article into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "section.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List section entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "section.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one section; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "section.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a section.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "section.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a section; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "section.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a section into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "claim.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List claim entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "claim.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one claim; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "claim.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a claim.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "claim.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a claim; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "claim.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a claim into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "source.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List source entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "source.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one source; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "source.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a source.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "source.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a source; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "source.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a source into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "folder.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List folder entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "folder.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one folder; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "folder.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a folder.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "folder.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a folder; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "folder.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a folder into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "tag.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List tag entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "tag.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one tag; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "tag.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a tag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "tag.update",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Change a tag; conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-033",
+        "D-038",
+        "NFR-INT-003",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "tag.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a tag into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "relationship.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List relationship entities (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "relationship.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one relationship; returns its ETag.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001"
+      ]
+    },
+    {
+      "key": "relationship.create",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Create a relationship.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-033",
+        "D-038",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "relationship.delete",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Soft-delete a relationship into the trash (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "media.upload",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Upload a media file (limits owned by SEC-P5).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "key-supported",
+      "refs": [
+        "D-016",
+        "D-077",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "media.read",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read media metadata and bytes (authenticated; D-077).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-016",
+        "D-077"
+      ]
+    },
+    {
+      "key": "revision.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List the revisions of a revisioned entity (D-052).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-052",
+        "FR-REV-001"
+      ]
+    },
+    {
+      "key": "revision.get",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Read one revision snapshot.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-052",
+        "FR-REV-006"
+      ]
+    },
+    {
+      "key": "revision.revert",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Revert an entity by creating a restoring revision (D-051); conditional on If-Match of the entity.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:write",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "change.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Recent-changes feed filterable by principal, class and period (D-051).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-051"
+      ]
+    },
+    {
+      "key": "trash.list",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List soft-deleted entities (D-053).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-053"
+      ]
+    },
+    {
+      "key": "trash.restore",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Restore a soft-deleted entity including its relationships (D-053); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:delete",
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "agent"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "SEC-P3"
+      ]
+    },
+    {
+      "key": "trash.purge",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Permanently purge a trashed entity (D-053, D-076); conditional on If-Match.",
+      "authentication": "required",
+      "scopes": [
+        "admin"
+      ],
+      "principals": [
+        "session"
+      ],
+      "precondition": "if-match",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "D-053",
+        "D-076"
+      ]
+    },
+    {
+      "key": "search.query",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "Full-text search with filters (D-043); cursor-paginated.",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "conditional_scopes": [
+        {
+          "when": "learning_derived_filter",
+          "scopes": [
+            "learning:read"
+          ]
+        }
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-043",
+        "FR-SRCH-003"
+      ]
+    }
+  ]
+}

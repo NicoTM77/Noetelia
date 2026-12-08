@@ -1,0 +1,104 @@
+{
+  "convention_version": "1",
+  "description": "Machine-readable constants of the REST wire conventions (BR-19, D-079). The prose is owned by docs/API_SPECIFICATION.md; this file is the reference the conformance vectors and, later, the generated OpenAPI contract are checked against. Hand-maintained (D-059).",
+  "api": {
+    "base_path": "/api/v1",
+    "unversioned_paths": ["/api/meta", "/health/live", "/health/ready"],
+    "openapi": {
+      "file": "spec/openapi/v1.yaml",
+      "version": "3.1.2",
+      "json_schema_dialect": "https://json-schema.org/draft/2020-12/schema"
+    }
+  },
+  "media_types": {
+    "request": "application/json",
+    "response": "application/json",
+    "error": "application/problem+json",
+    "merge_patch": "application/merge-patch+json"
+  },
+  "limits": {
+    "json_body_default_max_bytes": 1048576,
+    "json_body_operation_ceiling_bytes": 16777216,
+    "unauthenticated_body_max_bytes": 16384,
+    "request_target_max_bytes": 8192,
+    "headers_total_max_bytes": 16384,
+    "json_max_depth": 32,
+    "array_default_max_items": 1000,
+    "validation_errors_max": 100
+  },
+  "pagination": {
+    "limit": { "default": 50, "min": 1, "max": 200 },
+    "cursor_max_length": 1024,
+    "items_member": "items",
+    "next_cursor_member": "next_cursor",
+    "unknown_query_parameters": "reject"
+  },
+  "concurrency": {
+    "etag": "strong",
+    "precondition_header": "If-Match",
+    "wildcard_allowed": false,
+    "multiple_values_allowed": false
+  },
+  "idempotency": {
+    "header": "Idempotency-Key",
+    "key_pattern": "^[A-Za-z0-9_-]{16,64}$",
+    "retention_seconds": 86400,
+    "recorded_outcomes": "2xx-only",
+    "fingerprint": {
+      "hash": "SHA-256",
+      "encoding": "lowercase-hex",
+      "canonicalization": "RFC 8785 (JCS)",
+      "members": ["operation", "path_params", "query", "body"]
+    },
+    "replay_header": "Idempotent-Replayed"
+  },
+  "deprecation": {
+    "minimum_notice_months": 12,
+    "previous_major_support_months": 12,
+    "deprecation_header": "Deprecation",
+    "sunset_header": "Sunset"
+  },
+  "error_registry": [
+    { "code": "invalid_request", "status": 400, "category": "validation", "retryable": false, "title": "The request is invalid." },
+    { "code": "method_not_allowed", "status": 405, "category": "validation", "retryable": false, "title": "The method is not allowed for this resource." },
+    { "code": "payload_too_large", "status": 413, "category": "validation", "retryable": false, "title": "The request body is too large." },
+    { "code": "unsupported_media_type", "status": 415, "category": "validation", "retryable": false, "title": "The request media type is not supported." },
+    { "code": "precondition_required", "status": 428, "category": "validation", "retryable": false, "title": "A precondition header is required." },
+    { "code": "not_found", "status": 404, "category": "not_found", "retryable": false, "title": "The resource was not found." },
+    { "code": "route_not_found", "status": 404, "category": "not_found", "retryable": false, "title": "No such route." },
+    { "code": "stale_revision", "status": 412, "category": "conflict", "retryable": false, "title": "The resource was modified since the supplied revision." },
+    { "code": "state_conflict", "status": 409, "category": "conflict", "retryable": false, "title": "The request conflicts with the current state." },
+    { "code": "idempotency_key_reused", "status": 409, "category": "conflict", "retryable": false, "title": "The idempotency key was used with a different request." },
+    { "code": "idempotency_in_progress", "status": 409, "category": "conflict", "retryable": true, "title": "A request with this idempotency key is still in progress." },
+    { "code": "unauthenticated", "status": 401, "category": "forbidden", "retryable": false, "title": "Authentication is required." },
+    { "code": "insufficient_scope", "status": 403, "category": "forbidden", "retryable": false, "title": "The credential lacks a required scope." },
+    { "code": "principal_not_permitted", "status": 403, "category": "forbidden", "retryable": false, "title": "This kind of client may not perform the operation." },
+    { "code": "field_not_permitted", "status": 403, "category": "forbidden", "retryable": false, "title": "A supplied field may not be written by this client." },
+    { "code": "csrf_failed", "status": 403, "category": "forbidden", "retryable": false, "title": "The request failed the cross-site request check." },
+    { "code": "rate_limited", "status": 429, "category": "transient", "retryable": true, "title": "Too many requests." },
+    { "code": "internal_error", "status": 500, "category": "transient", "retryable": false, "title": "An internal error occurred." },
+    { "code": "unavailable", "status": 503, "category": "transient", "retryable": true, "title": "The service is temporarily unavailable." }
+  ],
+  "validation_item_codes": [
+    "required",
+    "invalid_type",
+    "invalid_format",
+    "out_of_range",
+    "too_short",
+    "too_long",
+    "too_many_items",
+    "not_one_of",
+    "unknown_field",
+    "unknown_parameter",
+    "duplicate_parameter",
+    "invalid_reference",
+    "invalid_cursor",
+    "cursor_parameter_mismatch",
+    "invalid_if_match",
+    "invalid_idempotency_key",
+    "idempotency_unsupported",
+    "malformed_json",
+    "nesting_too_deep",
+    "domain_rule"
+  ]
+}

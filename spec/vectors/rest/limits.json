@@ -1,0 +1,230 @@
+{
+  "family": "limits",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §8.5", "API4:2023", "NFR-SEC-003", "SEC-C04"],
+  "cases": [
+    {
+      "id": "body-default-limit-exact",
+      "refs": ["API4:2023"],
+      "description": "A JSON body of exactly 1 MiB passes the default limit.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 1048576, "content_type": "application/json" },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "body-default-limit-exceeded",
+      "refs": ["API4:2023"],
+      "description": "One byte above the default limit: 413 before the body is read.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 1048577, "content_type": "application/json" },
+      "expected": { "status": 413, "code": "payload_too_large" }
+    },
+    {
+      "id": "body-operation-override",
+      "refs": ["API4:2023"],
+      "description": "An operation may declare a larger limit (here 4 MiB).",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "operation_max_body_bytes": 4194304,
+      "request": { "method": "POST", "content_length": 4194304, "content_type": "application/json" },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "body-operation-ceiling",
+      "refs": ["API4:2023"],
+      "description": "No JSON operation exceeds the 16 MiB ceiling.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "operation_max_body_bytes": 16777216,
+      "request": { "method": "POST", "content_length": 16777217, "content_type": "application/json" },
+      "expected": { "status": 413, "code": "payload_too_large" }
+    },
+    {
+      "id": "body-unauthenticated-operation-limit",
+      "refs": ["API4:2023", "SEC-C06"],
+      "description": "Operations that need no authentication (login) accept at most 16 KiB.",
+      "evaluation": "reference",
+      "operation_authentication": "none",
+      "authenticated": false,
+      "request": { "method": "POST", "content_length": 16384, "content_type": "application/json" },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "body-unauthenticated-operation-limit-exceeded",
+      "refs": ["API4:2023", "SEC-C06"],
+      "description": "16 KiB + 1 byte on an unauthenticated operation.",
+      "evaluation": "reference",
+      "operation_authentication": "none",
+      "authenticated": false,
+      "request": { "method": "POST", "content_length": 16385, "content_type": "application/json" },
+      "expected": { "status": 413, "code": "payload_too_large" }
+    },
+    {
+      "id": "body-unauthenticated-operation-ignores-larger-override",
+      "refs": ["API4:2023"],
+      "description": "An unauthenticated operation cannot raise its limit above 16 KiB.",
+      "evaluation": "reference",
+      "operation_authentication": "none",
+      "authenticated": false,
+      "operation_max_body_bytes": 1048576,
+      "request": { "method": "POST", "content_length": 20000, "content_type": "application/json" },
+      "expected": { "status": 413, "code": "payload_too_large" }
+    },
+    {
+      "id": "body-unauthenticated-caller-not-read",
+      "refs": ["API4:2023", "API2:2023"],
+      "description": "An unauthenticated caller of an authenticated operation gets 401 without the body being evaluated, however large it is declared.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": false,
+      "request": { "method": "POST", "content_length": 50000000, "content_type": "application/json" },
+      "expected": { "status": 401, "code": "unauthenticated" }
+    },
+    {
+      "id": "body-chunked-streaming-exceeds",
+      "refs": ["API4:2023"],
+      "description": "Without Content-Length the server counts streamed bytes and aborts with 413 once the limit is crossed.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": null, "body_bytes": 2000000, "content_type": "application/json" },
+      "expected": { "status": 413, "code": "payload_too_large" }
+    },
+    {
+      "id": "media-type-json-with-utf8",
+      "refs": ["FR-API-001"],
+      "description": "application/json with an explicit utf-8 charset is accepted; media types compare case-insensitively.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 100, "content_type": "Application/JSON; charset=UTF-8" },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "media-type-text-plain",
+      "refs": ["FR-API-001"],
+      "description": "Other media types are rejected with 415.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 100, "content_type": "text/plain" },
+      "expected": { "status": 415, "code": "unsupported_media_type" }
+    },
+    {
+      "id": "media-type-missing",
+      "refs": ["FR-API-001"],
+      "description": "A body without Content-Type is rejected with 415.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 100, "content_type": null },
+      "expected": { "status": 415, "code": "unsupported_media_type" }
+    },
+    {
+      "id": "media-type-other-charset",
+      "refs": ["FR-API-001"],
+      "description": "Only UTF-8 is accepted.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 100, "content_type": "application/json; charset=iso-8859-1" },
+      "expected": { "status": 415, "code": "unsupported_media_type" }
+    },
+    {
+      "id": "media-type-problem-json-as-request",
+      "refs": ["FR-API-001"],
+      "description": "application/problem+json is a response type only.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 100, "content_type": "application/problem+json" },
+      "expected": { "status": 415, "code": "unsupported_media_type" }
+    },
+    {
+      "id": "media-type-patch-merge-patch",
+      "refs": ["FR-API-001"],
+      "description": "PATCH bodies are JSON Merge Patch (RFC 7396).",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "PATCH", "content_length": 100, "content_type": "application/merge-patch+json" },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "media-type-patch-plain-json",
+      "refs": ["FR-API-001"],
+      "description": "PATCH with plain application/json is rejected so semantics are never ambiguous.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "PATCH", "content_length": 100, "content_type": "application/json" },
+      "expected": { "status": 415, "code": "unsupported_media_type" }
+    },
+    {
+      "id": "no-body-no-media-type",
+      "refs": ["FR-API-001"],
+      "description": "Requests without a body need no Content-Type.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "DELETE", "content_length": 0, "content_type": null },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "json-depth-limit",
+      "refs": ["API4:2023"],
+      "description": "Nesting of 32 levels is accepted.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 500, "content_type": "application/json", "json_depth": 32 },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "json-depth-exceeded",
+      "refs": ["API4:2023"],
+      "description": "Nesting of 33 levels is a validation error (parser stack protection).",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "POST", "content_length": 500, "content_type": "application/json", "json_depth": 33 },
+      "expected": { "status": 400, "code": "invalid_request", "item_code": "nesting_too_deep" }
+    },
+    {
+      "id": "request-target-limit",
+      "refs": ["API4:2023"],
+      "description": "A request target of 8192 bytes is accepted.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "GET", "content_length": 0, "content_type": null, "target_bytes": 8192 },
+      "expected": { "status": 200 }
+    },
+    {
+      "id": "request-target-exceeded",
+      "refs": ["API4:2023"],
+      "description": "Above 8192 bytes the HTTP layer answers 414 before routing; the response need not carry the error body.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": true,
+      "request": { "method": "GET", "content_length": 0, "content_type": null, "target_bytes": 8193 },
+      "expected": { "status": 414 }
+    },
+    {
+      "id": "headers-limit-exceeded",
+      "refs": ["API4:2023"],
+      "description": "Above 16 KiB of header data the HTTP layer answers 431 before routing; the response need not carry the error body.",
+      "evaluation": "reference",
+      "operation_authentication": "required",
+      "authenticated": false,
+      "request": { "method": "GET", "content_length": 0, "content_type": null, "headers_bytes": 16385 },
+      "expected": { "status": 431 }
+    }
+  ]
+}

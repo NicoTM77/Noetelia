@@ -1,0 +1,185 @@
+{
+  "family": "pagination",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §7", "D-043", "D-054", "API4:2023"],
+  "cases": [
+    {
+      "id": "page-defaults",
+      "refs": ["D-043"],
+      "description": "No parameters: the default page size applies.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": {},
+      "expected": { "valid": true, "limit": 50 }
+    },
+    {
+      "id": "page-limit-minimum",
+      "refs": ["API4:2023"],
+      "description": "limit=1 is the minimum.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["1"] },
+      "expected": { "valid": true, "limit": 1 }
+    },
+    {
+      "id": "page-limit-maximum",
+      "refs": ["API4:2023"],
+      "description": "limit=200 is the maximum.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["200"] },
+      "expected": { "valid": true, "limit": 200 }
+    },
+    {
+      "id": "page-limit-above-maximum",
+      "refs": ["API4:2023"],
+      "description": "limit=201 is rejected, not clamped: a client must know what it received.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["201"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "out_of_range" }] }
+    },
+    {
+      "id": "page-limit-zero",
+      "refs": ["API4:2023"],
+      "description": "limit=0 is out of range.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["0"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "out_of_range" }] }
+    },
+    {
+      "id": "page-limit-negative",
+      "refs": ["API4:2023"],
+      "description": "A negative integer is out of range.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["-5"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "out_of_range" }] }
+    },
+    {
+      "id": "page-limit-huge",
+      "refs": ["API4:2023"],
+      "description": "An integer beyond any machine width is out of range, not a crash.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["99999999999999999999"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "out_of_range" }] }
+    },
+    {
+      "id": "page-limit-not-integer",
+      "refs": ["API4:2023"],
+      "description": "Non-integer text.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["abc"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "invalid_format" }] }
+    },
+    {
+      "id": "page-limit-decimal",
+      "refs": ["API4:2023"],
+      "description": "A decimal is not an integer.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["10.5"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "invalid_format" }] }
+    },
+    {
+      "id": "page-limit-empty",
+      "refs": ["API4:2023"],
+      "description": "An empty value is malformed, not 'use the default'.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": [""] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "invalid_format" }] }
+    },
+    {
+      "id": "page-limit-leading-zero",
+      "refs": ["API4:2023"],
+      "description": "Canonical integer syntax only (no leading zeros, no plus sign, no whitespace).",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["050"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "invalid_format" }] }
+    },
+    {
+      "id": "page-limit-repeated",
+      "refs": ["API4:2023"],
+      "description": "A repeated single-valued parameter is rejected rather than first- or last-wins.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["10", "20"] },
+      "expected": { "valid": false, "errors": [{ "path": "/limit", "code": "duplicate_parameter" }] }
+    },
+    {
+      "id": "page-cursor-well-formed",
+      "refs": ["D-054"],
+      "description": "A syntactically valid opaque cursor passes the syntax check (its meaning is the server's business).",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "cursor": ["eyJrIjoiMSJ9-abc_DEF"], "limit": ["25"] },
+      "expected": { "valid": true, "limit": 25 }
+    },
+    {
+      "id": "page-cursor-bad-alphabet",
+      "refs": ["D-054"],
+      "description": "Cursors are base64url without padding; '+', '/', '=' and spaces are rejected.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "cursor": ["abc+def/ghi=="] },
+      "expected": { "valid": false, "errors": [{ "path": "/cursor", "code": "invalid_cursor" }] }
+    },
+    {
+      "id": "page-cursor-empty",
+      "refs": ["D-054"],
+      "description": "An empty cursor is invalid; the first page is requested by omitting the parameter.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "cursor": [""] },
+      "expected": { "valid": false, "errors": [{ "path": "/cursor", "code": "invalid_cursor" }] }
+    },
+    {
+      "id": "page-cursor-too-long",
+      "refs": ["API4:2023"],
+      "description": "A 1025-character cursor exceeds the bound.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "cursor": ["AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"] },
+      "expected": { "valid": false, "errors": [{ "path": "/cursor", "code": "invalid_cursor" }] }
+    },
+    {
+      "id": "page-unknown-parameter",
+      "refs": ["NFR-SEC-003"],
+      "description": "Unknown query parameters are rejected so a mistyped filter cannot silently return an unfiltered page.",
+      "evaluation": "reference",
+      "declared_parameters": ["folder_id"],
+      "query": { "folder": ["0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10"] },
+      "expected": { "valid": false, "errors": [{ "path": "/folder", "code": "unknown_parameter" }] }
+    },
+    {
+      "id": "page-declared-parameter-accepted",
+      "refs": ["NFR-SEC-003"],
+      "description": "A parameter declared by the operation is not unknown.",
+      "evaluation": "reference",
+      "declared_parameters": ["folder_id"],
+      "query": { "folder_id": ["0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10"] },
+      "expected": { "valid": true, "limit": 50 }
+    },
+    {
+      "id": "page-all-errors-at-once",
+      "refs": ["D-054"],
+      "description": "Several defects are all reported.",
+      "evaluation": "reference",
+      "declared_parameters": [],
+      "query": { "limit": ["0"], "cursor": ["a b"], "foo": ["1"] },
+      "expected": {
+        "valid": false,
+        "errors": [
+          { "path": "/limit", "code": "out_of_range" },
+          { "path": "/cursor", "code": "invalid_cursor" },
+          { "path": "/foo", "code": "unknown_parameter" }
+        ]
+      }
+    }
+  ]
+}

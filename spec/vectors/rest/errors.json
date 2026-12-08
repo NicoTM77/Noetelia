@@ -1,0 +1,394 @@
+{
+  "family": "errors",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §8", "D-054", "NFR-SEC-003", "FR-API-005"],
+  "cases": [
+    {
+      "id": "validation-all-errors-at-once",
+      "refs": ["D-054", "NFR-SEC-003"],
+      "description": "Three body defects and one query defect are reported together, each path-addressed.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 400,
+        "headers": { "Content-Type": "application/problem+json", "Cache-Control": "no-store" },
+        "body": {
+          "type": "urn:noetelia:error:invalid_request",
+          "title": "The request is invalid.",
+          "status": 400,
+          "category": "validation",
+          "code": "invalid_request",
+          "retryable": false,
+          "request_id": "req_9f3a1c7e2b",
+          "errors": [
+            { "location": "body", "path": "/title", "code": "required", "message": "title is required." },
+            { "location": "body", "path": "/sections/0/summary", "code": "too_long", "message": "summary must be at most 500 characters." },
+            { "location": "body", "path": "/folder_id", "code": "invalid_format", "message": "folder_id must be a lowercase UUID." },
+            { "location": "query", "path": "/limit", "code": "out_of_range", "message": "limit must be between 1 and 200." }
+          ]
+        }
+      }
+    },
+    {
+      "id": "validation-unknown-field",
+      "refs": ["NFR-SEC-003", "SEC-P3"],
+      "description": "Strict request schemas: an unknown (or injected protected) body member is a validation error, not silently ignored.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 400,
+        "headers": { "Content-Type": "application/problem+json" },
+        "body": {
+          "type": "urn:noetelia:error:invalid_request",
+          "title": "The request is invalid.",
+          "status": 400,
+          "category": "validation",
+          "code": "invalid_request",
+          "retryable": false,
+          "request_id": "req_2b7d40a9c1",
+          "errors": [{ "location": "body", "path": "/principal_id", "code": "unknown_field", "message": "principal_id is not a known member." }]
+        }
+      }
+    },
+    {
+      "id": "payload-too-large",
+      "refs": ["API4:2023", "NFR-SEC-003"],
+      "description": "Body above the operation limit is rejected before it is read.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 413,
+        "headers": { "Content-Type": "application/problem+json", "Connection": "close" },
+        "body": {
+          "type": "urn:noetelia:error:payload_too_large",
+          "title": "The request body is too large.",
+          "status": 413,
+          "category": "validation",
+          "code": "payload_too_large",
+          "retryable": false,
+          "request_id": "req_a1b2c3d4e5"
+        }
+      }
+    },
+    {
+      "id": "precondition-required",
+      "refs": ["NFR-INT-003"],
+      "description": "Update without If-Match: distinct from a stale precondition.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 428,
+        "body": {
+          "type": "urn:noetelia:error:precondition_required",
+          "title": "A precondition header is required.",
+          "status": 428,
+          "category": "validation",
+          "code": "precondition_required",
+          "retryable": false,
+          "request_id": "req_pr428abcde"
+        }
+      }
+    },
+    {
+      "id": "stale-revision",
+      "refs": ["NFR-INT-003", "D-054"],
+      "description": "Stale If-Match: 412 with the current revision reference (and the current ETag header).",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 412,
+        "headers": { "Content-Type": "application/problem+json", "ETag": "\"r8\"" },
+        "body": {
+          "type": "urn:noetelia:error:stale_revision",
+          "title": "The resource was modified since the supplied revision.",
+          "status": 412,
+          "category": "conflict",
+          "code": "stale_revision",
+          "retryable": false,
+          "request_id": "req_st412abcde",
+          "current": { "id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10", "revision": "r8" }
+        }
+      }
+    },
+    {
+      "id": "idempotency-key-reused",
+      "refs": ["D-054", "API6:2023"],
+      "description": "Same Idempotency-Key with a different request fingerprint.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 409,
+        "body": {
+          "type": "urn:noetelia:error:idempotency_key_reused",
+          "title": "The idempotency key was used with a different request.",
+          "status": 409,
+          "category": "conflict",
+          "code": "idempotency_key_reused",
+          "retryable": false,
+          "request_id": "req_ik409abcde"
+        }
+      }
+    },
+    {
+      "id": "idempotency-in-progress",
+      "refs": ["D-054"],
+      "description": "A request with the same key and fingerprint is still executing.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 409,
+        "headers": { "Retry-After": "1" },
+        "body": {
+          "type": "urn:noetelia:error:idempotency_in_progress",
+          "title": "A request with this idempotency key is still in progress.",
+          "status": 409,
+          "category": "conflict",
+          "code": "idempotency_in_progress",
+          "retryable": true,
+          "retry_after_seconds": 1,
+          "request_id": "req_ip409abcde"
+        }
+      }
+    },
+    {
+      "id": "unauthenticated",
+      "refs": ["API2:2023", "SEC-C09"],
+      "description": "401 for every missing/invalid/expired/revoked credential; no reason is disclosed.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 401,
+        "headers": { "Content-Type": "application/problem+json", "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"invalid_token\"", "Cache-Control": "no-store" },
+        "body": {
+          "type": "urn:noetelia:error:unauthenticated",
+          "title": "Authentication is required.",
+          "status": 401,
+          "category": "forbidden",
+          "code": "unauthenticated",
+          "retryable": false,
+          "request_id": "req_au401abcde"
+        }
+      }
+    },
+    {
+      "id": "insufficient-scope",
+      "refs": ["D-038", "SEC-P3"],
+      "description": "403 names the complete required scope set (AND), not only the first missing scope.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 403,
+        "headers": { "WWW-Authenticate": "Bearer realm=\"noetelia\", error=\"insufficient_scope\", scope=\"knowledge:write knowledge:read\"" },
+        "body": {
+          "type": "urn:noetelia:error:insufficient_scope",
+          "title": "The credential lacks a required scope.",
+          "status": 403,
+          "category": "forbidden",
+          "code": "insufficient_scope",
+          "retryable": false,
+          "request_id": "req_sc403abcde",
+          "required_scopes": ["knowledge:write", "knowledge:read"]
+        }
+      }
+    },
+    {
+      "id": "principal-not-permitted",
+      "refs": ["D-033", "D-038"],
+      "description": "A device calling a content write operation, or an agent calling an admin operation.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 403,
+        "body": {
+          "type": "urn:noetelia:error:principal_not_permitted",
+          "title": "This kind of client may not perform the operation.",
+          "status": 403,
+          "category": "forbidden",
+          "code": "principal_not_permitted",
+          "retryable": false,
+          "request_id": "req_pn403abcde"
+        }
+      }
+    },
+    {
+      "id": "rate-limited",
+      "refs": ["D-036", "SEC-C06"],
+      "description": "Throttled request; Retry-After mirrors retry_after_seconds.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 429,
+        "headers": { "Retry-After": "30" },
+        "body": {
+          "type": "urn:noetelia:error:rate_limited",
+          "title": "Too many requests.",
+          "status": 429,
+          "category": "transient",
+          "code": "rate_limited",
+          "retryable": true,
+          "retry_after_seconds": 30,
+          "request_id": "req_rl429abcde"
+        }
+      }
+    },
+    {
+      "id": "internal-error-no-leak",
+      "refs": ["NFR-SEC-009", "SEC-C16"],
+      "description": "Internal errors carry no stack trace, SQL or other internal detail.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 500,
+        "body": {
+          "type": "urn:noetelia:error:internal_error",
+          "title": "An internal error occurred.",
+          "status": 500,
+          "category": "transient",
+          "code": "internal_error",
+          "retryable": false,
+          "request_id": "req_ie500abcde"
+        }
+      }
+    },
+    {
+      "id": "invalid-missing-request-id",
+      "refs": ["D-048"],
+      "description": "Negative: request_id is mandatory so reports can be correlated with logs.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 404,
+        "body": {
+          "type": "urn:noetelia:error:not_found",
+          "title": "The resource was not found.",
+          "status": 404,
+          "category": "not_found",
+          "code": "not_found",
+          "retryable": false
+        }
+      }
+    },
+    {
+      "id": "invalid-category-outside-shared-set",
+      "refs": ["D-054"],
+      "description": "Negative: categories are the five shared with MCP; no sixth category exists.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 401,
+        "body": {
+          "type": "urn:noetelia:error:unauthenticated",
+          "title": "Authentication is required.",
+          "status": 401,
+          "category": "unauthenticated",
+          "code": "unauthenticated",
+          "retryable": false,
+          "request_id": "req_bad0cat001"
+        }
+      }
+    },
+    {
+      "id": "invalid-stale-revision-without-current",
+      "refs": ["NFR-INT-003"],
+      "description": "Negative: a stale_revision error must carry the current revision reference.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 412,
+        "body": {
+          "type": "urn:noetelia:error:stale_revision",
+          "title": "The resource was modified since the supplied revision.",
+          "status": 412,
+          "category": "conflict",
+          "code": "stale_revision",
+          "retryable": false,
+          "request_id": "req_bad0cur002"
+        }
+      }
+    },
+    {
+      "id": "invalid-insufficient-scope-without-scopes",
+      "refs": ["SEC-P3"],
+      "description": "Negative: insufficient_scope must list required_scopes.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 403,
+        "body": {
+          "type": "urn:noetelia:error:insufficient_scope",
+          "title": "The credential lacks a required scope.",
+          "status": 403,
+          "category": "forbidden",
+          "code": "insufficient_scope",
+          "retryable": false,
+          "request_id": "req_bad0scp003"
+        }
+      }
+    },
+    {
+      "id": "invalid-validation-without-errors",
+      "refs": ["D-054"],
+      "description": "Negative: invalid_request must list at least one path-addressed error.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 400,
+        "body": {
+          "type": "urn:noetelia:error:invalid_request",
+          "title": "The request is invalid.",
+          "status": 400,
+          "category": "validation",
+          "code": "invalid_request",
+          "retryable": false,
+          "request_id": "req_bad0val004"
+        }
+      }
+    },
+    {
+      "id": "invalid-status-disagrees-with-registry",
+      "refs": ["FR-API-005"],
+      "description": "Negative: a stale_revision error with status 409 contradicts the registry (412).",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "registry",
+      "response": {
+        "status": 409,
+        "body": {
+          "type": "urn:noetelia:error:stale_revision",
+          "title": "The resource was modified since the supplied revision.",
+          "status": 409,
+          "category": "conflict",
+          "code": "stale_revision",
+          "retryable": false,
+          "request_id": "req_bad0reg005",
+          "current": { "id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10", "revision": "r8" }
+        }
+      }
+    },
+    {
+      "id": "invalid-category-disagrees-with-registry",
+      "refs": ["D-054"],
+      "description": "Negative: category contradicts the registry (not_found code reported as conflict).",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "registry",
+      "response": {
+        "status": 404,
+        "body": {
+          "type": "urn:noetelia:error:not_found",
+          "title": "The resource was not found.",
+          "status": 404,
+          "category": "conflict",
+          "code": "not_found",
+          "retryable": false,
+          "request_id": "req_bad0reg006"
+        }
+      }
+    }
+  ]
+}

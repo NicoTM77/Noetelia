@@ -10,6 +10,8 @@ and vectors are hand-maintained reference artifacts. No generated contracts or c
 runs are delivered by this planning-only Markdown pass. Specifications in prose live in
 [`../docs/`](../docs/README.md).
 
+**REST conventions (BR-19, spec card v0.1-5).** The layout above is extended by three REST-convention locations, owned by [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md) §§2–11: `schemas/rest/` (JSON Schema 2020-12: common scalars, error body, page envelope, scope matrix, conventions file, vector envelope), `openapi/rest-conventions.json` and `openapi/scope-matrix.json` (hand-maintained constants and the operation/scope matrix), and `vectors/rest/` (conformance vectors: errors, authentication, preconditions, idempotency, pagination, limits, scope decisions). They are validated by `packages/contract-tests` (`pnpm --filter @noetelia/contract-tests test`). Their `$id`s are relative and versioned (`rest/v1/…`) until the URI base is decided. The OpenAPI dialect is OpenAPI 3.1.2 with the JSON Schema 2020-12 dialect.
+
 D-059 defines JSON Schema 2020-12, stable versioned `$id` values (URI base still open),
 individual exercise/event type versions, CI breaking-change detection against the last
 release, and retention of old majors while API v1 is supported. Contract changes go in the
