@@ -15,7 +15,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | **Done** (D-032…D-039) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | **Done** (D-040…D-049) |
 | 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | **Done** (D-050…D-053) |
-| 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | Pending |
+| 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | **Done** (D-054…D-056) |
 | 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | Pending |
 | 8 | Project management integration | Q-080…Q-083 | Depends on 0 and 7 | Pending |
 | 9 | Initial-release scope and NFR targets | Q-090…Q-095 | Needs the full picture | Pending |
@@ -91,8 +91,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 ### Area 6 — MCP
 
 - **Q-064** Tool surface and batch semantics. *Decided → D-054.*
-- **Q-065** Safe destructive operations (dry-run, confirmation tokens, soft delete only?).
-- **Q-066** Exposure of resources vs. tools; transport (Streamable HTTP vs. stdio bridge).
+- **Q-065** Safe destructive operations. *Decided → D-055.*
+- **Q-066** Resources, prompts, transport. *Decided → D-056, D-047.*
 
 ### Area 7 — Delivery
 

@@ -839,3 +839,27 @@ here; changing any of them requires a new entry below.
 - **Quality:** an evaluation set of realistic Axiom tasks in the repository measures tool success
   and context cost; tool descriptions are revised against it.
 - **Affects:** FR-MCP-001…005, `MCP_SPECIFICATION.md`, `TESTING_STRATEGY.md`.
+
+### D-055 · 2026-12-08 · Safe destructive operations via MCP
+
+- **Dry run by default** for `delete`, `merge_objectives`, bulk changes and `superseded` content
+  changes: returns effects (dependents, objectives with learning progress, removed
+  relationships, entity counts) and a **confirmation token** bound to operation, targets and
+  revisions; expires after 10 minutes; invalid if any target changed. Execution requires the token.
+- **Technical blast-radius limit:** MCP rejects a single operation that would remove or reset
+  learning progress of more than N objectives (default 25, configurable); the owner can still
+  perform it via the web UI. Independent of agent-side autonomy settings (B§10.2).
+- **Reversibility:** soft delete → `restore`; merge → unmerge; content change → revert (D-051);
+  purge never available to agents (D-038, D-053).
+- **Affects:** FR-MCP-003, `MCP_SPECIFICATION.md`, `SECURITY.md`.
+
+### D-056 · 2026-12-08 · MCP resources and prompts
+
+- **Resources:** read-only resource templates `noetelia://article/{id}`,
+  `noetelia://article/{id}/section/{id}`, `noetelia://source/{id}`, plus
+  `noetelia://guide/authoring` (Noetelia Markdown dialect, exercise types, change classes,
+  conventions), versioned with the API.
+- **Tools, not resources:** search, queues, statistics (parameterized, paginated).
+- **Prompts:** none in v1; workflow instructions belong in agent configuration/skills (B§10.2).
+- **Transport:** see D-047.
+- **Affects:** FR-MCP-*, `MCP_SPECIFICATION.md`.
