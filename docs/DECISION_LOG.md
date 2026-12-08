@@ -766,3 +766,22 @@ here; changing any of them requires a new entry below.
 - **Queue (MCP + web):** overdue units, open feedback flags (D-033), broken source links; ordered
   by overdue degree × importance of dependent objectives × active learning; paginated.
 - **Affects:** FR-MAINT-001…010, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`.
+
+### D-051 · 2026-12-08 · Declaring and processing material changes
+
+- **Change class on every content write:** `editorial` | `refined` | `superseded` (D-030), with a
+  reason required for the latter two. MCP: required field, no default. Web: default `editorial`,
+  save dialog shows the diff and offers other classes.
+- **Deterministic safeguards:** the server **rejects** `editorial` when an objective's answer
+  model or an exercise's correct answer changes (value outside previous tolerance, different
+  correct options, changed term/order); it **warns** when numbers or units change in claim/section
+  text under `editorial`.
+- **Affected objectives:** default = objectives linked to changed claims, else to the changed
+  section; explicit narrowing/extension in the same request; `superseded` requires a dry run
+  returning the proposed set and effects, then a confirming write.
+- **Processing:** one transaction creates the revision (class, reason, principal), appends
+  `content_changed` events per affected objective (synchronized), and applies D-030 effects.
+- **Oversight without approval workflow (B§10.2):** recent-changes feed filterable by principal,
+  class and period; one-click revert creates a restoring revision and **voids** the associated
+  `content_changed` events (projections replay without them; intervening reviews still count).
+- **Affects:** FR-REV-*, FR-MAINT-*, FR-MCP-*, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`, `LEARNING_ENGINE.md`.

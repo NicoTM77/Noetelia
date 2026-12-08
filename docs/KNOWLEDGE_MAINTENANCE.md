@@ -12,6 +12,7 @@
 
 - Relearning after material change: D-030. Feedback flags: D-033.
 - Volatility classes, verification records and queue: D-050.
+- Change classes, safeguards, affected objectives, revert: D-051.
 
 ## Planned outline
 

@@ -14,7 +14,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | **Done** (D-020…D-031) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | **Done** (D-032…D-039) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | **Done** (D-040…D-049) |
-| 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | **Discussing** (Q-060 done) |
+| 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | **Discussing** (Q-060, Q-061 done) |
 | 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | Pending |
 | 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | Pending |
 | 8 | Project management integration | Q-080…Q-083 | Depends on 0 and 7 | Pending |
@@ -84,8 +84,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 ### Area 5 — Knowledge maintenance and revisions
 
 - **Q-060** Volatility and verification. *Decided → D-050.*
-- **Q-061** How material changes are declared and processed (author-declared change class,
-  affected-objective selection, review).
+- **Q-061** Material change declaration/processing. *Decided → D-051.*
 - **Q-062** Which entities are revisioned.
 - **Q-063** Deletion semantics (soft delete, tombstones for sync, restore, hard purge).
 
