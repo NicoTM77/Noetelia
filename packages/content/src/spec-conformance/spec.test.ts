@@ -299,7 +299,7 @@ const SPAN_SHAPE: Record<string, RegExp> = {
   reference_definition_not_allowed: /^\[[^\]\n]+\]:\s*\S+$/,
   link_title_not_allowed: /^\[[^\n]*\]\([^\n]* "[^"\n]*"\)$/,
   url_scheme_not_allowed: /^[A-Za-z][A-Za-z0-9+.-]*:\S*$/,
-  invalid_url: /^\S+$/,
+  invalid_url: /^[^\n]+$/,
   invalid_internal_link: /^noetelia:\S+$/,
   unterminated_fence: /^(```|~~~)\S*$/,
   invalid_code_info: /^\S.*$/,
@@ -357,7 +357,9 @@ describe('invalid fixtures: located errors', () => {
     if (result.ok) throw new Error('expected errors');
     const cps = Array.from(f.input); // code points, as the specification counts positions
     expect(result.errors.length).toBeGreaterThan(0);
-    expect(result.errors_truncated).toBe(false);
+    // §7.2: the first 100 errors of the sorted list; only the cap fixture is truncated
+    expect(result.errors_truncated).toBe(f.name === 'errors-truncated');
+    if (f.name === 'errors-truncated') expect(result.errors).toHaveLength(100);
     let previous: [number, number, string] = [-1, -1, ''];
     for (const e of result.errors) {
       const { start, end } = e.location;
@@ -407,6 +409,15 @@ function checkAst(root: AstNode): string[] {
         if (['citation', 'claim_span'].includes(x['type'] as string)) {
           problems.push(`${where} contains ${x['type'] as string}`);
         }
+      });
+    }
+  };
+
+  const breakFree = (nodes: AstNode[] | undefined, where: string): void => {
+    for (const n of nodes ?? []) {
+      walk(n, (x) => {
+        if (x['type'] === 'softbreak' || x['type'] === 'hardbreak')
+          problems.push(`break in ${where}`);
       });
     }
   };
@@ -471,14 +482,21 @@ function checkAst(root: AstNode): string[] {
         labelNodes(node.caption, 'caption');
       if (node.type === 'callout') labelNodes(node.title as AstNode[], 'callout title');
       if (node.type === 'details') labelNodes(node.summary, 'details summary');
+      // §4.6: table cells and labels are single-line
+      if (node.type === 'image' || node.type === 'audio' || node.type === 'video')
+        breakFree(node.caption, 'caption');
+      if (node.type === 'callout') breakFree(node.title as AstNode[], 'callout title');
+      if (node.type === 'details') breakFree(node.summary, 'details summary');
       // recurse
       const nextClaim =
         node.type === 'claim_span' || node.type === 'claim_block' ? (node.id ?? null) : claim;
       const nextLink = inLink || node.type === 'link' || node.type === 'internal_link';
       if (node.type === 'table') {
         for (const row of node.children ?? [])
-          for (const cell of row.children ?? [])
+          for (const cell of row.children ?? []) {
+            breakFree(cell.children, 'table cell');
             children(cell.children ?? [], nextClaim, nextLink, false);
+          }
       } else if (node.children !== undefined) {
         const childrenAreBlocks = [
           'document',
@@ -581,6 +599,172 @@ describe('expected ASTs satisfy the rules JSON Schema cannot express', () => {
     if (inner === undefined) throw new Error('fixture changed');
     inner.target = { type: 'section' };
     expect(checkAst(wrong)).toContain(`target of ${inner.id ?? ''}`);
+  });
+});
+
+// ------------------------------------------------------------------ the contract schemas are not vacuous
+
+describe('error details are closed and checked per code (§7.4)', () => {
+  const validate = validator('validation-error.schema.json#/$defs/expected_error');
+  const location = {
+    start: { line: 1, column: 1, offset: 0 },
+    end: { line: 1, column: 2, offset: 1 },
+  };
+  const rules = (() => {
+    const verr = readJson(join(schemaDir, 'validation-error.schema.json')) as {
+      $defs: { code: { enum: string[] } };
+    };
+    return new Map(
+      verr.$defs.code.enum.map((c, i) => [c, `NMD-E${String(i + 1).padStart(3, '0')}`]),
+    );
+  })();
+  const err = (code: string, details?: unknown): unknown => ({
+    code,
+    rule: rules.get(code),
+    location,
+    ...(details === undefined ? {} : { details }),
+  });
+  const id = '0190a8c4-5e2b-7c3d-8a1f-a47000000001';
+
+  it.each<[string, string, unknown]>([
+    ['invalid_url', 'reason outside the enumeration', { reason: 'nope' }],
+    ['invalid_url', 'an extra key', { reason: 'relative', extra: 1 }],
+    ['invalid_url', 'missing details', undefined],
+    ['limit_exceeded', 'missing details', undefined],
+    ['limit_exceeded', 'wrong max for the limit', { limit: 'nesting_depth', max: 17 }],
+    ['raw_html', 'details on a code without details', { anything: true }],
+    ['invalid_source_reference', 'details on a code without details', {}],
+    ['url_scheme_not_allowed', 'an allowed scheme', { scheme: 'https' }],
+    ['url_scheme_not_allowed', 'a non-normalized scheme', { scheme: 'JavaScript' }],
+    ['unknown_directive', 'a registered directive name', { directive: 'cite' }],
+    ['directive_context', 'an unregistered directive', { directive: 'foo', reason: 'wrong_form' }],
+    [
+      'invalid_attribute_value',
+      'src (has its own errors)',
+      { directive: 'cite', attribute: 'src' },
+    ],
+    [
+      'invalid_attribute_value',
+      'an attribute of another directive',
+      { directive: 'audio', attribute: 'alt' },
+    ],
+    [
+      'missing_attribute',
+      'an attribute the registry does not require',
+      { directive: 'image', attribute: 'alt' },
+    ],
+    ['duplicate_attribute', 'src (repeatable)', { directive: 'cite', attribute: 'src' }],
+    [
+      'conflicting_attributes',
+      'reversed names',
+      { directive: 'image', attributes: ['decorative', 'alt'] },
+    ],
+    ['missing_label', 'a directive whose label is optional', { directive: 'image' }],
+    ['duplicate_id', 'an unknown entity', { entity: 'section', id }],
+    ['citation_sources_count', 'one quote source', { kind: 'quote', count: 1 }],
+    ['citation_sources_count', 'ten synthesis sources', { kind: 'synthesis', count: 10 }],
+    ['invalid_locator', 'unknown_key without key', { reason: 'unknown_key' }],
+    ['invalid_locator', 'empty with a key', { reason: 'empty', key: 'pages' }],
+    ['invalid_locator', 'range_order on pages', { reason: 'range_order', key: 'pages' }],
+    ['invalid_locator', 'unknown_key naming a known key', { reason: 'unknown_key', key: 'pages' }],
+    [
+      'media_kind_mismatch',
+      'equal expected and actual',
+      { id, expected: 'image', actual: 'image' },
+    ],
+    ['unknown_reference', 'a malformed id', { kind: 'media', id: 'x' }],
+    ['video_provider_not_allowed', 'an upper-case host', { host: 'Example.org' }],
+  ])('rejects %s: %s', (code, _why, details) => {
+    expect(validate(err(code, details))).toBe(false);
+  });
+
+  it.each<[string, unknown]>([
+    ['invalid_url', { reason: 'too_long' }],
+    ['limit_exceeded', { limit: 'table_columns', max: 32 }],
+    ['raw_html', undefined],
+    ['url_scheme_not_allowed', { scheme: 'javascript' }],
+    ['unknown_directive', { directive: 'foo' }],
+    ['missing_attribute', { directive: 'video', attribute: 'media_or_url' }],
+    ['conflicting_attributes', { directive: 'video', attributes: ['media', 'url'] }],
+    ['citation_sources_count', { kind: 'synthesis', count: 11 }],
+    ['invalid_locator', { reason: 'empty' }],
+    ['invalid_locator', { reason: 'invalid_value' }],
+    ['invalid_locator', { reason: 'invalid_value', key: 'pages' }],
+    ['invalid_locator', { reason: 'unknown_key', key: 'line' }],
+    ['media_kind_mismatch', { id, expected: 'image', actual: 'video' }],
+  ])('accepts %s %j', (code, details) => {
+    const ok = validate(err(code, details));
+    if (!ok) throw new Error(JSON.stringify(validate.errors));
+  });
+});
+
+describe('the AST schema enforces the character and URL rules (§2.3, §4.5, §5.2)', () => {
+  const validate = validator('ast.schema.json');
+  const doc = (...children: unknown[]): unknown => ({
+    type: 'document',
+    dialect_version: '1.0',
+    profile: 'body',
+    children,
+  });
+  const para = (...children: unknown[]): unknown => ({ type: 'paragraph', children });
+  const text = (value: string): unknown => ({ type: 'text', value });
+  const link = (url: string): unknown => ({ type: 'link', url, children: [text('x')] });
+  const media = '0190a8c4-5e2b-7c3d-8a1f-ed1000000001';
+  const image = (extra: Record<string, unknown>): unknown => ({
+    type: 'image',
+    media_id: media,
+    alt: 'a',
+    decorative: false,
+    caption: [],
+    attribution: null,
+    licence: null,
+    ...extra,
+  });
+
+  it.each<[string, unknown]>([
+    ['an upper-case URL scheme (stored lower-cased)', doc(para(link('HTTPS://example.org')))],
+    ['a space in a URL', doc(para(link('https://example.org/a b')))],
+    ['a character outside the allowed URL set', doc(para(link('https://example.org/a<b')))],
+    ['a NUL character in text', doc(para(text('a\u0000b')))],
+    ['a C1 control character in text', doc(para(text('a\u0085b')))],
+    ['a line break in alt text', doc(image({ alt: 'a\nb' }))],
+    ['a line break in an attribution', doc(image({ attribution: 'a\nb' }))],
+    ['a line break in a licence', doc(image({ licence: 'a\nb' }))],
+    [
+      'a line break in an audio title',
+      doc({ type: 'audio', media_id: media, title: 'a\nb', caption: [] }),
+    ],
+  ])('rejects %s', (_why, ast) => {
+    expect(validate(ast)).toBe(false);
+  });
+
+  it('accepts TAB and LF where the rules allow them', () => {
+    const ok = validate(
+      doc(para(text('a\tb\nc')), { type: 'code_block', lang: null, value: 'x\n\ty' }),
+    );
+    if (!ok) throw new Error(JSON.stringify(validate.errors));
+  });
+
+  it('rejects a table cell break and a caption break in the reference checker', () => {
+    const cell = (child: AstNode): AstNode =>
+      ({
+        type: 'document',
+        children: [
+          {
+            type: 'table',
+            align: [null],
+            children: [
+              {
+                type: 'table_row',
+                header: true,
+                children: [{ type: 'table_cell', children: [child] }],
+              },
+            ],
+          },
+        ],
+      }) as unknown as AstNode;
+    expect(checkAst(cell({ type: 'softbreak' }))).toContain('break in table cell');
+    expect(checkAst(cell({ type: 'text', value: 'x' }))).not.toContain('break in table cell');
   });
 });
 
