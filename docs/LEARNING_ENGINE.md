@@ -18,6 +18,7 @@
 - Out-of-schedule practice, practice-only mode: D-025.
 - Parameter optimization (post-initial release; CON-001 clarification): D-026.
 - Mastery model and display: D-027.
+- Relearning after material change: D-030.
 
 ## Planned outline
 

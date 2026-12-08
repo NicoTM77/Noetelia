@@ -472,3 +472,22 @@ here; changing any of them requires a new entry below.
 - **Authored representations:** complex or free-form ones (e.g. scenarios, hotspots) are always
   authored explicitly.
 - **Affects:** FR-EX-*, FR-LO-*, B§6.5, FR-MOB-012, `EXERCISE_ENGINE.md`, `spec/` generator test vectors.
+
+### D-030 · 2026-12-08 · Relearning semantics after material change
+
+- **Editorial changes:** no learning-state effect. Classification workflow: Area 5 (Q-060…Q-063).
+- **`refined`** (core answer unchanged; nuance/precision/context changed): affected objectives
+  become due immediately; the next exercise shows a change notice with old/new comparison; the
+  outcome is processed normally by FSRS.
+- **`superseded`** (what should be known changed): a `content_changed` event resets the
+  objective's projected memory state to *new* (learning steps); change notice with comparison;
+  prior history retained, labelled "before change", visible in statistics, ignored by the
+  projection after the event (D-020).
+- **Dormant/suspended objectives:** state unchanged; a "changed" marker persists until seen.
+- **Split/replacement:** the old objective becomes `retired` with `replaced_by` references;
+  if it was active, replacements are activated automatically and start as new.
+- **Dashboard:** dedicated "changed knowledge to relearn" list.
+- **Offline reviews of outdated content versions:** for `refined`, they count normally; for
+  `superseded`, they are stored and visible but not applied to the post-change state
+  (formalized in the sync protocol, Area 3).
+- **Affects:** FR-REV-003…005, FR-MAINT-*, FR-LE-*, FR-MOB-019…021, `LEARNING_ENGINE.md`, `KNOWLEDGE_MAINTENANCE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
