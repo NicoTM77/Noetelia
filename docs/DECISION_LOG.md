@@ -47,7 +47,7 @@ here; changing any of them requires a new entry below.
 
 ### D-003 · 2026-12-08 · Private GHCR image; host pulls with a read:packages-only token
 
-> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
+> **Status: Superseded by D-009.**
 
 - **Decision:** The Noetelia container image on GHCR is **private** (default for a package from a
   private repository) and inherits access from the repository. The deployment host authenticates
@@ -134,3 +134,15 @@ here; changing any of them requires a new entry below.
   Retained: publication workflows re-validate before publishing (required by B§20 anyway).
 - **Open:** tag protection (Area 7); review responsibility (Q-082).
 - **Affects:** PRC-CI-003, PRC-GIT-001…004, T-001, R-005, `GIT_WORKFLOW.md` §5–6.
+
+### D-009 · 2026-12-08 · Public GHCR image (supersedes D-003)
+
+- **Decision:** The Noetelia container image on GHCR is **public**; hosts pull anonymously and
+  need no registry credential. CI publishes with the workflow `GITHUB_TOKEN`
+  (`packages: write`); no stored registry secret.
+- **Mechanics:** a newly created GHCR package starts private even when linked to a public
+  repository (GitHub Docs). After the first successful publication, the owner sets the package
+  visibility to public once (checklist S-12). Making a package public is irreversible — accepted.
+- **Reason:** the source is public (D-006), so a private image protects nothing and would
+  require a long-lived classic token on the host.
+- **Affects:** CON-006, PRC-CI-010, NFR-SEC-008, `DEPLOYMENT.md`, `CI_CD.md`.

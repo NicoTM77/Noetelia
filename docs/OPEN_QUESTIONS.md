@@ -29,8 +29,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-002 GitHub Project not accessible to the agent.** *Decided → D-002:* no separate Project
   exists (the brief meant the repository); Kanban authoritative; Issues + Milestones for overview;
   any future Project is a passive view fed by built-in workflows.
-- **Q-003 GHCR visibility.** *Decided → D-003:* private image; host pulls with a
-  `read:packages`-only classic token (existing GHCR login); CI publishes via `GITHUB_TOKEN`.
+- **Q-003 GHCR visibility.** *Decided → D-003, superseded by D-009:* public image, anonymous
+  pulls; CI publishes via `GITHUB_TOKEN`.
 - **Q-004 Image architectures and CI minutes.** *Decided → D-004:* `linux/amd64` only;
   architecture-neutral Dockerfile; arm64 later via ADR. CI budget constraint (≈2,000 Linux
   minutes/month) carried into Area 7 as a design input.

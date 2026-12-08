@@ -10,9 +10,8 @@
 
 ## Approved inputs
 
-- **Registry access (D-003):** the image is private on GHCR. The host must `docker login ghcr.io`
-  with a classic PAT whose **only** scope is `read:packages`. Verify an existing token's scopes
-  before reuse; never use a token with `repo` or write scopes for pulling.
+- **Registry access (D-009):** the image is public on GHCR; hosts pull anonymously. No registry
+  credential is required or should be configured for Noetelia.
 
 ## Planned outline
 

@@ -60,6 +60,7 @@ may only propose checklist changes via PR. Agents verify the read-visible settin
 | S-01 | Default branch | `develop` | **[Approved, D-005]** — owner action pending; do **before** S-10/S-11 |
 | S-10 | Ruleset `develop` | Per §5 (structural rules first; required checks added by CI-skeleton task) | **[Approved, D-008]** — owner action pending |
 | S-11 | Ruleset `main` | Per §5 | **[Approved, D-008]** — owner action pending |
+| S-12 | GHCR package visibility | Public (after the first `:dev` publication creates the package) | **[Approved, D-009]** — owner action pending |
 | S-02 | Automatically delete head branches | On | [Proposed] |
 | S-03 | Allowed merge methods | Per Q-079 | [Open] |
 | S-04 | Actions → Workflow permissions | Read repository contents (read-only default `GITHUB_TOKEN`); jobs request writes explicitly | [Proposed] |
