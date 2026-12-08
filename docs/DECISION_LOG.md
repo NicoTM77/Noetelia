@@ -491,3 +491,22 @@ here; changing any of them requires a new entry below.
   `superseded`, they are stored and visible but not applied to the post-change state
   (formalized in the sync protocol, Area 3).
 - **Affects:** FR-REV-003…005, FR-MAINT-*, FR-LE-*, FR-MOB-019…021, `LEARNING_ENGINE.md`, `KNOWLEDGE_MAINTENANCE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
+
+### D-031 · 2026-12-08 · Prerequisite cycles, satisfaction, gaps and path conflicts
+
+- **Acyclicity:** `prerequisite_of` with strength *essential*, `specializes` and `part_of` must
+  be acyclic; a write creating a cycle is rejected with the cycle listed and a suggestion
+  (`helpful`/`related`). *Helpful* prerequisite cycles are allowed; algorithms condense them
+  (strongly connected components) with deterministic ordering. Checks operate on the linked
+  entities themselves (containment is not part of the cycle check). Self-loops rejected; edges
+  unique per (source, target, type).
+- **Satisfaction (versioned policy):** objective — level ≥ *Familiar* and not *at risk*;
+  section/article — reading completed and ≥ 80 % of its active objectives ≥ *Familiar* (reading
+  completed suffices if it has none). Satisfied-but-at-risk prerequisites are suggested for refresh.
+- **"Study first" derivation:** backward traversal over essential prerequisites, default depth 3
+  (configurable), skipping satisfied nodes; deterministic topological order with tie-breaks
+  (article order, importance, ID); result can be saved as an editable curated path.
+- **Missing prerequisites:** placeholder topics (title + note, no content) appear as graph gaps,
+  on the dashboard and via MCP; Axiom fills them only on user request (B§10.1).
+- **Curated paths:** order conflicting with prerequisite edges is allowed but flagged in UI and MCP.
+- **Affects:** FR-PATH-*, FR-GRAPH-*, FR-ORG-005, FR-DASH-*, `LEARNING_ENGINE.md`, `KNOWLEDGE_MANAGEMENT.md`.

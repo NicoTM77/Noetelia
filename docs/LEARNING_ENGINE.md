@@ -19,6 +19,7 @@
 - Parameter optimization (post-initial release; CON-001 clarification): D-026.
 - Mastery model and display: D-027.
 - Relearning after material change: D-030.
+- Prerequisite handling and derived paths: D-031.
 
 ## Planned outline
 

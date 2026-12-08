@@ -11,7 +11,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 |---|---|---|---|---|
 | 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Done** (D-001…D-011) |
 | 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Done** (D-012…D-019) |
-| 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | **Discussing** (Q-020…Q-030 done) |
+| 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | **Done** (D-020…D-031) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | Research done (`research/2026-12-08-sync-auth-stack.md`) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | Research done (`research/2026-12-08-sync-auth-stack.md`, `research/2026-12-08-mcp.md`) |
 | 5 | Knowledge maintenance and revisions | Q-060…Q-063 | Depends on 1 and 2 | Pending |
@@ -61,8 +61,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 - **Q-028** Exercise type order. *Decided → D-028.*
 - **Q-029** Generated representations and distractors. *Decided → D-029.*
 - **Q-030** Relearning after material change. *Decided → D-030.*
-- **Q-031** Prerequisite cycles, missing prerequisites, conflicting relationships.
-
+- **Q-031** Prerequisite cycles/gaps/conflicts. *Decided → D-031.*
 ### Area 3 — Sync, identity, authentication
 
 - **Q-040** Sync architecture: custom cursor-based delta pull + idempotent event push vs. a sync engine.
