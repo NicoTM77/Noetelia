@@ -11,6 +11,7 @@
 ## Approved inputs
 
 - Scheduling foundation: ADR-0002 (D-020).
+- One state per objective, evidence dimensions, stage-dependent representation selection: D-021.
 
 ## Planned outline
 

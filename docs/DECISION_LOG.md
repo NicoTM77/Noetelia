@@ -314,3 +314,22 @@ here; changing any of them requires a new entry below.
 - **Correction to research note:** `ts-fsrs` v6 supports FSRS-7 (default) and FSRS-6;
   `swift-fsrs` v6.0.0 supports FSRS-6/-5 only (verified 2026-12-08).
 - **Affects:** FR-LE-*, FR-MOB-012…016, NFR-CONS-001, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`, `DATA_MODEL.md`.
+
+### D-021 · 2026-12-08 · One scheduling state per objective plus evidence dimensions
+
+- **Decision:** Each learning objective has **one** FSRS memory state, interpreted as unaided
+  recall of the objective. Each exercise representation declares an **evidence dimension** —
+  *recognition*, *recall* or *application* — with a per-exercise-type default that authors may
+  override within type-specific allowed values.
+- **Grade mapping:** dimension-aware conversion of outcomes to FSRS grades happens in the policy
+  layer (FSRS itself unmodified); recognition successes earn reduced credit (e.g. at most *Hard*),
+  failures count fully. Exact table: Q-022.
+- **Representation selection:** deterministic, stage-dependent — new/weak objectives favour
+  recognition formats, established objectives favour recall and application formats — so an
+  objective cannot be maintained long-term through recognition alone. Specified for clients.
+- **Statistics:** per-dimension and per-representation evidence (attempts, success rate, trend,
+  last date) are derived from the event log and presented as evidence, not as cognitive claims.
+  Mastery calculation/display: Q-027.
+- **Rejected:** separate FSRS states per dimension (≈3× workload; dimensions not independent);
+  all formats equal (overstates recall).
+- **Affects:** FR-LO-001…004, FR-EX-*, FR-LE-002/003, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`.
