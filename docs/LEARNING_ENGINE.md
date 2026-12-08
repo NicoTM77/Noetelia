@@ -8,6 +8,10 @@
 
 **Blocking questions:** Q-020…Q-031 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Scheduling foundation: ADR-0002 (D-020).
+
 ## Planned outline
 
 1. Scheduler specification

@@ -303,3 +303,14 @@ here; changing any of them requires a new entry below.
   release; it may be added later only via ADR and must round-trip the dialect losslessly.
 - **Assumption:** most content is authored by Axiom via MCP; the owner mainly reviews and edits.
 - **Affects:** FR-KB-*, FR-SRC-*, UX requirements, `UX_REQUIREMENTS.md`, `TECHNOLOGY_EVALUATION.md`.
+
+### D-020 · 2026-12-08 · Scheduling foundation (ADR-0002)
+
+- **Decision:** Review events form an append-only, authoritative log; per-objective scheduling
+  state is a derived, recomputable projection. Scheduler model **FSRS-6** pinned, with a
+  Noetelia-specified policy layer (steps, rounding, day boundary, max interval, deterministic
+  hash-based spread instead of random fuzz) and Noetelia-owned test vectors in `spec/`. Model
+  upgrades (e.g. FSRS-7) only via ADR plus replay. Details: `adr/0002-scheduling-foundation.md`.
+- **Correction to research note:** `ts-fsrs` v6 supports FSRS-7 (default) and FSRS-6;
+  `swift-fsrs` v6.0.0 supports FSRS-6/-5 only (verified 2026-12-08).
+- **Affects:** FR-LE-*, FR-MOB-012…016, NFR-CONS-001, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`, `DATA_MODEL.md`.
