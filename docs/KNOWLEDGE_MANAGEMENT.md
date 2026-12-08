@@ -1,6 +1,6 @@
 # Knowledge management
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Article content, sections, media, organization, relationships, graph, learning paths, search and export.
 
@@ -10,17 +10,19 @@
 
 **[Approved, D-012; ADR-0001]** Canonical editable article content is Noetelia Markdown: a documented Markdown dialect parsed into a normalized AST. The same shared parser/renderer serves browser and server (D-040). Content is not stored as arbitrary rendered HTML. Dialect syntax supports common Markdown plus structured directives for claims, citations, internal links, and media; exact grammar, AST schemas and fixtures live under `spec/markdown/` and `spec/schemas/` (D-059).
 
-Portable export produces CommonMark/GFM; optional lossless export preserves Noetelia directives (D-044). Render untrusted content safely: no script execution, sanitized HTML, controlled media embeds (NFR-SEC-005).
+Portable export produces CommonMark/GFM; optional lossless export preserves Noetelia directives (D-044). Raw HTML in authored content is disabled; unknown directives/attributes are validation errors. The server validates every write, records the dialect version and serves canonical source plus normalized versioned AST; native reading clients render the AST, not content HTML (D-012; ADR-0001). Browser preview shares the parser, while generated renderer/export HTML must remain safe and embeds controlled (NFR-SEC-005).
 
 ## 2. Articles, sections and stable references
 
-An article has stable UUID, title, description, article-level TL;DR, content language, one home folder, optional cross-listings, ordered section tree, revision history and attached knowledge links. Sections are first-class entities with stable UUID, stable in-document key, parent/position, title, optional summary and body. A section can contain nested subsections, claims, citations, internal links and media references. Reordering/moving sections does not change IDs; IDs are never derived from titles or position (D-013; FR-KB-001…009).
+An article has stable UUID, title, description, article-level TL;DR, content language, one home folder, optional cross-listings, ordered section tree, revision history and attached knowledge links. Sections are first-class entities with stable UUID, parent/position, title, optional summary, body and own version. A section can contain nested subsections, claims, citations, internal links and media references. Reordering/moving sections, including across articles, does not change IDs; IDs are never derived from titles or position. An article version is the manifest of its current section versions. Model depth is unlimited; UI guidance recommends at most three levels (D-013; FR-KB-001…009).
 
 Support progressive reading: article TL;DR, section summaries and detailed body are distinct fields/rendering levels (FR-KB-007). A section can be targeted by objectives, citations and reading state. Article reading state derives from section states; completion is explicit, opening sets in progress; learning/mastery is independent (D-024).
 
 ### Editing
 
-**[Approved, D-019]** Initial web editing is a source editor for Noetelia Markdown with live AST preview using reading-mode renderer; inline server validation; assistive pickers for links, citations/sources, claims, media and directives; section outline with hidden stable IDs. WYSIWYG is not initial release; any later WYSIWYG must be ADR-approved and losslessly round-trip the dialect. Web/MCP writes use optimistic concurrency (`expected_revision`); stale writes return conflict and current version (NFR-INT-003; D-054).
+**[Approved, D-019]** Initial web editing is a source editor for Noetelia Markdown with live AST preview using reading-mode renderer; inline server validation; assistive pickers for links, citations/sources, claims, media and directives; section outline with hidden stable IDs. WYSIWYG is not initial release; any later WYSIWYG must be ADR-approved and losslessly round-trip the dialect. Web/MCP writes use optimistic concurrency; MCP requires `expected_revision`, while the REST representation is owned by `API_SPECIFICATION.md`. Stale writes return conflict rather than silently overwrite content (NFR-INT-003; D-054).
+
+Whole-article saves map headings back to hidden existing section IDs and create sections for new headings. MCP offers section-level operations and whole-article replacement with the same mapping. Deleting a section or claim with dependents requires explicit confirmation and reassignment; removal must not silently break objective links, citations, verification or relationships. Concurrent edits of different sections do not conflict (D-013/D-014).
 
 ## 3. Claims, links and media
 
@@ -30,15 +32,17 @@ Internal `noetelia:` references support articles, sections, objectives, sources 
 
 **[Approved, D-016/D-049]** Media files are stored on a persistent volume via a storage abstraction, content-addressed by digest; an S3-compatible backend requires a later ADR. Validate type/size, store and serve as non-executable content. A media reference records whether local/offline-available or external. External video embeds use a click-to-load facade and provider allow-list; opening a third-party resource is an explicit user action. Do not fetch or mirror external media automatically. Private source copies are not ordinary article media and are excluded from export (D-044).
 
+The content-sniffed allow-list is PNG, JPEG, WebP, GIF, strictly sanitized non-executable SVG with a generated PNG rendition, MP4 (H.264/AAC), and M4A audio; PDF is private source copy only, downloaded rather than rendered inline. Strip image EXIF/GPS and similar metadata and generate responsive renditions. Non-decorative images require alt text; retain caption, attribution/licence note and source-citation link where source-derived. External video uses privacy-enhanced domains with no third-party request before interaction and an offline placeholder. Local source copies are uploads only, never a built-in downloader; legal permissibility is the user's responsibility (D-016).
+
 ## 4. Folders and tags
 
-**[Approved, D-017]** Folders are arbitrarily nested. Every article has exactly one home folder; optional cross-listings provide placement in multiple contexts without duplicating article content or learning progress. Folder filters include descendants. Cross-listed content appears in each listing, while home-folder identity remains singular.
+**[Approved, D-017]** Folders are arbitrarily nested. Every article has exactly one home folder; optional cross-listings provide placement in multiple contexts without duplicating article content or learning progress. The home folder determines breadcrumbs, default navigation and export placement. Folder scope includes descendants and both home/cross-listed items by default, with a home-only option. Cross-listings are marked; aggregates over overlapping scopes count each entity once. Linked objectives derive membership from linked articles/sections; unlinked objectives require their own home folder. Sources are a global tag-filtered library, not foldered; paths have an optional home folder.
 
-**[Approved, D-018]** Tags are flat cross-cutting labels; support canonical names, aliases and tag similarity. Tag inheritance is defined through folder membership/ancestry for filtering; explicit assignments remain distinguishable from inherited matches. Tags may classify supported knowledge entities (articles, sections, objectives, sources, paths as applicable); do not duplicate content. Alias resolution maps to one canonical tag. Tags/folder hierarchy and aliases are audit-logged; tags are not revision-snapshotted (D-048/D-052).
+**[Approved, D-018]** Tags are flat, case-insensitively unique, renamable and mergeable. Taggable entities are articles, sections, objectives, sources and paths; exercises inherit from their objective rather than carrying independent tags. An objective matches tag X if it or any linked section/article carries X; folder ancestry does not confer tags. Tag creation is explicit; using an unknown tag name returns an error with deterministic similar-tag suggestions. Organization supports aliases (D-054); alias resolution maps to the canonical target. Tags and folder rename/merge/move are audit-logged, not revision-snapshotted (D-048/D-052).
 
 ## 5. Typed relationships and graph
 
-Explicit typed relationships link suitable knowledge entities. Built-ins: `prerequisite_of` (strength `essential` or `helpful`), `followed_by`, `related_to`, `contrasts_with`, `references`, `disputes` (claims), `specializes`, `part_of`; direction and inverse presentation are type-defined. User-defined types are display/filter only and carry no algorithmic meaning; clients may ignore them. Internal links produce derived backlinks/mentions displayed as a separate graph layer, not stored as explicit semantic edges (D-018).
+Explicit typed relationships link articles, sections and objectives; claims participate only in `disputes`/`supports`. Core types: `prerequisite_of` (strength `essential` or `helpful`), `follow_up`, `related`, `specializes`, `part_of`, `example_of`, `contrasts_with`, `references`, `disputes` (claims). `related` and `contrasts_with` are symmetric; the others are directed. `follow_up` is a soft recommendation, not the inverse of prerequisite. Each edge records creator, optional note and optional citation, plus prerequisite strength where applicable. User-defined types are display/filter only and carry no algorithmic meaning; clients may ignore them. Internal links produce derived backlinks/mentions displayed as a separate graph layer, not stored as explicit semantic edges (D-018).
 
 Relationship invariants (D-031): unique per ordered source/target/type; no self-loops. `essential` prerequisite, `specializes` and `part_of` must be acyclic; reject write with cycle and suggested alternative relationship. `helpful` prerequisite cycles are allowed; algorithms condense strongly connected components and order deterministically. Cycle tests operate on linked entities, not containment hierarchy.
 
@@ -63,4 +67,5 @@ Markdown export is portable CommonMark/GFM: citations become footnotes plus bibl
 ## Open points for owner review
 
 - **[Proposed]** Exact Noetelia Markdown grammar, directive syntax and AST field names belong in the machine-readable `spec/` contracts and remain to be authored; this document specifies required semantics, not unapproved syntax.
-- **[Proposed]** The supported taggable-entity matrix should be fixed in the schema/API contract; keep it consistent with the decision’s “relevant entities” scope and filtering requirements.
+- The taggable-entity matrix and objective tag matching are settled by D-018 (§4), not open owner choices. **[Proposed]** Specify exact alias syntax, normalization and collision handling in the schema/API contract without changing those semantics.
+- **[Open]** D-018 allows claim `supports` edges but does not enumerate `supports` in its core-type list; confirm catalogue status in the relationship schema. Do not rename approved core types while resolving this omission.

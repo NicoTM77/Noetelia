@@ -1,6 +1,6 @@
 # Learning engine
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Scheduler (algorithm, parameters, versions), evidence model and mastery dimensions, lifecycle/activation, sessions, remediation data, prerequisite logic, statistics; language-independent specification.
 
@@ -17,7 +17,7 @@
 
 ## 2. Scheduler and policy
 
-Use FSRS-6, pinned to the specified 21-weight model, through `ts-fsrs` with the FSRS-6 model explicitly selected; never rely on the library default model. FSRS is unchanged by Noetelia policy. **[Approved, D-020; parity requirement D-020/ADR-0002]** (FR-ENG-001…006). The independent Swift port must match Noetelia vectors; this is a backend contract, not mobile implementation scope (CON-003).
+Use FSRS-6, pinned to the specified 21-weight model with explicit default weights; never rely on a library default model or unrecorded parameters. FSRS is unchanged by Noetelia policy. **[Approved, D-020/ADR-0002]** (FR-ENG-001…006). **[Proposed]** Use `ts-fsrs` with FSRS-6 explicitly selected; the adapter/library pin and exact 21-weight parameter artifact still need review. The independent Swift port must match Noetelia vectors; this is a backend contract, not mobile implementation scope (CON-003).
 
 The Noetelia policy version explicitly governs learning/relearning steps, elapsed-time/day-boundary and timezone conventions, interval rounding, maximum interval, deterministic interval spread, state initialization/reset and grade mapping. Pin all policy parameters in synchronized settings and include their versions in event/projection provenance. Do not substitute library fuzz or implicit defaults. **[Approved, D-020, D-023]** Detailed constants not stated in decisions are **[Proposed]**; see owner review.
 
@@ -43,7 +43,7 @@ Evidence projections report attempts, success rate, trend and last date by dimen
 
 ### 2.2 Mastery display contract
 
-Expose current recall probability R, memory durability (time until R reaches 0.90), dimension evidence and explicit “not assessed” where a dimension has no evidence. Understanding is evidenced only by application representations. Mastery levels use versioned deterministic thresholds: dormant = Not started; learning steps or durability <7 days = Learning; durability ≥7 days = Familiar; ≥90 days plus a recall success = Solid; ≥365 days, recent recall success and application success where applicable = Mastered. Independently flag at-risk when R is below target or repeated recent lapses apply. **[Approved, D-027]** (FR-ENG-005, FR-DASH-001/002)
+Expose current recall probability R, memory durability (time until R reaches 0.90), dimension evidence and explicit “not assessed” where a dimension has no representations. Understanding is evidenced only by application representations. Mastery levels use versioned deterministic thresholds: dormant = Not started; learning steps or durability <7 days = Learning; durability ≥7 days = Familiar; ≥90 days plus a recall success = Solid; ≥365 days, recent recall success and application success where applicable = Mastered. Independently flag at-risk when R is below target or repeated recent lapses apply. **[Approved, D-027]** (FR-ENG-005, FR-DASH-001/002)
 
 Group aggregates expose coverage (activated share), mean current R among active objectives, level distribution and importance breakdown separately; do not blend these into one score. Longitudinal series derive from event history; server computes authoritative series and clients may compute current estimates locally. **[Approved, D-027]**
 
@@ -91,11 +91,11 @@ CI vectors under `spec/vectors/{fsrs,grading,scheduling}/` must cover FSRS-6 rep
 
 ## Open points for owner review
 
-- **[Proposed]** Learning/relearning step schedule, day boundary/timezone, elapsed-time precision and interval rounding; decisions require explicit numeric conventions (D-020).
+- **[Proposed]** `ts-fsrs` adapter/library pin and the exact 21 default FSRS-6 weights; learning/relearning step schedule, day boundary/timezone, elapsed-time precision and interval rounding; decisions require explicit numeric conventions (D-020).
 - **[Proposed]** Due-date hash encoding/spread mapping and exact importance-weighted urgency formula and tie-breaks (D-020, D-023).
 - **[Proposed]** Session PRNG/seed protocol and cross-client candidate ordering (T-006).
 - **[Proposed]** Definition windows for “recent” success/repeated lapses in mastery (D-027).
-- **[Proposed]** Tie-breaking within daily new-objective ordering (D-024).
+- **[Proposed]** Tie-breaking within daily new-objective ordering (D-024), stage-dependent representation selection thresholds/tie-breaks (D-021), and evidence window/success/trend/personal-difficulty calculations (D-021/D-022). These must be versioned and frozen with v0.4.0 vectors, with mastery/display details completed by v0.6.0; a description of their purpose is not an executable formula.
 
 ## Inconsistencies and gaps
 

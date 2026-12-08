@@ -1,6 +1,7 @@
 # CI/CD
 
-> **Status:** Draft — baseline review as of 2026-12-08. Planning only; no implementation is authorized.
+> **Status:** Draft for baseline review (2026-12-08).
+> Planning only; no implementation is authorized.
 > **Last updated:** 2026-12-08
 >
 > **Owns:** GitHub Actions workflow organization, validation and publication matrix, stale-publication prevention, tag integrity, registry authentication, workflow permissions, scanning, attestations/provenance, image architectures and reproducible builds.
@@ -25,6 +26,7 @@
 - Lint, formatting validation, static analysis, type checking and application build (`PRC-CI-002`).
 - Dependency vulnerability checks, dependency review on PRs, license-policy check, workflow analysis and image vulnerability scanning (D-007, D-058).
 - Contract drift and breaking-change checks and test-vector validation as applicable (D-059).
+- DCO `Signed-off-by` verification for contributions; inbound = outbound licensing, no CLA (D-063).
 - Accessibility automation using axe (D-067); manual keyboard/screen-reader audit is a release milestone activity, not represented as an automated CI result.
 - A Docker/container build validation on PRs without registry publication.
 
@@ -63,7 +65,7 @@ Release authorization and version policy are owned by `RELEASE_MANAGEMENT.md`; t
 1. Owner explicitly decides readiness and version. A release-preparation PR to `develop` updates the root package version and finalizes the changelog.
 2. A release PR from `develop` to `main` is merged by the owner; that merge authorizes release publication. The `main` pipeline validates, resolves the version from that commit, checks tag/image integrity, then builds and natively smoke-tests both architectures.
 3. On success, publish version and `latest` tags to the same multi-architecture image, attach provenance/SBOM attestations, create Git tag `vX.Y.Z` and the GitHub Release from the changelog. Re-runs are idempotent as specified in §4. A push to `main` for an already released version but a different commit fails.
-4. Open the automated back-merge PR from `main` to `develop` after release/hotfix so `develop` remains up to date under rulesets. Hotfixes use `hotfix/X.Y.Z` from `main`, patch version bump and PR to `main`; their publication uses the same pipeline and is back-merged.
+4. After publication, close the matching version milestone; move any unfinished issues explicitly to the next milestone, rather than treating closure as completion (D-062). Open the automated back-merge PR from `main` to `develop` after release/hotfix so `develop` remains up to date under rulesets. Hotfixes use `hotfix/X.Y.Z` from `main`, patch version bump and PR to `main`; their publication uses the same pipeline and is back-merged.
 
 **[Approved, D-057]** SemVer begins at `0.1.0`; pre-1.0 minor versions may break and this is stated in the changelog. Post-1.0, major means operator-incompatible change, minor a feature, patch a fix. Git tags are `vX.Y.Z`; image tags are `X.Y.Z` and `latest`; no floating `X.Y` or `X` tags. REST API and sync protocol have independent versioning. Task PRs to `develop` use squash; release, hotfix and back-merge PRs use merge commits. Detailed policy belongs to `RELEASE_MANAGEMENT.md`.
 

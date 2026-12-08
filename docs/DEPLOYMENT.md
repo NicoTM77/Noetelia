@@ -1,6 +1,6 @@
 # Deployment
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 >
 > **Owns:** Docker Compose deployment, configuration, persistent storage, health, migrations, upgrades, backup/restore and reverse-proxy expectations.
 >
@@ -26,7 +26,7 @@ The native SwiftUI client is a separate project; deployment exposes backend cont
 
 - Pull the public Noetelia image from GHCR anonymously; do not configure registry credentials on deployment hosts. GHCR package visibility is public. **[Approved, D-009]**
 - Published images are multi-architecture manifests for `linux/amd64` and `linux/arm64`, built and smoke-tested natively for each architecture; publication occurs only if both pass. **[Approved, D-010]**
-- Use immutable release tag `:<version>` (for example `:0.1.0`) in production. `:latest` tracks the same stable release; `:dev` is for development/integration and must not be used as a production pin. Do not rely on floating `:X` or `:X.Y` tags. **[Approved, D-057, D-058]**
+- Use release tag `:<version>` (for example `:0.1.0`) in production. The publication guard prevents reuse for a different commit; GHCR tags are not registry-enforced immutable. `:latest` tracks the same stable release; `:dev` is for development/integration and must not be used as a production pin. No floating `:X` or `:X.Y` tags are published. **[Approved, D-057, D-058]**
 - At each upgrade, pull the selected image, review release notes and supported upgrade path, then deploy. Pinning by digest is **[Proposed]** operator hardening; if used, update the digest deliberately alongside the release tag.
 - PostgreSQL uses a PostgreSQL 18 image. Keep the database image on the 18 major line for ordinary minor updates; do not change major version as part of routine application updates. **[Approved, D-042]**
 
@@ -37,7 +37,7 @@ The native SwiftUI client is a separate project; deployment exposes backend cont
 | `app` | Web, REST v1, MCP `/mcp`, job worker, CLI setup/recovery and backup scheduling | Stateless application image; configuration provided at runtime; mount media and backup volumes. |
 | `db` | PostgreSQL 18 | Durable named volume for PostgreSQL data directory; reachable only on Compose network, not published publicly. |
 | `media` | Immutable SHA-256 content-addressed uploaded files and generated renditions | Persistent named volume; do not edit files manually. Metadata and references reside in DB. |
-| `backups` | Nightly database dump and media manifest/package | Dedicated persistent volume for external pickup. Retention 7 daily / 4 weekly / 6 monthly. **[Approved, D-067]** |
+| `backups` | Nightly database dump and media manifest | Dedicated persistent volume for external pickup. Retention 7 daily / 4 weekly / 6 monthly. Media-byte packaging/pickup is an open implementation contract, not settled by D-067. **[Approved baseline, D-067]** |
 
 Media files are deleted only after no retained revision references them, after a grace period, and on owner trigger. Private source copies are not included in application exports; disaster-recovery backup includes database and media as specified. **[Approved, D-016, D-044, D-053, D-067]**
 
@@ -67,7 +67,7 @@ Place app and database on a private Compose network. Publish only the app's HTTP
 
 Configure the application with the precise trusted proxy list. It must not trust arbitrary `X-Forwarded-*` headers. The proxy must preserve the external host/protocol and support the web session cookie and MCP Streamable HTTP behavior. The web SPA and API are same-origin; no CORS configuration is needed. **[Approved, D-041, NFR-SEC-010]**
 
-Private-network operation is supported without public exposure or VPN requirement. However, local password authentication is single-factor; before exposure beyond the private network, add a second factor or OIDC as required by the accepted risk. **[Approved, D-036; R-017]** Private deployment is not a substitute for access control, patching, TLS on untrusted links, or safe backup handling.
+Private-network deployment is supported; downloaded native-client content remains usable offline without public exposure or a VPN. Synchronization still requires network reachability to the server. **[Approved, CON-004; FR-MOB-004/005; D-032]** Local password authentication is single-factor; D-036/R-017 recommend adding a second factor or OIDC before exposure beyond the private network. This does not add TOTP/passkeys to the approved scope. Private deployment is not a substitute for access control, patching, TLS on untrusted links, or safe backup handling.
 
 ## 6. Startup, migrations and health
 
@@ -83,9 +83,9 @@ Exact container health-check intervals, timeouts, retry counts and startup grace
 
 ## 7. Backup and restore
 
-Built-in backups run nightly and contain a database dump plus media manifest/data, written to the dedicated backup volume for pickup by external backup. Retention is 7 daily, 4 weekly, 6 monthly. Target RPO is at most 24 hours; target RTO is at most 1 hour. Raw learning events are retained indefinitely except explicit purge. **[Approved, D-067; NFR-BAK-001]**
+Built-in backups run nightly and contain a database dump plus media manifest, written to the dedicated backup volume for pickup by external backup. Retention is 7 daily, 4 weekly, 6 monthly. Target RPO is at most 24 hours; target RTO is at most 1 hour. Raw learning events are retained indefinitely except explicit purge. **[Approved, D-067; NFR-BAK-001]** A manifest alone does not back up attachment bytes: database and matching media must be recoverable together, including private source copies. **[Established, NFR-BAK-001]** The media-byte capture/pickup and consistency mechanism remains **[Open]**; the proposed workflow below must not be mistaken for an already-approved backup format.
 
-Restore is an owner-operated CLI workflow. It must restore database and corresponding media together, validate the restored database/migrations and media manifest, and avoid serving traffic until consistency checks pass. Documented recovery procedure should cover:
+Restore is an owner-operated CLI workflow (D-067). **[Proposed]** Restore database and corresponding media together, validate the restored database/migrations and media manifest, and avoid serving traffic until consistency checks pass. The documented recovery procedure should cover:
 
 1. Stop or isolate the application to prevent writes during recovery.
 2. Select a verified backup set and restore PostgreSQL data using the documented CLI.
@@ -127,4 +127,5 @@ Performance targets at design volume: p95 article load and answer submission <20
 - **[Proposed]** Final environment-variable names/schema, volume mount paths, Compose health-check timings, and exact CLI command syntax must be set and documented with the implementation.
 - **[Proposed]** Digest-pinning production images and separating/encrypting backup storage are recommended operator hardening but not prescribed by D-009/D-067.
 - **[Proposed]** PostgreSQL major-upgrade mechanism and downtime/rollback details must be selected and tested for each supported upgrade path; D-042/R-018 require a procedure, not a specific mechanism.
+- **[Proposed]** Capture every media object referenced by the nightly database dump, coordinate capture with garbage collection/purge, and verify those objects against the manifest before external pickup. Exact media-byte packaging and consistency mechanics require review; the manifest alone is not disaster recovery.
 - **[Proposed]** Backup set encryption, checksum/signature format, and external retention beyond the built-in volume remain operator choices; ensure owner review does not mistake the local backup volume for independent disaster recovery.

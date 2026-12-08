@@ -1,6 +1,7 @@
 # Release management
 
-> **Status:** Draft — baseline review (2026-12-08). Decisions cited below are approved in `DECISION_LOG.md`; this document does not authorize implementation or a release.
+> **Status:** Draft for baseline review (2026-12-08).
+> Decisions cited below are approved in `DECISION_LOG.md`; this document does not authorize implementation or a release.
 
 **Owns:** Application versioning, release and hotfix procedure, tagging, GitHub Releases, changelog, back-merge, and compatibility policy. CI workflow implementation is owned by `CI_CD.md`; branch conventions by `GIT_WORKFLOW.md`.
 
@@ -43,8 +44,8 @@ A rerun for the same released commit is idempotent: an existing image for that c
 
 1. The owner determines urgency, readiness and the next patch version; no autonomous hotfix release.
 2. Create `hotfix/X.Y.Z` from the current `main` release, apply the narrowly scoped fix, update the authoritative package version and changelog, and open a PR to `main`.
-3. Run the same required validation, collision/integrity guards, native multi-architecture builds, smoke tests and publication steps as a normal release. Merge with a merge commit; the resulting `main` commit is the tagged release state.
-4. Open and complete the automated `main` → `develop` back-merge PR. Verify the fix and release metadata are present on `develop`.
+3. Run the same required validation as a normal release. The owner merges the hotfix PR with a merge commit as release authorization; the resulting `main` commit goes through the same collision/integrity guards, native multi-architecture builds, smoke tests and publication pipeline and is the tagged release state.
+4. After publication, open and complete the automated `main` → `develop` back-merge PR. Verify the fix and release metadata are present on `develop`.
 
 These steps follow D-057/D-058 and the `main` source-branch rule in `GIT_WORKFLOW.md`; hotfixes do not bypass release gates.
 
@@ -53,7 +54,7 @@ These steps follow D-057/D-058 and the `main` source-branch rule in `GIT_WORKFLO
 - Maintain user-facing release notes in the repository changelog; finalize each release section in the release-preparation PR. The GitHub Release is generated from that changelog (D-057).
 - Explicitly flag pre-1.0 minor releases that include breaking changes (D-057). Include the released version and relevant migration, compatibility, security, and operator-impact information where applicable.
 - GitHub Release notes list image digests (D-058). Images carry version and commit metadata (PRC-CI-010); attestations and SBOM are attached and verifiable as specified in D-058.
-- Keep milestone-to-release grouping aligned with the roadmap: each planned version has a GitHub milestone, and the Git tag plus GitHub Release on `main` represent the released state (D-062; `PROJECT_MANAGEMENT.md`).
+- Keep milestone-to-release grouping aligned with the roadmap: each planned version has a GitHub milestone and implementation issues are assigned at creation. After publication the release workflow closes the milestone; unfinished issues move explicitly to the next milestone, not silently to done. The Git tag plus GitHub Release on `main` represent the released state (D-062; `PROJECT_MANAGEMENT.md`).
 
 ## 7. Compatibility and release milestones
 

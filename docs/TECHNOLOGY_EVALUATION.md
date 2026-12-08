@@ -1,6 +1,6 @@
 # Technology evaluation
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 >
 > **Owns:** Selected technology inventory, alternatives, licensing and implementation-time open choices.
 >
@@ -28,23 +28,23 @@ Selections must support the approved modular monolith, shared web/REST/MCP use c
 | Logging | Pino | Version pinned at implementation | MIT; D-048 |
 | Media | Filesystem persistent volume behind storage interface; SHA-256 content addressing | No external object-store dependency in initial design | No additional service; D-016, D-049 |
 | Background jobs | PostgreSQL-backed worker queue | pg-boss or Graphile Worker: final choice at implementation | Both MIT; D-042 |
-| Authentication | Local password/session initially; mature OAuth/OIDC library for later OIDC and device authorization; Argon2id | Argon2 library and OAuth/OIDC server library not selected yet | Must pass D-007 and security/architecture review; D-034…D-036, ADR-0004 |
-| Image security | Content sniffing, SVG sanitization, image metadata stripping and renditions | Image-processing library and upload malware scanner not selected | Must pass D-007 for shipped components; D-016 |
+| Authentication | Local password/session initially; mature OAuth/OIDC server library for initial-release device authorization; upstream OIDC/Authentik login after initial release; Argon2id | Argon2 library and OAuth/OIDC server library not selected yet | Must pass D-007 and security/architecture review; D-034…D-036, D-065, ADR-0004 |
+| Image security | Content sniffing, SVG sanitization, image metadata stripping and renditions | Image-processing/sanitization libraries not selected; upload malware scanning is only a proposal | Must pass D-007 for shipped components; D-016 |
 | Licensing / supply chain | CI licence check, vulnerability scanning, lockfile, pinned actions, attestations/SBOM | CI tools pinned at implementation | D-007, D-058 |
 
 “Version pinned at implementation” is intentional: the decisions fix the stack and some evaluated versions, but do not approve exact versions for every dependency. Do not silently treat an unpinned package version as an approved commitment. **[Approved, D-040…D-049, D-058]**
 
 ## 3. Alternatives considered and rationale
 
-| Area | Selected | Considered / rejected | Rationale and trace |
+| Area | Selected | Recorded alternatives / proposed comparisons | Rationale and trace |
 |---|---|---|---|
 | Backend | TypeScript, Node.js 26, Fastify + TypeBox | Python/FastAPI/Pydantic; Go/chi or Huma; NestJS | Python and Go have credible ecosystems but lack the same shared parser/types with React; NestJS adds a heavier DI framework than needed. TypeScript supports the common parser and shared types. **[Approved, D-040, ADR-0004]** |
-| Database | PostgreSQL 18 separate container | PostgreSQL 19; SQLite server database | Owner selected PostgreSQL 18, supported until 2030-11-14 as recorded. Relational constraints, transactions, JSONB for variable structures, FTS and queue support fit concurrent web/API/MCP access. SQLite remains suitable for offline client storage, not the server source of truth. **[Approved, D-042]** |
+| Database | PostgreSQL 18 separate container | PostgreSQL 19; SQLite server database **[Proposed comparison]** | Owner selected PostgreSQL 18 over 19; support end 2030-11-14 is recorded in D-042. Relational constraints, transactions, JSONB, FTS and the job queue fit the approved architecture. This does not select the separate mobile project's storage technology. **[Approved selection, D-042]** |
 | Search | PostgreSQL FTS + `pg_trgm` | Dedicated search engine | Avoid index synchronization and another service at expected scale; revisit only after measured ranking/latency need and ADR. **[Approved, D-043]** |
 | Sync | Custom cursor pull + idempotent event push | General-purpose sync engines | Content is server-owned/read-only on mobile and learning writes are event-oriented; semantic reconciliation remains application-specific. **[Approved, D-032, ADR-0003]** |
-| Web | React/Vite SPA | Next.js SSR; SvelteKit | SSR is unnecessary for private single-user app; React selected, supports same-origin static serving and shared TypeScript ecosystem. **[Approved, D-041]** |
+| Web | React/Vite SPA | Next.js SSR; SvelteKit **[Proposed comparisons, not recorded owner rejections]** | React/Vite and same-origin static serving are selected; SSR is not in v1. **[Approved, D-041]** |
 | Editor | CodeMirror 6 source editor with live AST preview | Initial WYSIWYG editor | Source editing preserves Noetelia Markdown; WYSIWYG excluded from initial release unless later ADR guarantees lossless round-trip. **[Approved, D-019]** |
-| Graph | Cytoscape.js + Dagre layout | elkjs; React Flow | Cytoscape and layout dependencies are MIT; elkjs requires EPL/GPL licensing and an ADR. **[Approved, D-046]** |
+| Graph | Cytoscape.js + Dagre layout | elkjs; React Flow **[Proposed comparison]** | Cytoscape and layout dependencies are MIT; elkjs requires EPL/GPL licensing and an ADR. **[Approved selection, D-046]** |
 | Citations | citeproc-js under AGPL-3.0-or-later | Built-in formatter; `@citation-js/plugin-csl` | Established CSL processor; same underlying citeproc-js licence. Built-in formatter remains fallback if processor becomes unusable. Allowed under D-007 by ADR-0005. **[Approved, D-045]** |
 | PDF | Headless Chromium with Playwright, from server-rendered AST HTML | Typst; WeasyPrint | Chromium/Playwright chosen for HTML renderer fidelity and math; Typst conversion from TeX math incomplete, WeasyPrint adds Python runtime/pre-rendering. **[Approved, D-044]** |
 | Media | Content-addressed persistent volume | S3-compatible service | S3-compatible backend is possible only by future ADR; no built-in downloader. **[Approved, D-016, D-049]** |

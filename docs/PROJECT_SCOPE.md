@@ -41,7 +41,7 @@ The Noetelia repository (`NicoTM77/Noetelia`, cloned at `/workspaces/Noetelia`) 
 | CON-005 | Single user initially; proper authentication/authorization nevertheless mandatory. | B§13 |
 | CON-006 | Container images are distributed through GitHub Container Registry; publication follows the branch-based matrix in B§20.4. | B§20 |
 | CON-007 | Permanent branches `main` (stable releases only) and `develop` (integration); every implementation task uses its own branch from `develop` and a PR targeting `develop`. | B§19 |
-| CON-008 | Use the existing repository, GitHub Project and authentication mechanism; do not create replacements or add credentials unnecessarily. | B§1.1 |
+| CON-008 | Use the existing repository and authentication mechanism; do not create replacements or add credentials unnecessarily. D-002 clarifies that the brief's “GitHub Project” means the repository: no separate Project board; Kanban is authoritative with Issues + Milestones for overview. | B§1.1 |
 | CON-009 | Web, REST API and MCP MUST enforce the same business rules; no interface may bypass integrity requirements. | B§3, §10.3, §17 |
 | CON-010 | Noetelia exposes capabilities without agent-specific approval workflows. Agent autonomy/approval policy lives in agent configuration; technical security boundaries are enforced by application permissions. | B§10.2 |
 | CON-011 | Externally supplied content and agent-generated data are untrusted input. | B§13 |
@@ -70,5 +70,12 @@ CON-001 remain unchanged.
 
 ## 6. Initial-release scope
 
-[Open] Not yet defined (Q-090). Any proposed deferral of an established requirement must be
-documented and approved (B§22.2).
+**[Approved, D-065]** `1.0.0` includes all in-scope requirements except four features retained
+for 1.x: exercise wave 3 (image hotspot and branching scenarios, starting immediately after
+1.0), OIDC/Authentik login (D-036), MCP-spec OAuth (D-035), and user-triggered FSRS optimization
+(D-026). Exercise waves 1–2 remain in the initial release. The approved milestone sequence and
+proposed work-package decomposition are in `IMPLEMENTATION_ROADMAP.md`; this allocation is not
+authorization to implement or create tasks (CON-012). Further deferrals require owner approval.
+
+**[Approved, D-067]** English UI first and i18n-ready; German UI translation follows 1.0.
+German and English content support is in the initial scope, extensible by configuration.

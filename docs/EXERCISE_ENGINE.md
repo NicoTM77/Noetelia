@@ -1,12 +1,12 @@
 # Exercise engine
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Exercise type registry, per-type schemas, deterministic evaluation rules, representation generation, explanations and references.
 
 **Requirements in scope:** FR-EX-*, FR-EVAL-*; FR-OBJ-002/004; FR-ENG-004; FR-MOB-006/014/015; NFR-ACC-001, NFR-CONS-001.
 
-All eleven type schemas are specified in `spec/schemas/exercises/` before implementation. Wave 1 and 2 are in 1.0; wave 3 starts after 1.0. **[Approved, D-028, D-065]** The native SwiftUI client is a separate project; this document specifies equivalent schemas/evaluation contracts only (CON-003).
+All eleven type schemas are specified in `spec/schemas/exercises/` in the first exercise-engine milestone, v0.4.0, before the corresponding runtime implementations. Wave 1 ships in v0.4.0 and wave 2 in v0.6.0; both are in 1.0. Wave 3 starts immediately after 1.0. **[Approved, D-028, D-065]** The native SwiftUI client is a separate project; this document specifies equivalent schemas/evaluation contracts only (CON-003).
 
 ## 1. Shared contract
 
@@ -93,11 +93,11 @@ Scenario content is a finite authored graph with stable step and choice identifi
 
 | Wave | Types | Release allocation |
 |---|---|---|
-| 1 | Flashcard, single choice, multiple selection, numerical input, numerical slider | 1.0 |
-| 2 | Ordering, matching, categorization, selection-based fill-in-the-blank | 1.0 |
-| 3 | Image hotspot, branching interactive scenario | After 1.0 |
+| 1 | Flashcard, single choice, multiple selection, numerical input, numerical slider | v0.4.0; included in 1.0 |
+| 2 | Ordering, matching, categorization, selection-based fill-in-the-blank | v0.6.0; included in 1.0 |
+| 3 | Image hotspot, branching interactive scenario | 1.x; starts immediately after 1.0 |
 
-All eleven schemas are produced in the first exercise-engine milestone, irrespective of implementation wave. **[Approved, D-028, D-065]**
+All eleven schemas are produced in the first exercise-engine milestone, v0.4.0, irrespective of implementation wave. **[Approved, D-028, D-065]** T-010 remains **[Proposed]**; its schema-level evidence attribution needs a disposition before the v0.5.0 spec-v1 freeze, even though wave-3 runtime/UI acceptance follows after 1.0.
 
 Store schemas as JSON Schema 2020-12 under `spec/schemas/exercises/`, stable major-version `$id`; preserve supported older schemas and detect breaking changes. Golden per-type evaluation and generation vectors are stored under `spec/vectors/grading/` and relevant generator vectors under `spec/vectors/scheduling/` per D-059. CI must validate server implementation against vectors; Swift client testing remains separate (CON-003, FR-MOB-015).
 

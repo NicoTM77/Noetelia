@@ -163,9 +163,8 @@ table. The catalogue below records D-054; exact argument and result contracts be
   purge is unavailable to agents (D-038, D-053, D-055).
 - **[Approved]** Content deletion is soft deletion to trash; dependents require confirmation and
   explicit reassignment. Merge/recovery semantics follow D-053. Do not equate merge with purge.
-- **[Open]** D-054 refers to merge rules Q-065, but the decision log does not specify the complete
-  objective merge algorithm, especially scheduling/history edge cases. Keep `merge_objectives`
-  blocked from implementation until that contract is resolved; do not invent the algorithm.
+- **[Approved: D-053]** Mark the duplicate `merged_into` its target and compute target state by replaying the union of both event histories, without changing original events; merge is reversible.
+- **[Open]** Specify the remaining merge/unmerge routing, equal-time ordering, shared-session and later-history edge cases with the learning/data/sync contracts before accepting `merge_objectives` as complete; do not replace the approved union replay with an invented state-combination rule.
 
 ## 9. Errors and audit
 
@@ -219,16 +218,13 @@ The following are not approved decisions and must not be treated as implementati
 - **[Proposed]** Confirm that the proposed security/acceptance checklist in §10 is suitable as the
   MCP-specific verification baseline; set evaluation success/context-cost measures when designing
   the evaluation set.
-- **[Proposed]** Resolve the `merge_objectives` history/scheduling semantics explicitly before
-  enabling that tool; Q-065 is marked decided for safe destructive-operation policy, but its
-  decision entry leaves merge rules unspecified.
+- **[Proposed]** Resolve the remaining `merge_objectives`/unmerge history and routing edge cases before enabling the tool; D-053 already settles unchanged-event union replay and reversibility.
 - **[Proposed]** Set exact per-tool schema limits, idempotency behavior, pagination bounds and
   error details in `spec/mcp/`, then review for compatibility and public-safe disclosure.
 
 ### Gaps and unresolved contract details
 
-- **[Open]** Merge semantics and learning-history edge cases (`merge_objectives`; D-054/Q-065,
-  D-053).
+- **[Open]** Remaining merge/unmerge routing and learning-history edge cases (`merge_objectives`; D-053/D-054), not the already-approved union-replay principle.
 - **[Open]** Exact tool input/output schemas, resource representations, pagination/output limits,
   idempotency semantics and error-field shapes (`spec/mcp/`; D-054, D-056, D-059).
 - **[Open]** SDK package pin/license and intended-client compatibility evidence; test the approved

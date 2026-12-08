@@ -1,6 +1,6 @@
 # UX requirements
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Web information architecture, reading UX with progressive detail, session UX, remediation, dashboard, graph UX, editor, accessibility and responsive behavior.
 
@@ -20,7 +20,7 @@ Key areas and requirements:
 | Article reading | Render normalized AST with shared renderer; switch article TL;DR/section summaries and full details; navigate nested sections and citations; show provenance coverage; display reading state and explicit completion controls; opening changes section to in-progress, completion is explicit; mastery remains separate (FR-KB-007/008, FR-LIFE-002/005; D-012…015, D-024). |
 | Editor | Noetelia Markdown source editor with live AST preview matching reading mode; inline server validation errors; section outline with stable IDs hidden; assistive pickers for internal links, sources/citations, claims, media and directives; save requires change class/reason semantics and material-change dry-run/confirmation where needed (D-019, D-051; FR-KB-*, FR-REV-*). WYSIWYG is not initial scope. |
 | Study session | Configure scope, eligibility, priority, limit and practice-only mode; explain dormant-objective activation choice; show progress, answer reveal/evaluation, self-assessment anchors, feedback, and remediation; preserve omitted candidates; allow save/reuse configurations (FR-SES-001…010, FR-REM-001; D-022…025). |
-| Dashboard/mastery | Show due/overdue, recommendations/workload, progress, retention/mastery estimates, changed-to-relearn list, reading/path progress and prerequisite gaps; label estimates and show basis; dimensions without evidence say “not assessed”; separate coverage and retention, no blended score (FR-DASH-001…004; D-027, D-030/031). No streaks, points, leaderboards, punitive missed-day messaging. |
+| Dashboard/mastery | Show due/overdue, recommendations/workload, progress, retention/mastery estimates, changed-to-relearn list, reading/path progress and prerequisite gaps; label estimates and show basis; dimensions without representations say “not assessed”; separate coverage and retention, no blended score (FR-DASH-001…004; D-027, D-030/031). No streaks, points, leaderboards, punitive missed-day messaging. |
 | Graph | Bounded neighborhood around selected entity, filters, incremental expansion, mastery and relationship styling; prerequisite tree with gaps, path view, optional backlinks. Always provide equivalent structured list/tree view with same filters (FR-GRAPH-001…007; D-018, D-031, D-046). |
 | Maintenance queue | Paginated queue for overdue verification, open feedback flags and broken source links; order by overdue degree × importance of dependent objectives × active learning; enable verify/resolve actions and access recent changes (FR-MAINT-001…010; D-050). |
 | Recent changes | Filter by principal, change class and period; show revision diff and affected objectives; one-click revert creates restoring revision and voids associated `content_changed` events; no agent approval workflow (D-051). |
@@ -42,7 +42,7 @@ Expose defaults for daily review, smart time-budget review, all due reviews, pra
 
 When a session includes dormant objectives, ask whether to activate them (scheduling applies) or include practice-only. By default counted reviews update the scheduler even if early/out of schedule; one scheduling-relevant attempt per objective per session except learning/relearning steps; further attempts are practice. Practice-only events do not change scheduling; failed objectives can be explicitly marked for relearning at session end. **[Approved, D-025]**
 
-For time/cap limits, omitted objectives stay eligible. Communicate estimates without guilt or streak pressure. Selection and randomization must reproduce across clients only after T-006 seed/PRNG contract is approved; do not imply unapproved random ordering is fixed. **[Approved, D-020, D-023; T-006 open]**
+For time/cap limits, omitted objectives stay eligible. Communicate estimates without guilt or streak pressure. Deterministic cross-client results are required (NFR-CONS-001); the exact seed/PRNG contract remains **[Proposed; T-006]** and must be approved before session conformance can be accepted. Do not treat the unresolved contract as permission for divergent random ordering.
 
 ## 4. Dashboard and graph semantics
 

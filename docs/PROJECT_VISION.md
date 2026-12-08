@@ -57,7 +57,9 @@ automated via externally configured Hermes workflows (B§10.1–10.2).
 
 ## 5. Success criteria [Proposed]
 
-These are proposals for owner review (see Q-091), not approved targets:
+These qualitative scenarios remain **[Proposed]**, not additional owner-approved targets.
+Sizing/performance and accessibility/recovery targets are already approved in D-066/D-067
+and recorded in `NON_FUNCTIONAL_REQUIREMENTS.md`; Q-091 is no longer open.
 
 - The user can study years-old material and see, per objective, when and how it was last
   evidenced, from which sources it derives, and whether it is due for verification.

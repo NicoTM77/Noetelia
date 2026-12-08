@@ -5,7 +5,10 @@
 
 ## 1. Decision agenda (order of discussion)
 
-Ordered by how many other areas depend on the outcome. One area is discussed at a time.
+Ordered by how many other areas depend on the outcome. The original owner-decision agenda is
+complete through D-067; “Done” means the policy was decided, not that settings were applied,
+drafts approved, contracts generated, tests run or implementation authorized. Specification
+proposals and unresolved reconciliation gaps are indexed in §4.
 
 | Order | Area | Questions | Why this position | State |
 |---|---|---|---|---|
@@ -126,7 +129,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 | ID | Tension | Affects | Handling |
 |---|---|---|---|
-| T-001 | Brief requires enforced checks/branch protection (B§18.2, §19.3); plan/visibility does not allow it. | PRC-CI-003 | Resolved by D-006/D-008 (public repository, rulesets) |
+| T-001 | Brief requires enforced checks/branch protection (B§18.2, §19.3); plan/visibility does not allow it. | PRC-CI-003 | Policy resolved by D-006/D-008 (public repository, rulesets); application/check-name verification remains pending in GIT_WORKFLOW §5–6 |
 | T-002 | Brief states GitHub Project access is granted; the GitHub App cannot see it. | PRC-PM-001 | Resolved by D-002 (no Project; "GitHub Project" meant the repository) |
 | T-003 | Mobile schedules offline independently, yet the server is authoritative (B§12.6–12.7). Divergence possible when parameters/algorithm versions differ. | FR-MOB-*, FR-ENG-* | Resolved by D-032 (server-authoritative replay; versioned deterministic client calculation; spec vectors D-059) |
 | T-004 | Material content changes flag objectives for relearning, while offline reviews may target obsolete versions. | FR-REV-003, FR-MOB-010 | Resolved by D-030/D-032/D-052 (events reference revisions; replay applies content changes) |
@@ -134,6 +137,29 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | T-006 | Mobile and web must produce equivalent sessions including "randomized selection" — requires specified PRNG for reproducibility. | FR-SES-010 | Open → learning-engine specification (seeded PRNG defined in spec vectors, D-059) |
 | T-007 | Embedded external video (e.g. YouTube) causes third-party requests from the browser, in tension with private/no-telemetry operation. | NFR-DEP-004/005 | Resolved by D-016 (click-to-load facade, provider allow-list) |
 | T-008 | Re-running a failed `main` pipeline must not overwrite a published version tag, but must be able to complete a partially failed publication. | PRC-CI-008 | Resolved by D-057/D-058 (revision-label guard, idempotent re-run) |
-| T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Resolved by D-061 (0 approvals generally; owner code-owner approval on sensitive paths) |
-| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Open → exercise-engine specification (per-step evidence attribution; wave 3, after 1.0) |
+| T-009 | All agent PRs authored by one bot identity cannot be approved by that identity. | PRC-GIT-004 | Policy resolved by D-061 (0 general approvals; owner code-owner approval on sensitive paths); enforcement with 0 approvals and main-only fallback still require owner verification |
+| T-010 | Branching scenarios may evidence several objectives; evidence attribution must be per step, not per scenario. | FR-EX-020, FR-OBJ-004 | Open → exercise-engine specification (per-step evidence attribution; wave-3 runtime after 1.0, but all eleven schemas are due in v0.4.0 before the v0.5.0 v1 freeze) |
 | T-011 | Agents need broad write access (B§10) while agent data is untrusted (B§13). | FR-MCP-*, NFR-SEC-* | Resolved by D-038/D-053/D-055 (scopes, no admin/purge for agents, dry-run + blast-radius limit, revert) |
+
+## 4. Remaining review and verification agenda
+
+The items below are **open details/proposals**, not new owner-approved decisions and not a
+reopening of Q-001…Q-095. Their owning drafts retain the full proposed contracts. Nothing here
+creates implementation cards/issues or authorizes code (CON-012).
+
+| Area / owner | Remaining disposition or evidence |
+|---|---|
+| `GIT_WORKFLOW.md` §5–6 | All S-01…S-14 settings remain pending/unverified or proposed/open; apply default branch before rulesets, add required check names only after they report, verify D-061 code-owner enforcement with 0 general approvals and main-only fallback. Reconcile S-14 observed permission versus pending checklist. |
+| `GIT_WORKFLOW.md`, `PROJECT_MANAGEMENT.md`, `CI_CD.md` | D-057 automatic back-merge PR identity/permissions and check-trigger behavior must be reconciled with S-05's earlier Off proposal; no silent new credential or automatic-approval permission. D-061 every-PR Kanban review versus D-060 no board before implementation approval needs owner disposition for planning PRs. Ordinary task/back-merge merge actor, naming, cleanup and PR-template details remain open. |
+| `IMPLEMENTATION_ROADMAP.md` | D-065 v0.3 full MCP surface depends on learning, paths/insights and maintenance delivered later. Owner must clarify staging/acceptance rather than accept unsupported stubs as full capability. |
+| `IMPLEMENTATION_ROADMAP.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md` | v0.5 v1 freeze needs advance contracts for later wave 2/3, mastery/paths and material-change/revert sync. All eleven exercise schemas are due at v0.4; T-010 cannot be deferred solely because wave-3 runtime is 1.x. Revision/classification safeguards must precede callers, not wait for v0.7 maintenance UX. |
+| `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md` | T-006 exact session/generator PRNG, seed/canonical ordering; scheduler constants/rounding/day/timezone/hash and urgency formula; evidence windows/representation thresholds; numeric/unit/tolerance/partial-score rules and T-010 scenario evidence/aggregation. Deterministic intent is not an executable conformance contract. |
+| `API_SPECIFICATION.md`, `OFFLINE_SYNC_PROTOCOL.md`, `MCP_SPECIFICATION.md`, `spec/README.md` | Exact endpoint/tool/schema/envelope and error shapes; selection/dependency closure, cursor/snapshot binding/expiry, batching/limits, clock correction/tie-breaks, idempotency/retry and merge/unmerge replay routing; schema URI base, support/deprecation duration and MCP evaluation metrics. D-053 already approves union-history replay/reversible objective merge; remaining routing/edge-case details must not reopen that baseline. |
+| `SECURITY.md`, `DATA_MODEL.md`, `KNOWLEDGE_MAINTENANCE.md` | Audit revision references versus purge; optional trash retention versus interactive-admin-only purge; exact auth/session/token/revocation/scopes, resource limits and isolation/secret policy. ASVS applicability/evidence or owner-approved exceptions must cover gaps; they are not implicitly waived. R-007 does not authorize bulk revert by principal/time. |
+| `KNOWLEDGE_MANAGEMENT.md`, `SOURCE_PROVENANCE.md`, `UX_REQUIREMENTS.md` | Exact directive/AST/media/source/citation rendering and validation details, accessible per-control interaction, layout and detailed UX proposals remain reviewable designs, not additional approved decisions. |
+| `TECHNOLOGY_EVALUATION.md`, `ARCHITECTURE.md`, `DEPLOYMENT.md`, `TESTING_STRATEGY.md` | Queue and remaining library/profile selections, tested native availability/licensing, backup media durability/recovery/upgrade procedure, test frameworks/vector envelopes/tolerances, evaluation thresholds and reproducible evidence still need implementation-time review. Approved D-066/D-067 targets remain unchanged. |
+| `REQUIREMENTS_TRACEABILITY.md` | Family-level planned verification/release mapping now exists; generated contracts, vector payloads, per-task test/evidence IDs and actual execution results remain pending. Historical decision/ADR shorthand is not a new requirement ID. |
+
+Review or documentation completeness is not product verification, conformance, release
+readiness or permission to create/dispatch implementation work. Further owner decisions must
+be recorded in `DECISION_LOG.md`; unresolved proposals remain in their owning drafts.

@@ -1,6 +1,7 @@
 # Implementation roadmap
 
-> **Status:** Draft — proposed release allocation from owner-approved scope (D-065…D-067). Planning only; no implementation or implementation-task creation is authorized before explicit owner authorization (CON-012, PRC-PM-004).
+> **Status:** Draft for baseline review (2026-12-08).
+> Release allocation follows owner-approved scope (D-065…D-067); only the detailed decomposition is proposed. Planning only; no implementation or implementation-task creation is authorized before explicit owner authorization (CON-012, PRC-PM-004).
 > **Last updated:** 2026-12-08
 
 **Owns:** Release phases, milestone scope, dependencies, initial-release scope, and proposed candidate work packages. Requirements and detailed designs remain in their owning documents; this roadmap references IDs rather than copying specifications.
@@ -12,7 +13,13 @@
 - **[Established, CON-001…CON-012]** All milestones retain project boundaries: no embedded AI, single-user initial scope, Docker/Compose self-hosting, shared business rules across interfaces, separate mobile project (contracts only), and explicit owner authorization before implementation.
 - **[Approved, D-066/D-067]** Performance is evaluated at design volume in v0.8.0. Accessibility target is WCAG 2.2 AA. Backup targets are RPO ≤ 24 h and RTO ≤ 1 h. See owning requirements and decisions for complete contracts.
 
-## 2. Proposed milestone sequence
+### Step 0 — Baseline review and implementation authorization
+
+**[Established, CON-012; PRC-PM-004]** This is a planning-only gate, not a product milestone or a deliverable release. No cards/issues or code are created by this roadmap.
+
+**[Proposed] Exit checklist:** Reconcile the decision log, ADRs, requirements and owning draft specifications; collect explicit disposition of remaining proposed contracts and the cross-milestone dependencies below; distinguish documentation review from owner decision approval and from future runtime verification. Record the owner setup prerequisites in `GIT_WORKFLOW.md`/`CI_CD.md` with their actual sequencing (for example, public-package visibility only after first publication), not as settings already applied. Obtain separate explicit owner authorization before implementation/task creation. Step 0 does not require nonexistent application tests and does not authorize implementation merely because the documents have been reviewed.
+
+## 2. Approved milestone sequence
 
 The milestone order, names, and scope below are **[Approved at the scope level, D-065]**. Candidate work packages in §3 are planning decomposition proposals, not approved implementation cards. Detailed acceptance evidence belongs in task cards and owning specifications.
 
@@ -34,6 +41,16 @@ The milestone order, names, and scope below are **[Approved at the scope level, 
 - Shared application-layer business rules, centralized scopes, input validation, auditability and database integrity apply across relevant releases, not as optional late hardening (CON-009, NFR-INT-001…003, NFR-SEC-001…009, D-038).
 - CI validates PRs and gates publication; release artifacts follow the approved version, branch, architecture and supply-chain policy (PRC-CI-001…010, PRC-REL-001…004, D-008, D-010, D-057/D-058).
 - D-065 lists milestone contents; no per-milestone numeric acceptance thresholds are added here beyond approved targets in D-066/D-067 and owning requirements. Further task-level acceptance criteria must be traceable to those sources, not invented in this roadmap.
+
+### Cross-milestone dependencies requiring owner disposition
+
+D-065 remains authoritative; the following gaps are not silently resolved by changing milestone allocations or calling stubbed operations complete:
+
+- **v0.3.0 full MCP surface versus later capabilities:** D-054 includes objective/exercise/path management, learning overviews/history and maintenance tools, while D-065 introduces learning in v0.4.0, paths/insights in v0.6.0 and maintenance in v0.7.0. Shared contracts and dependency foundations must be available before their callers; whether early tools can be contract-complete but not feature-complete requires an explicit owner decision. Merely returning unsupported/empty stub results is not acceptance of the full surface.
+- **v0.5.0 spec-v1 freeze versus later features:** v0.4.0 must supply all eleven exercise schemas (D-028), including wave-3 T-010 evidence attribution needed by those contracts, despite deferred runtime/UI. Contracts for wave 2, mastery/paths and material-change/revert sync also need sufficient definition before v0.5.0 freeze. T-006 PRNG and scheduler constants must be settled for v0.4.0 conformance; later runtime allocation does not excuse unspecified v1 wire semantics.
+- **v0.2.0 revision/trash integrity versus v0.7.0 material-change workflow:** Preserve D-051 class/reason/concurrency/dependency safeguards in foundational writes from their introduction. Do not silently delay write integrity until maintenance UX arrives; learning effects need their event/replay foundations when learning is introduced. Exact prerequisite-package boundaries remain proposed.
+
+**[Proposed] Recommended disposition:** Specify the shared contracts and required integrity foundations ahead of their consumers, while retaining D-065 user-facing milestones. Obtain an explicit D-065 clarification/amendment for staged MCP feature acceptance if the owner chooses that interpretation; do not approve a partial v0.3.0 as “full MCP” without it. Keep post-1.0 runtime exclusions unchanged.
 
 ## 3. Candidate single-card work packages [Proposed]
 

@@ -132,7 +132,7 @@ here; changing any of them requires a new entry below.
   all merges.
 - **Dropped:** D-001's provenance/force-push detection job (now prevented server-side).
   Retained: publication workflows re-validate before publishing (required by B§20 anyway).
-- **Open:** tag protection (Area 7); review responsibility (Q-082).
+- **Follow-up resolution:** stable release tag integrity is addressed by D-058; review responsibility (Q-082) by D-061. Owner application/verification remains pending in `GIT_WORKFLOW.md` §6.
 - **Affects:** PRC-CI-003, PRC-GIT-001…004, T-001, R-005, `GIT_WORKFLOW.md` §5–6.
 
 ### D-009 · 2026-12-08 · Public GHCR image (supersedes D-003)
@@ -173,7 +173,7 @@ here; changing any of them requires a new entry below.
   app — embed schemas and test vectors; clients interact with the server only over the API.
 - **Compatibility:** D-007 (dependency policy) is compatible. Files that combine both licences
   must not be created; generated client code derived from `spec/` follows `spec/`'s licence.
-- **Open:** contribution policy (DCO sign-off vs. none) — Q-084.
+- **Follow-up resolution:** contribution policy (Q-084) is DCO sign-off, no CLA, per D-063.
 - **Affects:** NFR-MAINT-001, `README.md`, `spec/README.md`, `AGENTS.md`.
 
 ### D-012 · 2026-12-08 · Article content format (ADR-0001)
@@ -210,7 +210,7 @@ here; changing any of them requires a new entry below.
 - **Attachment rules:** a citation attaches to its enclosing claim, otherwise to its section.
   Learning objectives link to claims where available, otherwise to sections; material changes to a
   claim flag only its dependent objectives. Volatility/verification inherit article → section →
-  claim unless set explicitly (rules: Q-060).
+  claim unless set explicitly (rules: D-050 (Q-060 resolved)).
 - **Integrity:** removing a claim that has dependents (objectives, verifications, citations,
   relationships) is rejected unless explicitly confirmed with reassignment — same semantics as
   section deletion (D-013).
@@ -234,7 +234,7 @@ here; changing any of them requires a new entry below.
   citation or a `disputes` relationship to an alternative claim. Alternatives coexist; Noetelia
   never resolves disputes automatically; resolutions are explicit, revisioned edits.
 - **Formatting:** human-readable citations are rendered from CSL data with an established CSL
-  processor (library choice and licence: Area 4, D-007).
+  processor (library/licence selected by D-045 / ADR-0005 under D-007).
 - **Affects:** FR-SRC-001…009, FR-EXP-*, `SOURCE_PROVENANCE.md`, `DATA_MODEL.md`.
 
 ### D-016 · 2026-12-08 · Media and attachments
@@ -296,7 +296,7 @@ here; changing any of them requires a new entry below.
 ### D-019 · 2026-12-08 · Web editing experience: source editor with live preview
 
 - **Decision:** The initial web editor is a **source editor for Noetelia Markdown** (CodeMirror 6
-  class component; final library choice Area 4) with live AST-based preview using the same
+  class component; selected by D-041) with live AST-based preview using the same
   renderer as reading mode, server-side validation feedback inline, and assistive panels:
   insert/search pickers for internal links, citations/sources, claims, media and directives;
   section outline with hidden stable IDs (D-013). WYSIWYG editing is **not** in the initial
@@ -313,7 +313,7 @@ here; changing any of them requires a new entry below.
   upgrades (e.g. FSRS-7) only via ADR plus replay. Details: `adr/0002-scheduling-foundation.md`.
 - **Correction to research note:** `ts-fsrs` v6 supports FSRS-7 (default) and FSRS-6;
   `swift-fsrs` v6.0.0 supports FSRS-6/-5 only (verified 2026-12-08).
-- **Affects:** FR-LE-*, FR-MOB-012…016, NFR-CONS-001, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`, `DATA_MODEL.md`.
+- **Affects:** FR-ENG-*, FR-MOB-012…016, NFR-CONS-001, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`, `DATA_MODEL.md`.
 
 ### D-021 · 2026-12-08 · One scheduling state per objective plus evidence dimensions
 
@@ -323,16 +323,16 @@ here; changing any of them requires a new entry below.
   override within type-specific allowed values.
 - **Grade mapping:** dimension-aware conversion of outcomes to FSRS grades happens in the policy
   layer (FSRS itself unmodified); recognition successes earn reduced credit (e.g. at most *Hard*),
-  failures count fully. Exact table: Q-022.
+  failures count fully. Exact table: D-022 (Q-022 resolved).
 - **Representation selection:** deterministic, stage-dependent — new/weak objectives favour
   recognition formats, established objectives favour recall and application formats — so an
   objective cannot be maintained long-term through recognition alone. Specified for clients.
 - **Statistics:** per-dimension and per-representation evidence (attempts, success rate, trend,
   last date) are derived from the event log and presented as evidence, not as cognitive claims.
-  Mastery calculation/display: Q-027.
+  Mastery calculation/display: D-027 (Q-027 resolved).
 - **Rejected:** separate FSRS states per dimension (≈3× workload; dimensions not independent);
   all formats equal (overstates recall).
-- **Affects:** FR-LO-001…004, FR-EX-*, FR-LE-002/003, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`.
+- **Affects:** FR-OBJ-001…004, FR-EX-*, FR-ENG-002…004, FR-DASH-*, FR-MOB-014/015, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`.
 
 ### D-022 · 2026-12-08 · Outcome → FSRS grade mapping (policy v1)
 
@@ -356,7 +356,7 @@ here; changing any of them requires a new entry below.
 - **Personal difficulty display** derives from evidence statistics, not from FSRS difficulty
   alone (recognition-heavy histories raise FSRS D). Mapping values may be recalibrated later
   from the event log via ADR and replay (D-020).
-- **Affects:** FR-LE-002/003, FR-EX-*, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `spec/` test vectors.
+- **Affects:** FR-ENG-002…004, FR-EX-*, FR-DASH-*, FR-MOB-014/015, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `spec/` test vectors.
 
 ### D-023 · 2026-12-08 · Importance → target retention, prioritization, maximum interval
 
@@ -369,7 +369,7 @@ here; changing any of them requires a new entry below.
 - **Retroactivity:** retention/class/max-interval changes re-derive due dates from the event log
   immediately (D-020); settings are synchronized to clients so offline computation matches.
 - **No per-objective retention overrides;** importance is the only per-objective lever.
-- **Affects:** FR-LO-005…007, FR-LE-004, FR-SES-004, FR-MOB-014, `LEARNING_ENGINE.md`.
+- **Affects:** FR-OBJ-005…007, FR-ENG-003, FR-SES-004, FR-MOB-014, `LEARNING_ENGINE.md`.
 
 ### D-024 · 2026-12-08 · Objective lifecycle and activation rules
 
@@ -391,7 +391,7 @@ here; changing any of them requires a new entry below.
 - **No implicit deactivation:** resetting reading state never deactivates; suspension is explicit,
   also in bulk by scope with a preview of objectives shared with other scopes.
 - **Offline:** reading-state changes are timestamped events; per section the latest change wins.
-- **Affects:** FR-LIFE-001…005, FR-LO-*, FR-SES-*, FR-MOB-015/016, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
+- **Affects:** FR-LIFE-001…005, FR-OBJ-*, FR-SES-*, FR-MOB-015/016, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
 
 ### D-025 · 2026-12-08 · Out-of-schedule practice
 
@@ -406,7 +406,7 @@ here; changing any of them requires a new entry below.
   objectives may be explicitly marked for relearning.
 - **Dormant objectives in sessions:** the session start prompts to activate them (then they
   count) or to include them in practice-only mode.
-- **Affects:** FR-SES-*, FR-LE-*, FR-MOB-013/014, `LEARNING_ENGINE.md`, `spec/` event schema.
+- **Affects:** FR-SES-*, FR-ENG-*, FR-MOB-014/015, `LEARNING_ENGINE.md`, `spec/` event schema.
 
 ### D-026 · 2026-12-08 · CON-001 clarification; FSRS parameter optimization
 
@@ -421,7 +421,7 @@ here; changing any of them requires a new entry below.
   **after the initial release** (needs months of data). Default FSRS-6 parameters until then.
 - **Note for Area 4:** optimizer exists in Rust (`fsrs-rs`; Node binding) — native build for
   amd64 and arm64 required (D-010); licence BSD-3-Clause (D-007 compliant).
-- **Affects:** CON-001, FR-LE-*, `PROJECT_SCOPE.md`, `LEARNING_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
+- **Affects:** CON-001, FR-ENG-*, `PROJECT_SCOPE.md`, `LEARNING_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
 
 ### D-027 · 2026-12-08 · Mastery model and display (policy v1)
 
@@ -441,7 +441,7 @@ here; changing any of them requires a new entry below.
   importance breakdown; no single blended score.
 - **Long-term development:** time series derived from the event log (server-computed; clients
   compute current values locally).
-- **Affects:** FR-DASH-*, FR-GRAPH-005, FR-LO-*, FR-MOB-017, `LEARNING_ENGINE.md`, `UX_REQUIREMENTS.md`.
+- **Affects:** FR-DASH-*, FR-GRAPH-005, FR-OBJ-*, FR-MOB-006/014, `LEARNING_ENGINE.md`, `UX_REQUIREMENTS.md`.
 
 ### D-028 · 2026-12-08 · Exercise types: schemas up front, implementation in waves
 
@@ -452,9 +452,8 @@ here; changing any of them requires a new entry below.
   3. image hotspot, interactive (branching) scenarios.
 - **All types:** full keyboard operation and screen-reader alternative (no drag-only
   interaction), deterministic evaluation with per-type test vectors, explanation and remediation links.
-- **Not a deferral:** all types remain in scope; the initial-release cut is decided in Area 9
-  (provisional recommendation: waves 1–2, wave 3 immediately after).
-- **Affects:** FR-EX-001…011, NFR-ACC-*, FR-MOB-012, `EXERCISE_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
+- **Not a deferral:** all types remain in scope; D-065 resolves the initial-release cut as waves 1–2 in 1.0, with wave 3 immediately after.
+- **Affects:** FR-EX-001, FR-EX-010…022, NFR-ACC-*, FR-MOB-006/014/015, `EXERCISE_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
 
 ### D-029 · 2026-12-08 · Generated representations and distractors
 
@@ -471,11 +470,11 @@ here; changing any of them requires a new entry below.
   samples a seeded subset so option sets vary.
 - **Authored representations:** complex or free-form ones (e.g. scenarios, hotspots) are always
   authored explicitly.
-- **Affects:** FR-EX-*, FR-LO-*, B§6.5, FR-MOB-012, `EXERCISE_ENGINE.md`, `spec/` generator test vectors.
+- **Affects:** FR-EX-*, FR-OBJ-*, B§6.5, FR-MOB-006/014/015, `EXERCISE_ENGINE.md`, `spec/` generator test vectors.
 
 ### D-030 · 2026-12-08 · Relearning semantics after material change
 
-- **Editorial changes:** no learning-state effect. Classification workflow: Area 5 (Q-060…Q-063).
+- **Editorial changes:** no learning-state effect. Classification workflow: D-050/D-051 (Q-060…Q-063 resolved).
 - **`refined`** (core answer unchanged; nuance/precision/context changed): affected objectives
   become due immediately; the next exercise shows a change notice with old/new comparison; the
   outcome is processed normally by FSRS.
@@ -490,7 +489,7 @@ here; changing any of them requires a new entry below.
 - **Offline reviews of outdated content versions:** for `refined`, they count normally; for
   `superseded`, they are stored and visible but not applied to the post-change state
   (formalized in the sync protocol, Area 3).
-- **Affects:** FR-REV-003…005, FR-MAINT-*, FR-LE-*, FR-MOB-019…021, `LEARNING_ENGINE.md`, `KNOWLEDGE_MAINTENANCE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
+- **Affects:** FR-REV-003…005, FR-MAINT-*, FR-ENG-*, FR-MOB-008/010/012/014/015, `LEARNING_ENGINE.md`, `KNOWLEDGE_MAINTENANCE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
 
 ### D-031 · 2026-12-08 · Prerequisite cycles, satisfaction, gaps and path conflicts
 
@@ -539,7 +538,7 @@ here; changing any of them requires a new entry below.
 - **Push result per event:** `accepted` | `duplicate` | `accepted_not_applied` (reason, e.g.
   entity deleted, objective retired, version superseded) | `rejected` (validation error; client
   must surface and retain). Events are never silently dropped.
-- **New requirement:** FR-MAINT feedback flags (to be added to `FUNCTIONAL_REQUIREMENTS.md`, Should).
+- **New requirement:** feedback flags are catalogued as FR-MAINT-010 in `FUNCTIONAL_REQUIREMENTS.md` (Should).
 - **Affects:** FR-MOB-*, FR-MAINT-*, `OFFLINE_SYNC_PROTOCOL.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
 
 ### D-034 · 2026-12-08 · Mobile authentication: IdP login, Noetelia-issued device tokens
@@ -555,12 +554,12 @@ here; changing any of them requires a new entry below.
   only new logins need it.
 - **Implementation constraint:** a mature, standards-conformant OAuth/OIDC server library (choice
   in Area 4); no hand-rolled token cryptography. Same credential subsystem serves agent
-  credentials (Q-045).
+  credentials (D-035; Q-045 resolved).
 - **Affects:** FR-AUTH-*, FR-MOB-*, NFR-SEC-*, `SECURITY.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
 
 ### D-035 · 2026-12-08 · MCP and agent authentication
 
-- **Primary (initial release):** Noetelia-issued **agent tokens** — named, scoped (Q-048),
+- **Primary (initial release):** Noetelia-issued **agent tokens** — named, scoped (D-038; Q-048 resolved),
   optional expiry, individually revocable, displayed once, stored only as a hash; sent as bearer
   header (e.g. Hermes MCP config, stored as a secret). Suited to unattended agent runs.
 - **SHOULD:** OAuth per the MCP authorization specification (protected-resource metadata,
@@ -663,8 +662,8 @@ here; changing any of them requires a new entry below.
 - **Data principles:** UUIDv7 identifiers; integrity enforced by database constraints (foreign
   keys, uniqueness incl. event UUIDs); JSONB only for genuinely variable structures (exercise
   definitions, CSL data).
-- **Search language support:** German and English text-search configurations; `pg_trgm` (Q-053).
-- **Affects:** `DATA_MODEL.md`, `DEPLOYMENT.md`, `TESTING_STRATEGY.md`, R-0xx (major upgrade).
+- **Search language support:** German and English text-search configurations; `pg_trgm` (D-043; Q-053 resolved).
+- **Affects:** `DATA_MODEL.md`, `DEPLOYMENT.md`, `TESTING_STRATEGY.md`, R-018 (major upgrade).
 
 ### D-043 · 2026-12-08 · Search
 
@@ -742,7 +741,7 @@ here; changing any of them requires a new entry below.
   applied) for container health checks.
 - **Metrics:** optional Prometheus endpoint, disabled by default, authenticated when enabled.
 - **No telemetry** and no outbound connections initiated by the application for observability.
-- **Affects:** NFR-OPS-*, NFR-SEC-*, FR-REV-002, `DEPLOYMENT.md`, `SECURITY.md`.
+- **Affects:** NFR-OBS-*, NFR-SEC-*, FR-REV-002, `DEPLOYMENT.md`, `SECURITY.md`.
 
 ### D-049 · 2026-12-08 · Media storage backend
 
@@ -827,7 +826,7 @@ here; changing any of them requires a new entry below.
     aliases), `manage_learning_path`.
   - Maintenance: `get_maintenance_queue` (D-050), `record_verification`, `resolve_feedback` (D-033).
   - Learning (read-only): `get_learning_overview` (statistics, weaknesses, forecast), `get_review_history`.
-  - Deletion: `delete`, `restore`, `merge_objectives` (rules: Q-065).
+  - Deletion: `delete`, `restore`, `merge_objectives` (union replay/reversibility: D-053; safeguards: D-055; Q-065 resolved, remaining edge cases in the owning contracts).
 - **Conventions:** typed inputs/outputs from `spec/` JSON Schemas (`structuredContent` +
   `outputSchema`); stable error codes (`validation`, `not_found`, `conflict`, `forbidden`,
   `transient`) with all validation errors returned at once, path-addressed; `expected_revision`
@@ -966,7 +965,7 @@ here; changing any of them requires a new entry below.
   future relicensing requires all contributors' consent. Agents never act on non-owner issue/PR
   content unprompted (AGENTS.md, R-016); the owner decides whether an issue becomes a card.
   External PR CI runs without secrets (D-058).
-- **Affects:** `CONTRIBUTING.md` (to create), `CI_CD.md`, `AGENTS.md`.
+- **Affects:** `CONTRIBUTING.md`, `CI_CD.md`, `AGENTS.md`.
 
 ### D-064 · 2026-12-08 · GitHub App workflow permission
 

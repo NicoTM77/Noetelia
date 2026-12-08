@@ -1,6 +1,6 @@
 # REST API specification
 
-> **Status:** Draft — baseline for review (2026-12-08). Planning only; no implementation is authorized (CON-012). Proposed API conventions below are recommendations, not owner decisions.
+> **Status:** Draft for baseline review (2026-12-08). Planning only; no implementation is authorized (CON-012). Proposed API conventions below are recommendations, not owner decisions.
 > **Owns:** REST API conventions, independent API versioning and compatibility, pagination, filtering, errors, concurrency, idempotency, OpenAPI location and contract testing. Resource schemas are owned by their domain specifications and `spec/` artifacts; synchronization semantics are owned by `OFFLINE_SYNC_PROTOCOL.md`.
 > **Requirements:** FR-API-001…006, FR-SRCH-003/005, FR-MOB-001…017, NFR-INT-002/003, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004.
 
@@ -84,7 +84,7 @@ Do not treat this list as approval of CRUD operations for each resource. The own
 
 ## 8. Errors, validation and conflicts
 
-[Approved: D-054 for shared contract principles] Validation errors are structured, path-addressed, and report all detected validation issues where practical. Stable error categories include `validation`, `not_found`, `conflict`, `forbidden`, and `transient`; REST status mapping and exact body schema are to be defined in OpenAPI. Do not expose secrets or sensitive internal details.
+[Approved: D-054 for MCP; Proposed for REST] Reuse MCP’s structured, path-addressed validation errors and stable categories `validation`, `not_found`, `conflict`, `forbidden`, and `transient` for REST. MCP must report all validation errors at once; the REST adoption, HTTP status mapping and exact body schema require review in OpenAPI. Do not expose secrets or sensitive internal details.
 
 [Approved: NFR-INT-003] Mutable content updates require optimistic concurrency; concurrent writers must not silently overwrite each other. [Proposed] Use an entity revision in an `ETag` and require `If-Match` on updates. A missing precondition and a stale precondition should produce distinct documented client errors; exact status codes and whether every mutable endpoint uses this mechanism require owner review. On conflict, return a stable error code and current revision/reference where authorization permits.
 
@@ -100,7 +100,7 @@ Do not treat this list as approval of CRUD operations for each resource. The own
 
 [Approved: D-032, ADR-0003] The sync architecture is a custom commit-ordered change log with cursor-based repeat-safe pull of selected content, tombstones and resync fallback; idempotent event push with durable acknowledgements; server-recomputed projections; push before pull; server replay authoritative. There is no maximum offline period. Late events are ordered by occurrence time per objective with plausibility checks.
 
-[Approved: D-033] Client-writable registers use latest occurrence time wins for section reading state and objective activation/suspension/resumption; server-terminal states cannot be overridden. Saved session configurations use latest change wins per record, with deletion beating older edits. Sync selection is device-local. See `OFFLINE_SYNC_PROTOCOL.md` for exact wire-level endpoints, cursors, payloads, ordering, conflict/reconciliation rules and examples; those details are not defined by this draft.
+[Approved: D-033] Client-writable registers use latest occurrence time wins for section reading state and objective activation/suspension/resumption; server-terminal states cannot be overridden. Saved session configurations use latest change wins per record, with deletion beating older edits. Sync selection is device-local and also stored server-side per device. See `OFFLINE_SYNC_PROTOCOL.md` for exact wire-level endpoints, cursors, payloads, ordering, conflict/reconciliation rules and examples; those details are not defined by this draft.
 
 ## 11. Machine-readable contract and testing
 
@@ -125,8 +125,8 @@ The document is a baseline review draft, not an implementation contract. Owner a
 ### Gaps owned elsewhere or still unresolved
 
 - Exact endpoint inventory, paths, verbs, parameters and request/response schemas: domain and API contract refinement; no endpoint map is approved here.
-- Wire-level sync request/response schemas, cursor expiry, resync behavior, acknowledgements and complete examples: `OFFLINE_SYNC_PROTOCOL.md` (currently a placeholder).
-- Native login/token endpoint details and security lifecycle: `SECURITY.md` (currently a placeholder; D-034…D-039 provide approved baseline decisions).
+- Exact sync request/response schemas, cursor/selection/snapshot bounds, clock policy and complete examples: `OFFLINE_SYNC_PROTOCOL.md` §§3–10 records approved semantics and explicitly proposed refinements; those details are not yet a frozen wire contract.
+- Native login/token endpoint details and remaining security profiles: `SECURITY.md` §2 and SEC-P1…P7 provide the substantive design and unresolved settings; D-034…D-039 remain the approved baseline.
 - OpenAPI dialect/version and generation details: reconcile with D-059 and the generated `spec/` contract.
 - Contract availability/support lifetime and deprecation periods: owner decision; do not infer from app release policy.
 

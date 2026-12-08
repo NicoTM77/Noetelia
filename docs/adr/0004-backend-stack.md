@@ -29,7 +29,7 @@ Fastify v5.12.8 (MIT); `ts-fsrs` v6 (MIT; FSRS-6 and -7); Node.js 26 is the acti
     test-vector-driven);
   - `packages/domain` — business rules and use cases, framework-independent;
   - `apps/server` — REST, MCP, authentication adapters, persistence;
-  - `apps/web` — web frontend (Q-051);
+  - `apps/web` — React 19/Vite web frontend (D-041);
   - `spec/` — contract artifacts (Apache-2.0, D-011).
 - **Rule:** domain and learning packages never import Fastify or other adapter frameworks;
   REST, MCP and web use the same use-case layer.
@@ -47,4 +47,7 @@ Fastify v5.12.8 (MIT); `ts-fsrs` v6 (MIT; FSRS-6 and -7); Node.js 26 is the acti
 - Shared parser and schemas eliminate a class of browser/server divergence.
 - Node native modules (e.g. Argon2, image processing, FSRS optimizer binding) must be available
   for amd64 and arm64 (D-010) and comply with D-007.
-- Exact database access library, frontend framework and remaining libraries: separate decisions.
+- Subsequent choices resolve database/access (D-042: PostgreSQL 18, Kysely/node-postgres)
+  and frontend (D-041: React 19/Vite). Queue choice remains open between pg-boss and Graphile
+  Worker at implementation (D-042); exact auth/parser/media libraries must still be checked
+  against the approved security, architecture and licence contracts.

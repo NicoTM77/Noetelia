@@ -1,6 +1,6 @@
 # Knowledge maintenance
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Volatility, verification scheduling and queue, verification records, revisions, material vs editorial changes, relearning flags, revision recovery.
 
@@ -237,6 +237,6 @@ These are specified tests/reviews, not executed product tests. Conformance fixtu
 - **[Proposed] KM-P3:** Approve queue reason consolidation, factor weights/normalization/edge cases/tie-break/cursor stability, and explicit attributed feedback resolution without deleting original events or auto-closing on unrelated writes; finalize disposition vocabulary and scopes.
 - **[Proposed] KM-P4:** Approve mixed claim/section affected-set union, one effect per shared objective per transaction, complete confirmation binding and numeric/unit warning acknowledgement semantics.
 - **[Proposed] KM-P5:** Approve expected-revision conflict behavior and atomic replay/void metadata for revert, restore and unmerge; reverse only associated change effects while preserving later reviews and never restore purged payload.
-- **Unresolved decision detail:** D-050 gives a ranking product but not factor weights or handling of unverified/feedback-only units; no final queue algorithm is implied by this draft. Verification-result scheduling and `valid_until` fallback-versus-required-date validation likewise need the above dispositions.
-- **Reconciliation gap:** D-053 optional trash retention and interactive-admin-only purge need clarification before automatic permanent removal. D-048 audit retention/revision references must survive D-053 purge without retaining purged content. R-007's proposed bulk revert by principal/time exceeds D-051's approved per-change revert; no bulk-revert feature is silently added here.
-- **Source identifier drift:** Decision-log `FR-LO-*` / `FR-LE-*` and `FR-MOB-019…021` are not current catalog IDs; this document uses existing `FR-OBJ-*`, `FR-ENG-*` and applicable `FR-MOB-008…017` semantics instead of inventing new requirements.
+- **Unresolved decision detail:** D-050 gives a ranking product but not factor weights or handling of unverified/feedback-only units; no final queue algorithm is implied by this draft. Verification-result scheduling and `valid_until` fallback-versus-required-date validation likewise need the above dispositions. Recommended defaults remain KM-P2/P3 proposals: only successful verification advances the verification clock, unresolved outcomes stay queued, and missing dates/inactive or absent dependents cannot zero out a queue reason. Exact factor weights, retry scheduling and feedback disposition vocabulary still require approval; no numeric constants are invented.
+- **Reconciliation gap:** D-053 optional trash retention and interactive-admin-only purge need clarification before automatic permanent removal. D-048 audit retention/revision references must survive D-053 purge without retaining purged content. The earlier R-007 bulk-revert suggestion exceeded D-051's approved per-change revert; R-007 now reflects approved mitigations, and any bulk-revert feature still needs a separate owner decision.
+- **Identifier reconciliation:** decision-log references were normalized in this review to existing `FR-OBJ-*`, `FR-ENG-*` and applicable `FR-MOB-008…017` semantics; no new requirement IDs or owner policies were introduced.

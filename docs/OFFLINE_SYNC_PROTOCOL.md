@@ -1,6 +1,6 @@
 # Offline synchronization protocol
 
-> **Status:** Draft — baseline review (2026-12-08). The protocol baseline below records
+> **Status:** Draft for baseline review (2026-12-08). The protocol baseline below records
 > accepted decisions; items marked **[Proposed]** are recommendations for owner review, not
 > decisions. No implementation is authorized (CON-012).
 > **Last updated:** 2026-12-08
@@ -169,7 +169,7 @@ applies the approved D-030 rules: reviews against `refined` content count normal
 against deleted/retired entities may be durably accepted without application as permitted by the
 per-event outcome contract (D-030, D-033, D-053).
 
-**[Proposed]** Include an explicit, stable reason code with `accepted_not_applied` so clients can
+**[Approved: D-033]** Include a reason with `accepted_not_applied`. **[Proposed]** Use stable machine-readable reason codes so clients can
 distinguish deletion, retirement, superseded revision, and other non-application causes without
 parsing prose. Enumerate the complete reason set in the machine-readable contract.
 
@@ -231,7 +231,7 @@ The following are **[Proposed]**, not approved protocol decisions:
 2. Transactional local application of each page with its continuation cursor; snapshot scope
    replacement preserving unrelated data and pending events.
 3. Same UUID with different payload treated as a stable idempotency conflict.
-4. Stable machine-readable reason codes for `accepted_not_applied`.
+4. Stable machine-readable codes and a complete vocabulary for the already-required `accepted_not_applied` reason (D-033).
 5. Explicit client-facing distinction among auth-required, resync-required, transient, and
    permanent rejection states.
 

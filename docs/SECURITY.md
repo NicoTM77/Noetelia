@@ -1,6 +1,6 @@
 # Security
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 
 **Owns:** Threat model, authentication (web, mobile, MCP), authorization scopes, session/token lifecycle, content sanitization, uploads, audit, secrets, proxy trust, supply chain.
 
@@ -140,7 +140,7 @@ Presets: device = `knowledge:read`, `learning:read`, `learning:write`; Axiom cur
 - Reject an MCP operation that removes/resets progress for more than the configured number of objectives (default 25). Report effects including dependent entities, progressed objectives, removed relationships and counts. Splitting calls is not a grant of additional scopes or an approval workflow.
 - Soft deletion has restore, merge has unmerge, and content changes have revert. Purge is never agent-accessible. Owner web actions can exceed the MCP blast-radius limit but cannot bypass shared integrity/dependency rules.
 
-Residual risk: a valid agent can write false knowledge or follow malicious text within its granted scopes. Technical controls bound and attribute damage; they do not prove factual correctness or enforce all behavioral autonomy policy. External agent configuration must treat knowledge/public contribution text as data (D-063; R-006/007/016; NFR-SEC-011 remains labelled proposed elaboration in the requirement catalog, while D-039 approves the stored-content trust boundary).
+Residual risk: a valid agent can write false knowledge or follow malicious text within its granted scopes. Technical controls bound and attribute damage; they do not prove factual correctness or enforce all behavioral autonomy policy. External agent configuration must treat knowledge/public contribution text as data (D-063; R-006/007/016; NFR-SEC-011 reflects the approved stored-content trust boundary in D-039/D-063).
 
 ## 5. Files, exports and recovery boundaries
 
@@ -183,6 +183,12 @@ The audit log is an append-only database table, separate from operational logs, 
 Purge and indefinite audit retention coexist: D-053 removes content/revisions/learning events, while D-048 retains audit history. Audit must not retain removed content excerpts or secrets; exact handling of a revision reference removed by purge requires data-model reconciliation, not silent cascade deletion of audit rows.
 
 Recovery actions remain within approved capabilities: revoke a suspected credential from the web UI, inspect audit/recent changes, restore/revert/unmerge restorable changes, and use CLI restore for disaster recovery (D-034…D-036/D-051…D-053/D-067). No bulk-revert-by-time API or emergency scope escalation is approved by this document.
+
+### 7.1 Reporting a vulnerability privately
+
+Do not publish vulnerability details, proof-of-concept payloads, sensitive logs or credentials in a public issue or pull request. This draft does not assert that a private reporting channel is enabled or publish an unverified contact address. Use a confirmed private channel to the repository owner if one is already known; otherwise request a private contact channel without disclosing vulnerability details.
+
+**[Proposed] SEC-P7 — reporting channel:** The owner enables and verifies repository private vulnerability reporting, then publishes the usable channel here and in the contribution guidance. Until that is confirmed, do not claim the repository offers a working private-report form, invent an e-mail address, or promise response/remediation deadlines. Channel setup is an owner action, not an agent administration grant.
 
 ## 8. Public repository and supply-chain controls
 
@@ -262,6 +268,7 @@ No new exception is created for missing absolute refresh expiry, media scanning,
 - **[Proposed] SEC-P3:** Approve exact per-operation scope combinations/field permissions for restore, unmerge, export, feedback and revert; no implicit scope hierarchy or `admin` wildcard is specified.
 - **[Proposed] SEC-P4:** Approve the browser security-header/CSP and proxy ownership profile plus safe outbound link-check destinations/redirect/timeout policy.
 - **[Proposed] SEC-P5:** Approve upload/decoded-resource/export limits, revision-aware GC grace, Chromium isolation and offline malicious-file scanning/quarantine/failure/update policy. No scanning dependency is selected here.
-- **[Proposed] SEC-P6:** Approve operational key/secret lifecycle, local secret-file controls, database privileges/authentication, backend-link and at-rest/backup protection, operational-log retention and invalid-config behavior. ASVS evidence or explicit exceptions remain necessary.
-- **Reconciliation gap:** D-048 indefinitely retained audit revision references versus D-053 removal of revisions on purge needs a referential policy that preserves audit without keeping purged content. R-007's proposed bulk revert by credential/time is broader than D-051's approved feed plus per-change revert; do not implement a bulk endpoint from the risk register alone.
+- **[Proposed] SEC-P6:** Approve operational key/secret lifecycle, local secret-file controls, database privileges/authentication, backend-link and at-rest/backup protection, operational-log retention and invalid-config behavior. For purge/audit reconciliation, recommend retaining opaque entity/revision identifiers in audit without dereferenceable purged payload, content excerpts or cascading deletion of audit rows; the exact referential design needs data-model review. ASVS evidence or explicit exceptions remain necessary.
+- **[Proposed] SEC-P7:** Enable, verify and publish a private vulnerability-reporting channel; until then only a confirmed private owner contact may receive details. No contact address or response SLA is invented.
+- **Reconciliation gap:** D-048 indefinitely retained audit revision references versus D-053 removal of revisions on purge needs a referential policy that preserves audit without keeping purged content. The earlier R-007 bulk-revert suggestion exceeds D-051's approved feed plus per-change revert; R-007 now reflects only approved mitigations, and any bulk endpoint still needs a separate owner decision.
 - **Verification gap:** D-061 code-owner review enforcement with zero general approvals must be checked during owner ruleset setup. Planned checks are not proof that settings have been applied.

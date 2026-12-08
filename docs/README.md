@@ -1,14 +1,20 @@
 # Noetelia documentation
 
-> **Status:** Draft — Phase 1 (project establishment). Planning only; no implementation is authorized.
+> **Status:** Draft — baseline documentation review. Planning only; no implementation or implementation-task creation is authorized.
 > **Last updated:** 2026-12-08
 
 This directory is the authoritative specification of Noetelia. Development agents and humans
 must treat it as the single source of truth for requirements, decisions and designs.
 
+**Conflict precedence:** latest applicable owner decision in `DECISION_LOG.md` → accepted ADR →
+requirements/constraints as amended by those decisions → other planning documents. The original
+brief remains immutable input. A draft can consolidate approved decisions without making its
+own proposals approved; unresolved conflicts must be reported, not silently chosen.
+
 ## 1. Document status legend
 
-Every document starts with a status line:
+Maintained planning documents declare status; older status-line forms and accepted ADR headers
+remain valid. Draft status does not reopen the owner decisions quoted within a document:
 
 | Status | Meaning |
 |---|---|
@@ -24,7 +30,7 @@ Within documents, statements are labelled where ambiguity is possible:
 - **[Approved]** — decided by the owner during planning; recorded in `DECISION_LOG.md` (`D-nnn`).
 - **[Proposed]** — recommendation by the planning agent; *not* a decision.
 - **[Assumption]** — working assumption that must be confirmed; listed in `OPEN_QUESTIONS.md`.
-- **[Open]** — unresolved; references a `Q-nnn` entry.
+- **[Open]** — unresolved; references a `Q-nnn`, `T-nnn` or an explicit open-detail section in the owning draft. The original Q agenda can be decided while specification details remain open.
 
 ## 2. Identifier scheme
 
@@ -64,37 +70,43 @@ Each topic has exactly one owning document; others cross-reference it instead of
 | [DECISION_LOG.md](DECISION_LOG.md) | Owner decisions `D-*` | Living |
 | [RISK_REGISTER.md](RISK_REGISTER.md) | Risks `R-*` and mitigations | Draft (living) |
 | [REQUIREMENTS_TRACEABILITY.md](REQUIREMENTS_TRACEABILITY.md) | Brief → requirement → spec → test → release mapping | Draft |
-| [DOMAIN_MODEL.md](DOMAIN_MODEL.md) | Conceptual entities, bounded contexts, invariants | Not started |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | System structure, modules, runtime view | Not started |
-| [TECHNOLOGY_EVALUATION.md](TECHNOLOGY_EVALUATION.md) | Technology research and recommendations | Not started |
-| [DATA_MODEL.md](DATA_MODEL.md) | Physical schema, identifiers, versioning, deletion | Not started |
-| [KNOWLEDGE_MANAGEMENT.md](KNOWLEDGE_MANAGEMENT.md) | Articles, sections, content format, folders, tags, relationships, graph, paths | Not started |
-| [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) | Sources, citations, claims, quotation/paraphrase/synthesis | Not started |
-| [KNOWLEDGE_MAINTENANCE.md](KNOWLEDGE_MAINTENANCE.md) | Volatility, verification, revisions, material changes | Not started |
-| [LEARNING_ENGINE.md](LEARNING_ENGINE.md) | Scheduling, mastery, lifecycle/activation, sessions | Not started |
-| [EXERCISE_ENGINE.md](EXERCISE_ENGINE.md) | Exercise types, schemas, evaluation rules | Not started |
-| [API_SPECIFICATION.md](API_SPECIFICATION.md) | REST API conventions, versioning, errors; links to OpenAPI | Not started |
-| [MCP_SPECIFICATION.md](MCP_SPECIFICATION.md) | MCP tools/resources, auth, safety | Not started |
+| [BASELINE_REVIEW.md](BASELINE_REVIEW.md) | PR #1 owner checklist, unresolved gaps, proposal inventory and consistency fixes | Draft for baseline review |
+| [../CONTRIBUTING.md](../CONTRIBUTING.md) | Contribution, DCO/licensing and review guidance | Draft for baseline review |
+| [DOMAIN_MODEL.md](DOMAIN_MODEL.md) | Conceptual entities, bounded contexts, invariants | Draft for baseline review |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System structure, modules, runtime view | Draft for baseline review |
+| [TECHNOLOGY_EVALUATION.md](TECHNOLOGY_EVALUATION.md) | Technology research and recommendations | Draft for baseline review |
+| [DATA_MODEL.md](DATA_MODEL.md) | Logical schema, identifiers, versioning, deletion | Draft for baseline review |
+| [KNOWLEDGE_MANAGEMENT.md](KNOWLEDGE_MANAGEMENT.md) | Articles, sections, content format, folders, tags, relationships, graph, paths | Draft for baseline review |
+| [SOURCE_PROVENANCE.md](SOURCE_PROVENANCE.md) | Sources, citations, claims, quotation/paraphrase/synthesis | Draft for baseline review |
+| [KNOWLEDGE_MAINTENANCE.md](KNOWLEDGE_MAINTENANCE.md) | Volatility, verification, revisions, material changes | Draft for baseline review |
+| [LEARNING_ENGINE.md](LEARNING_ENGINE.md) | Scheduling, mastery, lifecycle/activation, sessions | Draft for baseline review |
+| [EXERCISE_ENGINE.md](EXERCISE_ENGINE.md) | Exercise types, schemas, evaluation rules | Draft for baseline review |
+| [API_SPECIFICATION.md](API_SPECIFICATION.md) | REST API conventions, versioning, errors; links to OpenAPI | Draft for baseline review |
+| [MCP_SPECIFICATION.md](MCP_SPECIFICATION.md) | MCP tools/resources, auth, safety | Draft for baseline review |
 | [MOBILE_INTEGRATION_REQUIREMENTS.md](MOBILE_INTEGRATION_REQUIREMENTS.md) | Contract index and deliverables for the external mobile project | Draft |
-| [OFFLINE_SYNC_PROTOCOL.md](OFFLINE_SYNC_PROTOCOL.md) | Synchronization protocol | Not started |
-| [UX_REQUIREMENTS.md](UX_REQUIREMENTS.md) | Web UX, dashboard, accessibility, responsive design | Not started |
-| [SECURITY.md](SECURITY.md) | Threat model, authN/authZ, security controls | Not started |
-| [DEPLOYMENT.md](DEPLOYMENT.md) | Containers, Compose, configuration, backup/restore, upgrades | Not started |
-| [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test pyramid, frameworks, test vectors, quality gates | Not started |
-| [CI_CD.md](CI_CD.md) | GitHub Actions workflows, publication, supply chain | Not started |
+| [OFFLINE_SYNC_PROTOCOL.md](OFFLINE_SYNC_PROTOCOL.md) | Synchronization protocol | Draft for baseline review |
+| [UX_REQUIREMENTS.md](UX_REQUIREMENTS.md) | Web UX, dashboard, accessibility, responsive design | Draft for baseline review |
+| [SECURITY.md](SECURITY.md) | Threat model, authN/authZ, security controls | Draft for baseline review |
+| [DEPLOYMENT.md](DEPLOYMENT.md) | Containers, Compose, configuration, backup/restore, upgrades | Draft for baseline review |
+| [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test pyramid, frameworks, test vectors, quality gates | Draft for baseline review |
+| [CI_CD.md](CI_CD.md) | GitHub Actions workflows, publication, supply chain | Draft for baseline review |
 | [GIT_WORKFLOW.md](GIT_WORKFLOW.md) | Branching, commits, PRs, reviews, worktrees | Draft |
-| [RELEASE_MANAGEMENT.md](RELEASE_MANAGEMENT.md) | Versioning, release and hotfix procedure | Not started |
-| [PROJECT_MANAGEMENT.md](PROJECT_MANAGEMENT.md) | Hermes Kanban ↔ GitHub Issues/Project integration; environment facts | Draft |
-| [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) | Phases, epics, dependencies, release scope | Not started |
-| [adr/](adr/README.md) | Architecture Decision Records | Template only |
+| [RELEASE_MANAGEMENT.md](RELEASE_MANAGEMENT.md) | Versioning, release and hotfix procedure | Draft for baseline review |
+| [PROJECT_MANAGEMENT.md](PROJECT_MANAGEMENT.md) | Hermes Kanban ↔ GitHub Issues/Milestones lifecycle; dated environment snapshot | Draft |
+| [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) | Phases, epics, dependencies, release scope | Draft for baseline review |
+| [adr/](adr/README.md) | Architecture Decision Records | Five accepted ADRs + template |
 | [research/](research/) | Dated research notes feeding decisions (never decisions themselves) | Input |
 
 Deviation from the proposed structure in B§23: `PRODUCT_REQUIREMENTS.md` is not created. Its
 responsibilities are covered without duplication by `PROJECT_VISION.md` (product intent),
 `PROJECT_SCOPE.md` (boundaries and constraints) and `FUNCTIONAL_REQUIREMENTS.md` (capabilities).
 `RISK_REGISTER.md` was added because B§24 Phase 1 requires risks to be tracked persistently.
-Machine-readable artifacts will live outside `docs/` once designed (proposed: `spec/openapi/`,
-`spec/schemas/`, `spec/test-vectors/`; see Q-076).
+Machine-readable artifacts have the approved D-059 layout in [`../spec/README.md`](../spec/README.md):
+`spec/openapi/`, `spec/schemas/`, `spec/markdown/`, `spec/vectors/`, `spec/mcp/`,
+`spec/CHANGELOG.md`. These are planned artifact locations, not claims that generated artifacts
+or tests already exist. Repository content is AGPL-3.0-or-later; `spec/` artifacts are Apache-2.0
+(D-011). Initial-release scope and milestones are approved in D-065; work-package decomposition
+and detailed design proposals still need review.
 
 ## 4. Documentation workflow
 

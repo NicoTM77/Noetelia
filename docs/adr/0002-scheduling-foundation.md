@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-08
 - **Decision log:** D-020
-- **Requirements:** FR-LE-001…005, FR-MOB-012…016, NFR-CONS-001, NFR-REL-003, CON-001
+- **Requirements:** FR-ENG-001…006, FR-OBJ-004…007, FR-MOB-008…016, NFR-CONS-001, NFR-REL-001, NFR-INT-002, CON-001
 
 ## Context
 
@@ -52,7 +52,9 @@ intervals iteratively (no closed form), which increases cross-implementation div
 ## Consequences
 
 - Algorithm choice becomes reversible; offline reviews merge by inserting events and recomputing.
-- Parameter optimization (Q-026) can later be added without data migration.
+- Parameter optimization is approved after the initial release under D-026/D-065; the event
+  foundation supports it from the start.
 - Requires storing all review events indefinitely (small: tens of bytes to ~1 KB per event).
-- Grade mapping (Q-021/Q-022), importance → retention (Q-023) and optimization (Q-026) are
-  separate decisions layered on this foundation.
+- Grade mapping (D-021/D-022), importance → retention (D-023), optimization (D-026) and
+  indefinite raw-event retention except purge (D-067/D-053) are approved decisions layered on
+  this foundation. Exact policy parameters/test vectors still require the engine specification.

@@ -39,7 +39,7 @@ client only).
    (device timestamp with time-zone offset) and the projection is recomputed from the earliest
    affected point. Plausibility checks (future timestamps, timestamps before entity existence)
    correct and flag events; sync responses include server time for clock-drift detection.
-5. **No maximum offline period** for studying; authentication expiry only blocks sync (Q-043).
+5. **No maximum offline period** for studying; authentication expiry only blocks sync (D-034); retained events synchronize after re-authentication.
 
 ## Consequences
 

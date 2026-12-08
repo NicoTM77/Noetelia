@@ -1,6 +1,6 @@
 # Architecture
 
-> **Status:** Draft for baseline review (2026-12-08)
+> **Status:** Draft for baseline review (2026-12-08).
 >
 > **Owns:** System structure, module boundaries, shared application-service layer, runtime and deployment views.
 >
@@ -21,7 +21,7 @@ flowchart LR
   Agent[External agent] -->|MCP Streamable HTTP / REST; scoped agent token| App
   App -->|SQL| DB[(PostgreSQL 18)]
   App -->|immutable content-addressed media| Media[(Persistent media volume)]
-  App -. optional outbound media link on user interaction .-> Providers[Allow-listed video providers]
+  Owner -. browser request only after user interaction .-> Providers[Allow-listed video providers]
   Operator[Operator / backup tooling] -->|CLI, backup pickup| App
 ```
 
@@ -32,7 +32,7 @@ Noetelia is single-user initially, with an explicit user record and separate web
 | Container | Responsibility | Interfaces / dependencies |
 |---|---|---|
 | `apps/web` | React 19 SPA; knowledge editing/reading, learning UI, administration. | Same-origin assets and HTTP calls to server; React Aria, TanStack Router/Query, Tailwind, CodeMirror 6, KaTeX. **[Approved, D-041]** |
-| `apps/server` | Single Node process/deployable: Fastify HTTP routes, REST v1, `/mcp`, web asset serving, authentication adapters, persistence, jobs, health endpoints. | Shared packages; PostgreSQL 18; media volume. **[Approved, D-040, D-042, D-047, D-048]** |
+| `apps/server` | Single application deployable: Fastify HTTP routes, REST v1, `/mcp`, web asset serving, authentication adapters, persistence, jobs, health endpoints; PDF rendering invokes a Chromium subprocess. | Shared packages; PostgreSQL 18; media volume. **[Approved, D-040, D-042, D-044, D-047, D-048]** |
 | PostgreSQL 18 | Authoritative transactional data, revisions, event log, audit log, search indexes and job queue. | Kysely/node-postgres; PostgreSQL constraints; `pg_trgm`. **[Approved, D-042, D-043]** |
 | `packages/content` | Noetelia Markdown parser, AST, validation and shared render/parse contracts. | Framework-independent; used by server and browser. **[Approved, D-012, D-040]** |
 | `packages/learning` | FSRS-6 policy, grade mapping, event replay/projections, session rules and deterministic evaluation. | Pure/framework-independent; conformance vectors in `spec/`. **[Approved, D-020…D-029, D-040, D-059]** |
@@ -68,7 +68,7 @@ Dependency rules:
 
 ## 5. Shared application behavior
 
-Use cases own validation beyond transport shape, authorization scope, transaction boundaries, optimistic concurrency (`expected_revision`), idempotency, domain invariants, audit/revision creation, and stable error semantics. All validation errors should be returned together with path-addressed details where the contract requires it. **[Approved, D-038, D-051…D-055; FR-API-005, NFR-INT-001…003]**
+Use cases own validation beyond transport shape, authorization scope, transaction boundaries, optimistic concurrency, domain invariants, audit/revision creation, and stable error semantics. MCP uses `expected_revision` on modifications and idempotency keys on creating calls (D-054); sync deduplicates event UUIDs (D-032). The REST concurrency representation and resource-creation idempotency conventions remain proposals in `API_SPECIFICATION.md`, not independently settled here. All validation errors are returned together with path-addressed details where required by the interface contract. **[Approved, D-038, D-051…D-055; FR-API-005, NFR-INT-001…003]**
 
 The system has one user. Interactive owner sessions may hold `admin`; mobile devices and agent credentials cannot. Agent scopes are individually assigned and revocable; token secrets are shown once and only hashes are stored. **[Approved, D-035…D-038]**
 
@@ -121,21 +121,21 @@ MCP is in-process at `/mcp` using official TypeScript SDK v2, Streamable HTTP, s
 
 ### Export job
 
-Export requests enqueue a PostgreSQL-backed job. The worker reads a consistent content snapshot, renders Markdown or HTML from the shared AST renderer, and for PDF invokes headless Chromium via Playwright. PDF work is isolated by disabled JavaScript, blocked network access except export-local resources, time/memory limits, and exclusion of private source copies. Job status/result is persisted and polled through the application interface. **[Approved, D-042, D-044; FR-EXP-001…006]**
+Export requests enqueue a PostgreSQL-backed job. Markdown is generated from stored Noetelia Markdown; PDF uses server-side HTML from the shared AST renderer and headless Chromium via Playwright. PDF work is isolated by disabled JavaScript, blocked network access except export-local resources, time/memory limits, and exclusion of private source copies. PDF export runs on demand, one job at a time. **[Approved, D-042, D-044, D-066; FR-EXP-001…006]** Reading a consistent content snapshot and persisting/polling job status/results are **[Proposed]** implementation mechanics.
 
 ### Background jobs
 
-The queue is PostgreSQL-backed; pg-boss versus Graphile Worker remains an implementation-time selection. No Redis is introduced. Jobs are designed for retries and idempotent effects; durable domain records remain authoritative. Uses include exports, nightly backup generation, and owner-triggered media garbage collection. **[Approved, D-016, D-042, D-067]** Exact retry/backoff, concurrency and retention settings are **[Proposed]** and require implementation validation.
+The queue is PostgreSQL-backed; pg-boss versus Graphile Worker remains an implementation-time selection. No Redis is introduced. Uses include exports, nightly backup generation, and owner-triggered media garbage collection. **[Approved, D-016, D-042, D-067]** Retry/idempotent-effect mechanics, exact backoff, non-PDF concurrency and queue-record retention settings are **[Proposed]** and require implementation validation; PDF concurrency is already fixed at one job (D-066).
 
 ## 7. Cross-cutting components
 
 - **Authentication:** initial local password login only; Argon2id at least 19 MiB, t=2, p=1; minimum password length 15; blocklist, throttling, secure session cookies and CSRF protection. Setup and recovery use owner-operated container CLI single-use links, valid 15 minutes. OIDC/Authentik follows initial release. Device authorization uses Authorization Code + PKCE, Noetelia short-lived access token and rotating per-device refresh token. **[Approved, D-034, D-036]**
-- **Authorization:** centralized scope map (`knowledge:read/write/delete`, `learning:read/write`, `admin`); `admin` only on interactive owner session. **[Approved, D-038]**
+- **Authorization:** centralized scope map (`knowledge:read`, `knowledge:write`, `knowledge:delete`, `learning:read`, `learning:write`, `admin`); `admin` only on interactive owner session. **[Approved, D-038]**
 - **Media:** SHA-256 content-addressed immutable files on persistent volume; database metadata; allow-listed types, sniffing, configurable size bounds, image metadata stripping and renditions, SVG sanitization/non-executable serving. **[Approved, D-016, D-049]**
 - **Search:** PostgreSQL full-text search; extracted normalized AST text, German/English plus simple vectors, field weights/highlights, `pg_trgm` fuzzy title/tag support, cursor pagination. One application service for web, REST and MCP. **[Approved, D-043]**
 - **Observability:** Pino structured JSON to stdout, request IDs, redaction of tokens/passwords/cookies/content excerpts; append-only database audit log retained indefinitely. `/health/live` checks process; `/health/ready` checks database and migrations. Optional authenticated Prometheus endpoint disabled by default; no telemetry/outbound observability calls. **[Approved, D-048]**
 
 ## 8. Open points for owner review
 
-- **[Proposed]** Job retry/backoff, concurrency and retention defaults need implementation selection and tests; D-042 selects PostgreSQL queue but deliberately leaves pg-boss versus Graphile Worker open.
+- **[Proposed]** Job retry/backoff, non-PDF concurrency, queue-record retention, export snapshot consistency and job-result polling need implementation selection and tests; D-042 deliberately leaves pg-boss versus Graphile Worker open. D-066 already fixes PDF concurrency at one job.
 - The Open Questions log records T-006 (seeded PRNG/session equivalence) and T-010 (per-step evidence attribution for wave-3 branching scenarios) as learning/exercise-specification work, not architecture decisions. Preserve them in those owning specifications; do not infer resolution here.

@@ -49,5 +49,7 @@ independent offline SwiftUI client. Most content is expected to be authored by A
   (no HTML).
 - Negative: Noetelia owns a dialect specification and AST schema that must be maintained and
   versioned; a WYSIWYG editor (if ever added) must round-trip this dialect.
-- Follow-up: directive catalogue and AST schema (Area 1 follow-up), parser library selection
-  (Area 4), editor UX (Q-017).
+- Follow-up: exact directive catalogue/AST schema in `KNOWLEDGE_MANAGEMENT.md` and `spec/`;
+  shared TypeScript browser/server parser boundary is approved in D-040 / ADR-0004. Editor UX
+  is resolved by D-019/D-041 (source editor, live AST preview, CodeMirror 6); exact parser
+  dependencies and grammar remain specification/implementation details, not a reopened format choice.

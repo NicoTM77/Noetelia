@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-08
 - **Decision log:** D-045
+- **Requirements:** FR-SRC-001…009, FR-EXP-001…005, NFR-MAINT-001, NFR-SEC-007
 - **Policy:** D-007 (AGPL dependencies require an ADR), D-011 (project licence AGPL-3.0-or-later)
 
 ## Context
