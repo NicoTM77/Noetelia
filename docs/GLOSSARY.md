@@ -19,7 +19,7 @@
 | **Due** | An active objective whose scheduled review time has been reached. *Overdue*: due and past its scheduled time by a defined margin. |
 | **Exercise** | Synonym: *exercise representation*. A concrete, typed way of testing a learning objective (flashcard, single-choice, slider, …). Defined by a versioned schema. |
 | **Exercise type** | The interaction format of an exercise (FR-EX-010…020). |
-| **Folder** | Node in the hierarchical organization tree (discipline/topic/subtopic). |
+| **Folder** | Node in the hierarchical organization tree (discipline/topic/subtopic). Each article has one *home folder* and optional *cross-listings* (D-017). |
 | **Importance** | Pedagogical importance of an objective: *must remember*, *should remember*, *nice to know*. Not difficulty. |
 | **Learning event** | Immutable, uniquely identified record of a learning interaction (e.g. a review with outcome), created by any client, possibly offline. |
 | **Learning objective** | The fundamental unit of learning: a piece of knowledge, concept, relationship or understanding the user should retain. Owns scheduling state. |

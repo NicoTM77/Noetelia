@@ -257,3 +257,17 @@ here; changing any of them requires a new entry below.
   legal permissibility is the user's responsibility; private copies excluded from exports.
 - **Note:** image-processing library licensing (e.g. libvips, LGPL) is subject to D-007 (Area 4).
 - **Affects:** FR-KB-003, FR-MOB-001…003, NFR-SEC-006, NFR-DEP-002, NFR-ACC-001, T-007, `KNOWLEDGE_MANAGEMENT.md`, `SECURITY.md`, `DEPLOYMENT.md`.
+
+### D-017 · 2026-12-08 · Folder membership: home folder plus cross-listings
+
+- **Decision:** Every article has exactly one mandatory **home folder** and zero or more
+  **cross-listings** in other folders. The home folder determines breadcrumbs, default
+  navigation and export placement; cross-listed articles appear (marked) in the other folders.
+- **Scopes and statistics:** a folder scope includes the folder's descendants' home and
+  cross-listed items by default, with a *home-only* option. Aggregates over overlapping scopes
+  and the whole knowledge base count each entity once. Learning progress belongs to objectives,
+  never to folders, so cross-listing never duplicates progress.
+- **Other entities:** learning objectives derive folder membership from linked articles/sections;
+  objectives without article links require their own home folder. Sources are not foldered
+  (global library, tag-filtered). Learning paths have an optional home folder.
+- **Affects:** FR-ORG-001/002/007, FR-SES-002, FR-DASH-002, FR-MOB-014 (session scope semantics), `KNOWLEDGE_MANAGEMENT.md`, `LEARNING_ENGINE.md`.
