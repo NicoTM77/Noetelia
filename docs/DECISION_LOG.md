@@ -62,7 +62,7 @@ here; changing any of them requires a new entry below.
 
 ### D-004 · 2026-12-08 · Publish linux/amd64 images only
 
-> **Status: Under revision (D-006)** — premise changed by the decision to make the repository public.
+> **Status: Superseded by D-010.**
 
 - **Decision:** Published images target `linux/amd64` only (the owner's deployment host is x86-64).
   Dockerfiles and build scripts must remain architecture-neutral (no architecture-specific
@@ -146,3 +146,17 @@ here; changing any of them requires a new entry below.
 - **Reason:** the source is public (D-006), so a private image protects nothing and would
   require a long-lived classic token on the host.
 - **Affects:** CON-006, PRC-CI-010, NFR-SEC-008, `DEPLOYMENT.md`, `CI_CD.md`.
+
+### D-010 · 2026-12-08 · Multi-architecture images: linux/amd64 + linux/arm64 (supersedes D-004)
+
+- **Decision:** Published images (`:dev`, `:<version>`, `:latest`) are multi-architecture
+  manifests for `linux/amd64` and `linux/arm64`. Each architecture is **built natively** on its
+  own GitHub-hosted runner (no QEMU emulation) and **smoke-tested natively** (container start,
+  health/readiness, migrations on an empty database) before the combined manifest is published.
+  If either architecture fails, nothing is published for that event.
+- **Constraints:** every runtime dependency in the image must be available for both
+  architectures (input to technology selection, Area 4); Dockerfiles stay architecture-neutral.
+  Tag-consistency and stale-publication safeguards must apply to the combined manifest.
+- **Reason:** standard GitHub-hosted runners, including arm64, are free for public repositories;
+  supports native local operation on Apple-Silicon and other ARM hosts.
+- **Affects:** PRC-CI-005…010, NFR-DEP-001, `CI_CD.md`, `DEPLOYMENT.md`, `TECHNOLOGY_EVALUATION.md`, R-012.

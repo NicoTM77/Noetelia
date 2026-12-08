@@ -31,9 +31,8 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
   any future Project is a passive view fed by built-in workflows.
 - **Q-003 GHCR visibility.** *Decided → D-003, superseded by D-009:* public image, anonymous
   pulls; CI publishes via `GITHUB_TOKEN`.
-- **Q-004 Image architectures and CI minutes.** *Decided → D-004:* `linux/amd64` only;
-  architecture-neutral Dockerfile; arm64 later via ADR. CI budget constraint (≈2,000 Linux
-  minutes/month) carried into Area 7 as a design input.
+- **Q-004 Image architectures.** *Decided → D-004, superseded by D-010:* `linux/amd64` +
+  `linux/arm64`, each built and smoke-tested natively; combined manifest published only if both pass.
 - **Q-005 Repository administration.** *Decided → D-005:* App keeps no administration
   permission; owner applies the checklist in `GIT_WORKFLOW.md` §6; default branch → `develop`.
 - **Q-006 Licence/visibility intent.** *Partly decided:* repository becomes public (D-006);
