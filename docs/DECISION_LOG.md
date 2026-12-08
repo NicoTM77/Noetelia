@@ -1000,3 +1000,30 @@ here; changing any of them requires a new entry below.
 - **Rationale:** highest-risk foundations first (release pipeline, parser); agent content
   creation (0.3) and mobile development (0.5) unblocked early.
 - **Affects:** `IMPLEMENTATION_ROADMAP.md`, `PROJECT_SCOPE.md`, D-028.
+
+### D-066 · 2026-12-08 · Sizing assumptions and performance targets
+
+- **Design volume (10+ years):** 5,000 articles; 50,000 sections; 30,000 objectives; 100,000
+  exercises; 20,000 sources; 50 GB media; up to 1,000 reviews/day (~4 million events/10 years);
+  1 user, 5 devices, 5 agent tokens.
+- **Reference hardware:** 2 CPU cores, 4 GB RAM for application + PostgreSQL; PDF export runs on
+  demand, one job at a time; amd64 and arm64.
+- **Targets (p95, server-side, load-tested at design volume in 0.8):** article load and answer
+  submission < 200 ms; search < 300 ms; session start < 1 s; sync of a typical one-day delta
+  < 2 s; initial content download without media < 60 s on the LAN (media fetched afterwards on
+  demand).
+- **Affects:** NFR-PERF-001…003, `TESTING_STRATEGY.md`.
+
+### D-067 · 2026-12-08 · Accessibility, languages, backup, event retention
+
+- **Accessibility (Q-092):** WCAG 2.2 level AA for the web UI; automated axe checks in CI; manual
+  keyboard and screen-reader audit in 0.8; D-028/D-046 provisions included.
+- **Languages (Q-093):** UI English first, i18n-ready (D-041); German translation after 1.0.
+  Content languages German and English (D-043), extensible by configuration.
+- **Backup (Q-094):** built-in nightly backup (database dump + media manifest) into a dedicated
+  backup volume for pickup by external backup; retention 7 daily / 4 weekly / 6 monthly;
+  RPO ≤ 24 h, RTO ≤ 1 h; CLI restore; automated restore test in CI; continuous WAL archiving only
+  via ADR.
+- **Event retention (Q-095):** raw learning events retained indefinitely; removal only via purge
+  (D-053).
+- **Affects:** NFR-ACC-001, NFR-BAK-001, `DEPLOYMENT.md`, `UX_REQUIREMENTS.md`.

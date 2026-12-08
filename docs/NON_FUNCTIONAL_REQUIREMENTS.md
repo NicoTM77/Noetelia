@@ -46,16 +46,16 @@
 
 | ID | Pri | Requirement |
 |---|---|---|
-| NFR-ACC-001 | MUST | Web UI meets an agreed accessibility standard — [Proposed] WCAG 2.2 level AA (Q-092). |
+| NFR-ACC-001 | MUST | Web UI meets WCAG 2.2 level AA (D-067). |
 | NFR-UX-001 | MUST | Responsive design for desktop, tablet and phone-sized browsers. |
 
 ### Performance and scalability (B§18)
 
 | ID | Pri | Requirement |
 |---|---|---|
-| NFR-PERF-001 | MUST | Practical with thousands of articles and tens of thousands of objectives accumulated over many years. Sizing assumptions: ⟨TBD: Q-091⟩. |
-| NFR-PERF-002 | MUST | Interactive latency targets for search, session start, answer submission and article load: ⟨TBD: Q-091⟩. |
-| NFR-PERF-003 | MUST | Sync of a typical delta and of a full initial download complete within ⟨TBD: Q-091⟩ on the LAN. |
+| NFR-PERF-001 | MUST | Practical with thousands of articles and tens of thousands of objectives accumulated over many years. Sizing assumptions: D-066. |
+| NFR-PERF-002 | MUST | Interactive latency targets for search, session start, answer submission and article load: D-066 (p95 < 200 ms article/answer, < 300 ms search, < 1 s session start). |
+| NFR-PERF-003 | MUST | Sync of a typical delta and of a full initial download complete within D-066 targets (< 2 s typical delta; < 60 s initial content without media) on the LAN. |
 
 ### Synchronization, consistency, traceability (B§12, §18)
 
@@ -75,7 +75,7 @@
 | NFR-DEP-004 | MUST | Works in a private network only; no mandatory internet access at runtime (other than optional external media such as YouTube embeds and the configured OIDC provider). |
 | NFR-DEP-005 | MUST | No mandatory telemetry, cloud services or AI services. |
 | NFR-DEP-006 | MUST | Reproducible installation and upgrade procedures; database migrations run safely and are documented. |
-| NFR-BAK-001 | MUST | Documented backup and restore of database and attachments; restore is verified by an automated test. Targets (RPO/RTO): ⟨TBD: Q-094⟩. |
+| NFR-BAK-001 | MUST | Documented backup and restore of database and attachments; restore is verified by an automated test. Targets: RPO ≤ 24 h, RTO ≤ 1 h (D-067). |
 | NFR-UPG-001 | MUST | Upgrade compatibility: supported upgrade paths between released versions are defined and tested; schema migrations are forward-only and tested on representative data. [Proposed detail] |
 | NFR-OBS-001 | SHOULD | Structured logs and basic operational metrics without external services. [Proposed] |
 

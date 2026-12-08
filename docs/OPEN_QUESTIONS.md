@@ -18,7 +18,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | 6 | MCP design | Q-064…Q-066 | Depends on 1, 3, 4 | **Done** (D-054…D-056) |
 | 7 | Delivery: Git, CI/CD, versioning, release | Q-070…Q-079 | Depends on 0 and 4 | **Done** (D-057…D-059) |
 | 8 | Project management integration | Q-080…Q-084 | Depends on 0 and 7 | **Done** (D-060…D-064) |
-| 9 | Initial-release scope and NFR targets | Q-090…Q-095 | Needs the full picture | **Discussing** (Q-090 done) |
+| 9 | Initial-release scope and NFR targets | Q-090…Q-095 | Needs the full picture | **Done** (D-065…D-067) |
 
 ## 2. Questions
 
@@ -118,11 +118,9 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 ### Area 9 — Scope and targets
 
 - **Q-090** Initial-release (1.0 / MVP) scope. *Decided → D-065.*
-- **Q-091** Usage assumptions for sizing/performance (content volume, media volume, daily review
-  count, device count).
-- **Q-092** Accessibility target. **Q-093** UI language(s) and content languages (affects search
-  stemming; e.g. German and English). **Q-094** Backup RPO/RTO. **Q-095** Retention of raw
-  learning events (recommended: forever).
+- **Q-091** Sizing/performance. *Decided → D-066.*
+- **Q-092** Accessibility. **Q-093** Languages. **Q-094** Backup RPO/RTO. **Q-095** Event
+  retention. *Decided → D-067.*
 
 ## 3. Identified tensions and contradictions (`T-*`)
 
