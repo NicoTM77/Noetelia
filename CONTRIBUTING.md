@@ -43,11 +43,24 @@ Commands, run from the repository root (verified on a clean clone with Node 26.1
 | `pnpm lint`                           | ESLint (typescript-eslint strict, type-checked) over the workspace                         |
 | `pnpm format:check` / `pnpm format`   | Prettier check / rewrite (`docs/`, `spec/` and Markdown are excluded)                      |
 | `pnpm typecheck`                      | `tsc` in every package (strict TypeScript, `tsconfig.base.json`)                           |
-| `pnpm test`                           | Vitest unit tests in every package                                                         |
+| `pnpm test`                           | Vitest unit tests in every package (no external services)                                  |
+| `pnpm test:integration`               | Database/queue/health integration tests against a real PostgreSQL 18 (see below)           |
+| `scripts/compose-smoke.sh`            | Compose smoke test: clean `docker compose up`, readiness, restart persistence (needs Docker) |
 | `pnpm build`                          | Compile every package (`tsc` to `dist/`; `vite build` for `apps/web`)                      |
 | `pnpm --filter @noetelia/server dev`  | Run the server from source (`PORT`, default 3000; `HOST`, default 127.0.0.1)               |
 | `pnpm --filter @noetelia/server start`| Run the built server (`node dist/main.js`); `GET /health/live` answers `{"status":"ok"}`   |
 | `pnpm --filter @noetelia/web dev`     | Vite dev server for the web placeholder                                                    |
+
+**Integration tests (PostgreSQL 18).** `pnpm test:integration` needs a PostgreSQL 18 server and the environment variable `TEST_DATABASE_URL`, a connection string of a role that may `CREATE DATABASE` (the tests create and drop uniquely named databases and refuse to run against any other major version; without the variable they fail rather than skip). For example:
+
+```sh
+docker run -d --name noetelia-test-pg -e POSTGRES_PASSWORD=test -p 127.0.0.1:55432:5432 postgres:18-alpine
+export TEST_DATABASE_URL=postgres://postgres:test@127.0.0.1:55432/postgres
+pnpm test:integration
+docker rm -fv noetelia-test-pg
+```
+
+**Running the stack.** `docker compose up -d` builds and starts the application and PostgreSQL 18; see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §3–§6 for configuration, health endpoints and persistence. CI coverage of the integration tests and the Compose smoke test is added to the CI pipeline (issue #4); until then run them locally as above.
 
 New dependencies need a licence check against D-007 and an exact pinned version (no ranges); list new runtime dependencies and their licences in the pull request. CI workflows and the container image are delivered by later cards; until then run the commands above locally.
 

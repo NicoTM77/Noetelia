@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.github
+.worktrees
+docs
+spec
+*.md
+.env
+.env.*
+!.env.example
+secrets
