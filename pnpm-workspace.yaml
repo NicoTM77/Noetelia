@@ -7,3 +7,6 @@ catalog:
   '@types/node': 26.6.11
   typescript: 6.0.3
   vitest: 5.1.2
+
+# Fail installs on a Node version outside "engines" (pnpm 12 ignores engine-strict in .npmrc).
+engineStrict: true

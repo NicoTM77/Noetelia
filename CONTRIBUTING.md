@@ -33,7 +33,7 @@ Do not create files that combine content governed by both licences. Generated cl
 
 The repository is a pnpm workspace (D-040): `apps/server` (Fastify), `apps/web` (React 19 + Vite), the framework-independent `packages/content`, `packages/learning` and `packages/domain`, and the Apache-2.0 contract tree `spec/` (layout per [`spec/README.md`](spec/README.md)). Module boundaries are defined in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §3–4; ESLint rejects framework imports in `packages/*`.
 
-**Prerequisites:** Node.js 26 LTS (version in [`.node-version`](.node-version); enforced by `engines` and `engine-strict`) and pnpm 12.26.0 (pinned by `packageManager` in the root `package.json`). Node 26 does not bundle Corepack, so install pnpm yourself, for example `npm install -g pnpm@12.26.0`.
+**Prerequisites:** Node.js 26 LTS (version in [`.node-version`](.node-version); enforced by `engines` and `engineStrict: true` in `pnpm-workspace.yaml`) and pnpm 12.26.0 (pinned by `packageManager` in the root `package.json`). Node 26 does not bundle Corepack, so install pnpm yourself, for example `npm install -g pnpm@12.26.0`.
 
 Commands, run from the repository root (verified on a clean clone with Node 26.12.1 and pnpm 12.26.0):
 
