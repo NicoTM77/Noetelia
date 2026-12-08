@@ -90,7 +90,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 ### Area 6 — MCP
 
-- **Q-064** Tool surface shape (task-oriented vs. CRUD-per-entity) and batch semantics.
+- **Q-064** Tool surface and batch semantics. *Decided → D-054.*
 - **Q-065** Safe destructive operations (dry-run, confirmation tokens, soft delete only?).
 - **Q-066** Exposure of resources vs. tools; transport (Streamable HTTP vs. stdio bridge).
 

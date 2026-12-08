@@ -813,3 +813,29 @@ here; changing any of them requires a new entry below.
   sync. Use cases: accidental sensitive data, rights issues.
 - **Trash** never auto-empties by default; optional configurable retention.
 - **Affects:** FR-REV-*, FR-MOB-*, FR-MCP-*, `DATA_MODEL.md`, `OFFLINE_SYNC_PROTOCOL.md`, `SECURITY.md`.
+
+### D-054 · 2026-12-08 · MCP tool surface and batch semantics
+
+- **Task-oriented tool set (~20), not per-table CRUD:**
+  - Find/read: `search`, `get` (multiple IDs of any type; include options for sections, claims,
+    sources, revision, learning state), `browse` (folders, tags, paths), `get_graph` (D-046),
+    `get_history` (revisions, diffs, recent changes — D-051).
+  - Create: `create_article` — atomic **knowledge package** (article, sections, claims, sources,
+    objectives, exercises, relationships, tags) with temporary IDs for intra-package references.
+  - Change: `update_article` (targeted operations), `upsert_sources`, `manage_objectives`,
+    `manage_exercises`, `manage_relationships`, `organize` (folders, tags, cross-listings,
+    aliases), `manage_learning_path`.
+  - Maintenance: `get_maintenance_queue` (D-050), `record_verification`, `resolve_feedback` (D-033).
+  - Learning (read-only): `get_learning_overview` (statistics, weaknesses, forecast), `get_review_history`.
+  - Deletion: `delete`, `restore`, `merge_objectives` (rules: Q-065).
+- **Conventions:** typed inputs/outputs from `spec/` JSON Schemas (`structuredContent` +
+  `outputSchema`); stable error codes (`validation`, `not_found`, `conflict`, `forbidden`,
+  `transient`) with all validation errors returned at once, path-addressed; `expected_revision`
+  on all modifications (conflict returns current state); idempotency keys on creating calls;
+  cursor pagination and size limits; citations (article/section/source/revision IDs) in all read
+  results; change class on content writes (D-051); batches are in-tool and atomic (no JSON-RPC
+  batching); honest annotations, never relied on for enforcement (scopes, D-038).
+- **Not exposed:** review submission (learning data originates only from the user's clients).
+- **Quality:** an evaluation set of realistic Axiom tasks in the repository measures tool success
+  and context cost; tool descriptions are revised against it.
+- **Affects:** FR-MCP-001…005, `MCP_SPECIFICATION.md`, `TESTING_STRATEGY.md`.
