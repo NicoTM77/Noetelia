@@ -10,7 +10,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 | Order | Area | Questions | Why this position | State |
 |---|---|---|---|---|
 | 0 | GitHub environment facts | Q-001…Q-006 | Blocks Git workflow, CI enforcement and project management; mostly owner/admin actions | **Done** (D-001…D-011) |
-| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** |
+| 1 | Content model and article format | Q-010…Q-017 | Drives editing, rendering (web + mobile), revisions, provenance, search, export, sync, MCP | **Discussing** (Q-010 done) |
 | 2 | Learning model | Q-020…Q-031 | Drives data model, sync events, mobile specs, test vectors, dashboard | Research done (`research/2026-12-08-learning-engine.md`) |
 | 3 | Sync, identity and authentication | Q-040…Q-049 | Drives API shape, data model (versions/tombstones), security | Research done (`research/2026-12-08-sync-auth-stack.md`) |
 | 4 | Technology stack | Q-050…Q-058 | Depends partly on 1–3 (ecosystem fit) | Research done (`research/2026-12-08-sync-auth-stack.md`, `research/2026-12-08-mcp.md`) |
@@ -40,15 +40,7 @@ Ordered by how many other areas depend on the outcome. One area is discussed at 
 
 ### Area 1 — Content model and article format
 
-- **Q-010** Canonical storage/editing format for article content.
-  [Proposed] Section bodies in a constrained, versioned dialect ("Noetelia Markdown"): CommonMark
-  + GFM tables + fenced code + `$`/`$$` math + generic directives for Noetelia semantics (claims,
-  quotes, citations, video); internal links as standard links with `noetelia:` URIs; raw HTML
-  disabled. Server validates on write and serves both canonical source and a normalized JSON AST
-  (published JSON Schema); clients render the AST and never parse Markdown or render HTML.
-  Rejected: ProseMirror/TipTap JSON as canonical (editor-coupled schema, poor for agent authoring
-  and diffs), plain Markdown files (fragile section identity), HTML (sanitization, portability),
-  MDX (executable), AsciiDoc/Djot (smaller ecosystems; Djot remains the runner-up).
+- **Q-010** Canonical storage/editing format. *Decided → D-012 / ADR-0001.*
 - **Q-011** Are sections first-class entities with stable IDs (vs. headings inside one document)?
   [Proposed] Yes: article → section tree, each section with UUID, title, summary, body, version;
   revisions per section, article revision = manifest of section versions.

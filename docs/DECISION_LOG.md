@@ -175,3 +175,11 @@ here; changing any of them requires a new entry below.
   must not be created; generated client code derived from `spec/` follows `spec/`'s licence.
 - **Open:** contribution policy (DCO sign-off vs. none) — Q-084.
 - **Affects:** NFR-MAINT-001, `README.md`, `spec/README.md`, `AGENTS.md`.
+
+### D-012 · 2026-12-08 · Article content format (ADR-0001)
+
+- **Decision:** Section bodies are stored as constrained, versioned "Noetelia Markdown"
+  (CommonMark + GFM tables + fenced code + `$`/`$$` math + directives; `noetelia:` internal links;
+  no raw HTML), validated on every write, and served both as canonical source and as a normalized
+  JSON AST with a published schema. Clients render the AST. Details: `adr/0001-article-content-format.md`.
+- **Affects:** FR-KB-003…010, FR-SRC-004/009, FR-EXP-001, FR-MOB-006, NFR-SEC-005, `KNOWLEDGE_MANAGEMENT.md`.

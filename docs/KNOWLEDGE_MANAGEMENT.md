@@ -8,6 +8,10 @@
 
 **Blocking questions:** Q-010, Q-011, Q-014…Q-017, Q-031, Q-053, Q-054 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Content format: ADR-0001 (D-012).
+
 ## Planned outline
 
 1. Content format specification

@@ -12,4 +12,4 @@ Template: [`0000-template.md`](0000-template.md).
 
 | ADR | Title | Status |
 |---|---|---|
-| — | _none yet_ | — |
+| [0001](0001-article-content-format.md) | Article content format — constrained Noetelia Markdown with normalized AST | Accepted |
