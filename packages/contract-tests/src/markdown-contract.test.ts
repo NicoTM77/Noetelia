@@ -17,14 +17,15 @@ import {
   applyOperation,
   computePins,
   coverageOf,
+  normalizeLineEndings,
   normalizeName,
   resolvePin,
   sectionCounts,
   verifyPins,
-} from './reference.ts';
-import type { AstNode, Operation, Pin, TagState } from './reference.ts';
+} from './markdown-reference.ts';
+import type { AstNode, Operation, Pin, TagState } from './markdown-reference.ts';
 
-const specRoot = join(import.meta.dirname, '..', '..', '..', '..', 'spec');
+const specRoot = join(import.meta.dirname, '..', '..', '..', 'spec');
 const schemaDir = join(specRoot, 'schemas', 'content');
 const markdownDir = join(specRoot, 'markdown');
 
@@ -948,4 +949,22 @@ describe('specification prose', () => {
     const doc = docs.find((d) => d.name === 'noetelia-markdown-1.md')?.text ?? '';
     for (const type of schemaNodeTypes()) expect(doc, type).toContain(`\`${type}\``);
   });
+});
+
+// ------------------------------------------------------------------ line endings
+
+describe('line-ending normalization (noetelia-markdown-1.md §2.2)', () => {
+  it('normalizes CRLF, lone CR and mixed endings to LF and nothing else', () => {
+    expect(normalizeLineEndings('a\r\nb\rc\nd\r\n\r\ne\r')).toBe('a\nb\nc\nd\n\ne\n');
+    expect(normalizeLineEndings('a \t\r\n  b  ')).toBe('a \t\n  b  ');
+    expect(normalizeLineEndings('\r\r\n\n')).toBe('\n\n\n');
+  });
+
+  it.each(fixtures.map((f) => [`${f.folder}/${f.name}`, f] as const))(
+    '%s: the CRLF and CR forms of the input normalize to the fixture input, so the expected result (positions count the normalized source) is unchanged',
+    (_n, f) => {
+      expect(normalizeLineEndings(f.input.replace(/\n/g, '\r\n'))).toBe(f.input);
+      expect(normalizeLineEndings(f.input.replace(/\n/g, '\r'))).toBe(f.input);
+    },
+  );
 });

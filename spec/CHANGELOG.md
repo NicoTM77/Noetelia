@@ -26,3 +26,17 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
   fixtures (`directive-precedence`, `errors-truncated`, `unterminated-fence-in-container`,
   `directive-syntax-in-code`, `links-normalization`, `table-citations`) and extended ones; Cf/bidi note in
   `names-1.md`.
+- Review round 2 of the Markdown/AST card (still unreleased): the Markdown conformance suite and its
+  reference evaluators run in `packages/contract-tests` (`markdown-contract.test.ts`,
+  `markdown-reference.ts`), as `docs/ARCHITECTURE.md` §3 states; the fixtures and vectors stay in
+  `markdown/` (documented in `README.md`); new fixture `invalid/invalid-character-in-url` and a CRLF/CR
+  normalization check for every fixture input (§2.2).
+- REST wire conventions (BR-19, REST part; spec card v0.1-5), pending owner approval: error body and
+  code registry shared with the MCP categories, `ETag`/`If-Match`, `Idempotency-Key`, cursor
+  pagination, request limits, authentication-error behaviour, versioning/deprecation policy,
+  OpenAPI 3.1.2 dialect and the v0.1.0–v0.2.0 operation/scope matrix. Adds `schemas/rest/`,
+  `openapi/rest-conventions.json`, `openapi/scope-matrix.json` and `vectors/rest/`.
+  Includes rule R7 (agent principals are not offered operations that carry the D-051/D-055 write
+  safeguards until their REST wire form exists: every delete, content updates, `section.create`,
+  `claim.create`, `revision.revert`) and the binary media exception (`media.upload`/`media.read`).
+  Not breaking: no contract has been released yet and v1 is not frozen before v0.5.0 (D-068).

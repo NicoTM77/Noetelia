@@ -66,4 +66,4 @@ an owner decision that can be made in a minor version without invalidating store
 Error codes map onto the five REST/MCP categories: `invalid_name`, `alias_equals_target`, `alias_limit`,
 `merge_self` → `validation`; `name_collision`, `alias_collision` → `conflict`; `tag_not_found`,
 `alias_not_found` → `not_found`. Reference vectors: `vectors/names.json`; the reference evaluator
-(`packages/content/src/spec-conformance/reference.ts`) reproduces every case.
+(`packages/contract-tests/src/markdown-reference.ts`) reproduces every case.

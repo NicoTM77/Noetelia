@@ -593,6 +593,6 @@ write AST nodes that were not derived by the parser.
 ## 9. Conformance
 
 A parser conforms to dialect 1.0 if, for every fixture in `fixtures/`, it returns the expected result
-(`README.md`). The reference tests in `packages/content/src/spec-conformance/` check the fixtures, the
+(`README.md`). The reference tests in `packages/contract-tests/src/markdown-contract.test.ts` check the fixtures, the
 schemas and the evaluators for coverage, source pins and names against the vectors in `vectors/`; they
 do **not** implement the parser (card 9 does and must pass the same fixtures).

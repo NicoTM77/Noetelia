@@ -54,7 +54,7 @@ Regardless of framework, unit/conformance tests run with fixed clocks, explicit 
 | `spec/vectors/grading/` | Exercise definitions/answers/dimensions → deterministic outcome and FSRS grade; generator seed/version cases |
 | `spec/vectors/scheduling/` | Noetelia scheduling/session/lifecycle/mastery policy, timestamps/settings/versions → due dates, ordered selections, projections and displays |
 | `spec/vectors/sync/` | Server/client starting states and message/event sequences → acknowledgements, change pages, tombstones and authoritative final projections |
-| `spec/markdown/` | Versioned dialect specification and input → normalized AST fixtures, including invalid input and located errors; coverage, source-pin and name/alias vectors (BR-24; executed by `packages/content/src/spec-conformance/`, see `spec/markdown/README.md`) |
+| `spec/markdown/` | Versioned dialect specification and input → normalized AST fixtures, including invalid input and located errors; coverage, source-pin and name/alias vectors (BR-24; executed by `packages/contract-tests/src/markdown-contract.test.ts`, see `spec/markdown/README.md`) |
 | `spec/openapi/v1.yaml` | Generated REST/sync contract |
 | `spec/schemas/` | JSON Schema 2020-12 under `content/`, `exercises/`, `events/`, `sync/` |
 | `spec/mcp/` | Generated tool schemas/documentation, structured output contracts |

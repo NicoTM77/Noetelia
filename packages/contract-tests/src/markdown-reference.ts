@@ -358,3 +358,8 @@ export function applyOperation(input: TagState, op: Operation): ApplyResult {
     }
   }
 }
+
+/** §2.2 of noetelia-markdown-1.md: CRLF and lone CR become LF; nothing else is rewritten. */
+export function normalizeLineEndings(source: string): string {
+  return source.replace(/\r\n?/g, '\n');
+}

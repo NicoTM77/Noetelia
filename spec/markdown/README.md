@@ -18,7 +18,10 @@ Schemas: [`../schemas/content/`](../schemas/content/) (`ast`, `citation`, `valid
 
 ## Fixture format
 
-`<name>.md` is the input (UTF-8, `LF`, no BOM). `<name>.expected.json` validates against
+`<name>.md` is the input (UTF-8, `LF`, no BOM). A parser MUST return the same expected result for the
+`CRLF` form and the lone-`CR` form of every input (§2.2 of `noetelia-markdown-1.md`: normalization precedes
+parsing; locations count the normalized source); the contract tests derive both forms from the stored
+`LF` input, so no fixture file contains `CR`. `<name>.expected.json` validates against
 `content/v1/fixture-case.schema.json`:
 
 * `profile`, `dialect_version`, optional `context` (layer-2 snapshot, `validation-context.schema.json`);
@@ -46,7 +49,7 @@ result is a breaking change (new dialect major).
 
 ## What is checked, and where
 
-`packages/content/src/spec-conformance/spec.test.ts` (run `pnpm --filter @noetelia/content test`):
+`packages/contract-tests/src/markdown-contract.test.ts` (run `pnpm --filter @noetelia/contract-tests test`):
 
 * every schema compiles under strict Ajv (JSON Schema 2020-12); every fixture and vector validates against
   its schema;
@@ -60,8 +63,11 @@ result is a breaking change (new dialect major).
   (required keys, enumerations, value domains; codes without details forbid them); the AST schema enforces
   the character rules (no `Cc` except `TAB`/`LF`), the single-line fields and the stored lower-case URL
   scheme; negative tests prove that both reject what they should;
-* the reference evaluators in `reference.ts` reproduce every coverage, source-pin and name vector;
+* the `CRLF` and `CR` forms of every fixture input normalize to the stored input (§2.2);
+* the reference evaluators in `markdown-reference.ts` reproduce every coverage, source-pin and name vector;
 * the prose lists every error class with its rule identifier and every AST node type.
 
-The parser itself (card 9, `packages/content`) must pass the same fixtures; the reference evaluators
-are test code and are excluded from the package build.
+The parser itself (card 9, `packages/content`) must pass the same fixtures. The reference evaluators are
+test code in `packages/contract-tests` (the test-only workspace of `docs/ARCHITECTURE.md` §3); the
+fixtures and vectors stay under `spec/markdown/` because the dialect specification owns them
+(D-059 layout extension, `../README.md`).

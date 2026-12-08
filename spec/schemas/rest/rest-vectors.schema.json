@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rest/v1/rest-vectors.schema.json",
+  "title": "REST conformance vector file (envelope per TESTING_STRATEGY.md TEST-P3)",
+  "description": "Every file under spec/vectors/rest/ validates against this schema. 'reference' cases are executable from the case alone (a reference evaluator ships with the repository tests); 'implementation' cases describe an HTTP exchange to be run against a server once the endpoint exists (they carry no implementation-derived golden values).",
+  "type": "object",
+  "required": ["family", "vector_format", "spec_refs", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "family": {
+      "enum": ["errors", "authentication", "preconditions", "idempotency", "pagination", "limits", "scope-decisions"]
+    },
+    "vector_format": { "const": "1" },
+    "spec_refs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "cases": { "type": "array", "minItems": 1 }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "family": { "const": "errors" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/ErrorCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "authentication" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/AuthenticationCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "preconditions" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/PreconditionCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "idempotency" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/IdempotencyCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "pagination" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/PaginationCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "limits" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/LimitsCase" } } } }
+    },
+    {
+      "if": { "properties": { "family": { "const": "scope-decisions" } } },
+      "then": { "properties": { "cases": { "type": "array", "items": { "$ref": "#/$defs/ScopeDecisionCase" } } } }
+    }
+  ],
+  "$defs": {
+    "CaseBase": {
+      "type": "object",
+      "required": ["id", "refs", "description"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+        "refs": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "description": { "type": "string", "minLength": 1 }
+      }
+    },
+    "Outcome": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "integer", "minimum": 200, "maximum": 599 },
+        "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+        "item_code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "ErrorCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "response", "valid"],
+      "properties": {
+        "evaluation": { "const": "schema" },
+        "response": {
+          "type": "object",
+          "required": ["status", "body"],
+          "properties": {
+            "status": { "type": "integer" },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "body": {}
+          }
+        },
+        "valid": { "type": "boolean" },
+        "fails": {
+          "description": "For valid=false: the check that rejects the case.",
+          "enum": ["schema", "registry"]
+        }
+      },
+      "if": { "properties": { "valid": { "const": false } } },
+      "then": { "required": ["fails"] }
+    },
+    "AuthenticationCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "group", "request", "expected"],
+      "properties": {
+        "evaluation": { "const": "implementation" },
+        "group": {
+          "description": "Cases of one group must expect byte-identical status, code and headers (no oracle between credential states).",
+          "type": "string"
+        },
+        "request": {
+          "type": "object",
+          "required": ["operation", "headers"],
+          "properties": {
+            "operation": { "type": "string" },
+            "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+            "query": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "expected": { "$ref": "#/$defs/Outcome" }
+      }
+    },
+    "PreconditionCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "input", "expected"],
+      "properties": {
+        "evaluation": { "const": "reference" },
+        "input": {
+          "type": "object",
+          "required": ["operation", "method", "target"],
+          "properties": {
+            "operation": {
+              "description": "Operation key from spec/openapi/scope-matrix.json; its precondition annotation decides whether If-Match is required.",
+              "type": "string"
+            },
+            "method": { "enum": ["GET", "PUT", "PATCH", "DELETE", "POST"] },
+            "if_match": { "type": ["string", "null"] },
+            "if_none_match": { "type": ["string", "null"] },
+            "target": {
+              "type": "object",
+              "required": ["exists", "revision"],
+              "properties": {
+                "exists": { "type": "boolean" },
+                "revision": { "oneOf": [{ "$ref": "common.schema.json#/$defs/RevisionToken" }, { "type": "null" }] }
+              }
+            }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "required": ["outcome"],
+          "properties": {
+            "outcome": { "enum": ["proceed", "not_modified", "error"] },
+            "status": { "type": "integer" },
+            "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+            "item_code": { "$ref": "common.schema.json#/$defs/ErrorCode" }
+          }
+        }
+      }
+    },
+    "IdempotencyCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "kind"],
+      "properties": {
+        "evaluation": { "const": "reference" },
+        "kind": { "enum": ["fingerprint", "key-validation", "scenario", "media-descriptor"] }
+      },
+      "oneOf": [
+        {
+          "required": ["content_type", "bytes_hex", "descriptor"],
+          "properties": {
+            "kind": { "const": "media-descriptor" },
+            "content_type": { "type": "string" },
+            "bytes_hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+            "descriptor": {
+              "type": "object",
+              "required": ["content_type", "length", "sha256"],
+              "additionalProperties": false,
+              "properties": {
+                "content_type": { "type": "string" },
+                "length": { "type": "integer", "minimum": 0 },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              }
+            }
+          }
+        },
+        {
+          "required": ["input", "canonical", "sha256"],
+          "properties": {
+            "kind": { "const": "fingerprint" },
+            "input": {
+              "type": "object",
+              "required": ["operation", "path_params", "query", "body"],
+              "properties": {
+                "operation": { "type": "string" },
+                "path_params": { "type": "object", "additionalProperties": { "type": "string" } },
+                "query": {
+                  "type": "object",
+                  "additionalProperties": { "type": "array", "items": { "type": "string" } }
+                },
+                "body": {}
+              }
+            },
+            "canonical": { "type": "string" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        {
+          "required": ["key", "valid"],
+          "properties": {
+            "kind": { "const": "key-validation" },
+            "key": { "type": "string" },
+            "valid": { "type": "boolean" }
+          }
+        },
+        {
+          "required": ["steps"],
+          "properties": {
+            "kind": { "const": "scenario" },
+            "steps": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "required": ["t", "principal", "operation", "key", "request", "then", "expected"],
+                "properties": {
+                  "t": { "type": "integer", "minimum": 0, "description": "Seconds since the start of the scenario." },
+                  "principal": { "type": "string" },
+                  "operation": { "type": "string" },
+                  "key": { "type": "string" },
+                  "request": { "type": "string", "description": "Label; equal labels denote equal request fingerprints." },
+                  "then": {
+                    "description": "What happens to the executed request afterwards: complete (2xx committed), fail (non-2xx; key released), pending (still running at the next step).",
+                    "enum": ["complete", "fail", "pending"]
+                  },
+                  "expected": {
+                    "type": "object",
+                    "required": ["result", "status"],
+                    "properties": {
+                      "result": {
+                        "enum": ["executed", "replayed", "key_reused", "in_progress"]
+                      },
+                      "status": { "type": "integer" },
+                      "code": { "$ref": "common.schema.json#/$defs/ErrorCode" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PaginationCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "declared_parameters", "query", "expected"],
+      "properties": {
+        "evaluation": { "const": "reference" },
+        "declared_parameters": {
+          "description": "Query parameter names the operation declares in addition to limit and cursor.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "query": {
+          "description": "Parameter name to the list of received values, in order.",
+          "type": "object",
+          "additionalProperties": { "type": "array", "items": { "type": "string" } }
+        },
+        "expected": {
+          "type": "object",
+          "required": ["valid"],
+          "properties": {
+            "valid": { "type": "boolean" },
+            "limit": { "type": "integer" },
+            "errors": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": ["path", "code"],
+                "properties": { "path": { "type": "string" }, "code": { "$ref": "common.schema.json#/$defs/ErrorCode" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "LimitsCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "operation_authentication", "authenticated", "request", "expected"],
+      "properties": {
+        "evaluation": { "const": "reference" },
+        "operation_authentication": { "enum": ["none", "required"] },
+        "authenticated": { "type": "boolean" },
+        "operation_payload": {
+          "description": "binary = the media exception (§8.5.1); absent = JSON. A binary operation always declares operation_max_body_bytes (SEC-P5) and is not bound by the JSON ceiling.",
+          "enum": ["json", "binary"]
+        },
+        "operation_max_body_bytes": { "type": "integer", "minimum": 1 },
+        "request": {
+          "type": "object",
+          "properties": {
+            "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+            "body_bytes": {
+              "description": "Bytes actually streamed when no Content-Length was declared (chunked transfer).",
+              "type": "integer",
+              "minimum": 0
+            },
+            "content_length": { "type": ["integer", "null"], "minimum": 0 },
+            "content_type": { "type": ["string", "null"] },
+            "json_depth": { "type": "integer", "minimum": 0 },
+            "target_bytes": { "type": "integer", "minimum": 1 },
+            "headers_bytes": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "expected": { "$ref": "#/$defs/Outcome" }
+      }
+    },
+    "ScopeDecisionCase": {
+      "allOf": [{ "$ref": "#/$defs/CaseBase" }],
+      "type": "object",
+      "required": ["evaluation", "operation", "principal", "expected"],
+      "properties": {
+        "evaluation": { "const": "reference" },
+        "operation": { "type": "string" },
+        "conditions": { "type": "array", "items": { "type": "string" } },
+        "principal": {
+          "type": "object",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["anonymous", "session", "device", "agent"] },
+            "scopes": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/Scope" } }
+          }
+        },
+        "expected": {
+          "type": "object",
+          "required": ["decision"],
+          "properties": {
+            "decision": { "enum": ["allow", "deny"] },
+            "status": { "type": "integer" },
+            "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
+            "required_scopes": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/Scope" } }
+          }
+        }
+      }
+    }
+  }
+}
