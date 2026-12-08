@@ -90,17 +90,19 @@ below; an older observation is not completion evidence.
 
 | ID | Setting | Target | Status |
 |---|---|---|---|
-| S-01 | Default branch | `develop`; do before S-10/S-11 | **[Approved, D-005]** — owner action pending/unverified |
-| S-10 | Ruleset `develop` | Per §5, including code-owner review verification; structural rules first, reported checks later | **[Approved, D-008/D-061]** — owner action pending/unverified |
-| S-11 | Ruleset `main` | Per §5, including source check and code-owner review / `main`-only approval fallback | **[Approved, D-008/D-061]** — owner action pending/unverified |
+| S-01 | Default branch | `develop`; do before S-10/S-11 | **[Approved, D-005]** — applied; verified via API 2026-12-08 |
+| S-10 | Ruleset `develop` | Per §5, including code-owner review verification; structural rules first, reported checks later | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: PR required, 0 approvals, code-owner review on, thread resolution on, deletion and force-push blocked, merge methods squash+merge. Pending: required status checks (once CI reports them); code-owner enforcement takes effect only once `CODEOWNERS` exists (v0.1.0) and must then be tested (BR-15). Bypass list not visible to the agent. |
+| S-11 | Ruleset `main` | Per §5, including source check and code-owner review / `main`-only approval fallback | **[Approved, D-008/D-061]** — applied, verified via API 2026-12-08: as `develop`, merge method merge-commit only. Pending: required status checks incl. source-branch check (CI), code-owner test (BR-15). |
 | S-12 | GHCR package visibility | Public after first publication creates the package (new packages start private) | **[Approved, D-009]** — owner action pending; sequenced after first publication |
-| S-13 | Immutable releases | Enabled (release tags and assets locked) | **[Approved, D-058]** — owner action pending/unverified |
-| S-14 | Agent GitHub App permission | Workflows: Read and write before implementation | **[Approved, D-064]** — verification pending; §2 of PROJECT_MANAGEMENT records an earlier permission observation, not verified completion here |
-| S-02 | Automatically delete head branches | On for temporary branches; permanent `main`/`develop` remain protected | [Proposed] — owner choice pending |
-| S-03 | Allowed merge methods | Squash and merge commit enabled; rebase disabled; per-PR use per §2 | **[Approved, D-057]** — owner action pending/unverified |
+| S-13 | Immutable releases | Enabled (release tags and assets locked) | **[Approved, D-058]** — owner reports applied (2026-12-08); not readable by the agent App (HTTP 403) |
+| S-14 | Agent GitHub App permission | Workflows: Read and write before implementation | **[Approved, D-064]** — owner reports applied (2026-12-08); not observable via API — confirmed by the first workflow-file push (v0.1.0) |
+| S-02 | Automatically delete head branches | On for temporary branches; permanent `main`/`develop` remain protected | Owner applied (on); verified via API 2026-12-08 |
+| S-03 | Allowed merge methods | Squash and merge commit enabled; rebase disabled; per-PR use per §2 | **[Approved, D-057]** — applied; verified via API 2026-12-08 |
 | S-04 | Actions → Workflow permissions | Read-only repository default; workflows use `permissions: {}` with explicit per-job grants (D-058) | [Proposed repository setting] — owner choice pending |
 | S-05 | Actions → Allow GitHub Actions to create and approve pull requests | Earlier proposal: Off. Reconcile with automated back-merge PR creation (D-057) and the chosen automation credential; no automatic approvals authorized | [Open] — automation identity/trigger and setting need resolution; do not silently enable |
 | S-06 | Dependabot alerts and security updates | On | [Proposed] — owner choice pending |
 | S-07 | Secret scanning / push protection | Verify and select public-repository settings; do not retain the obsolete private-repository availability assumption | [Open] — owner verification/choice pending |
 | S-08 | Actions spending limit / budget | Standard public-repository native runners are the approved basis (D-010); any paid-runner/storage budget remains an owner choice | [Open] — no numeric budget approved |
 | S-09 | Allowed actions policy | All actions full-SHA-pinned (D-058); owner chooses repository allow-list for GitHub-owned and selected third-party actions | [Open] — owner policy/availability verification pending |
+
+**Private vulnerability reporting:** enabled; verified via API 2026-12-08 (BR-14).
