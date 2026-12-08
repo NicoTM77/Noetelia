@@ -64,6 +64,9 @@ Filters include folder and descendants/cross-listings, tags with inheritance, re
 
 Markdown export is portable CommonMark/GFM: citations become footnotes plus bibliography; internal links become relative links when co-exported or title text otherwise; claim markers become plain text; math remains `$…$`. Deliver Markdown bundle as ZIP with media; optional lossless dialect variant preserves directives. PDF renders server-side HTML from shared AST renderer, KaTeX server-side, then headless Chromium/Playwright print CSS. Export job disables JavaScript, blocks network except export-local resources, excludes private source copies, and applies time/memory limits. Runs through background job queue.
 
+
+> **[Approved, D-075]** Bundled citation styles: APA 7 (default), Vancouver, IEEE, ISO 690 author-date (German); locales `en-US`/`de-DE` by content language; global setting with per-export override; further styles by configuration after licence check.
+
 ## Open points for owner review
 
 - **[Proposed]** Exact Noetelia Markdown grammar, directive syntax and AST field names belong in the machine-readable `spec/` contracts and remain to be authored; this document specifies required semantics, not unapproved syntax.

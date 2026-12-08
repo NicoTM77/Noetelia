@@ -1151,3 +1151,14 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Feedback flags** close only via explicit `resolve_feedback` with outcome `fixed` |
   `not_an_issue` | `duplicate`, principal and timestamp; flag text retained in history.
 - **Affects:** D-033, D-050, FR-MAINT-*, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`, `UX_REQUIREMENTS.md`.
+
+### D-075 · 2026-12-08 · Citation styles (refines D-045; resolves BR-04)
+
+- **Bundled CSL styles:** APA 7 (author-date, **default**), Vancouver (numeric), IEEE (numeric),
+  ISO 690 author-date (German). Official CSL style files (CC-BY-SA-3.0), attribution retained;
+  bundled with the application only, never in `spec/` (ADR-0005).
+- **Locales:** `en-US` and `de-DE`, selected by the article's content language (D-043).
+- **Selection:** global setting with optional per-export override (D-044); sources remain
+  CSL-JSON (D-015), so style changes never alter data.
+- **Extension:** additional styles by configuration after a per-style licence check.
+- **Affects:** D-015, D-044, D-045, FR-SRC-*, FR-EXP-*, `SOURCE_PROVENANCE.md`, `KNOWLEDGE_MANAGEMENT.md`, `TECHNOLOGY_EVALUATION.md`.

@@ -55,6 +55,9 @@ Reject references to nonexistent source IDs and invalid locator shapes at write 
 
 Creating content with sources counts as verified at creation; source-less content is unverified and queued. Verification is separate from learning retention. Overdue verification is a neutral badge, not invalidation or learning penalty. A verification operation records timestamp, principal, consulted sources, result and note; revisions may be required if content changes (D-050/D-051).
 
+
+> **[Approved, D-075]** Bundled citation styles: APA 7 (default), Vancouver, IEEE, ISO 690 author-date (German); locales `en-US`/`de-DE` by content language; global setting with per-export override; further styles by configuration after licence check.
+
 ## Open points for owner review
 
 - **[Proposed]** Exact CSL-JSON validation profile and locator JSON schema are to be pinned in `spec/schemas/`; retain CSL extensibility without using JSONB for relational links.
