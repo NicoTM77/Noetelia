@@ -4,8 +4,8 @@ Noetelia is a personal, self-hosted platform for lifelong knowledge acquisition,
 understanding, retention and maintenance — a knowledge base, learning system, adaptive spaced
 repetition engine and knowledge graph in one, operated without any embedded AI.
 
-**Status:** planning phase. No application code yet; no implementation or implementation-task
-creation is authorized. Approved decisions and draft designs are indexed in the documentation.
+**Status:** planning baseline approved; implementation authorized (D-080) and starting with
+milestone v0.1.0. No application code yet. Approved decisions and designs are indexed in the documentation.
 The repository is public (D-006).
 
 - Project documentation: [`docs/README.md`](docs/README.md)

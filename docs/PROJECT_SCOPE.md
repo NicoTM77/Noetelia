@@ -45,7 +45,7 @@ The Noetelia repository (`NicoTM77/Noetelia`, cloned at `/workspaces/Noetelia`) 
 | CON-009 | Web, REST API and MCP MUST enforce the same business rules; no interface may bypass integrity requirements. | B§3, §10.3, §17 |
 | CON-010 | Noetelia exposes capabilities without agent-specific approval workflows. Agent autonomy/approval policy lives in agent configuration; technical security boundaries are enforced by application permissions. | B§10.2 |
 | CON-011 | Externally supplied content and agent-generated data are untrusted input. | B§13 |
-| CON-012 | Implementation and implementation-task creation require explicit owner authorization; this phase is planning only. | B§1, §22.2, §24 |
+| CON-012 | Implementation and implementation-task creation require explicit owner authorization. **Authorized 2026-12-08 (D-080);** agents work only from assigned Kanban cards. | B§1, §22.2, §24 |
 
 ## 4. Mobile companion boundary
 
@@ -74,8 +74,8 @@ CON-001 remain unchanged.
 for 1.x: exercise wave 3 (image hotspot and branching scenarios, starting immediately after
 1.0), OIDC/Authentik login (D-036), MCP-spec OAuth (D-035), and user-triggered FSRS optimization
 (D-026). Exercise waves 1–2 remain in the initial release. The approved milestone sequence and
-proposed work-package decomposition are in `IMPLEMENTATION_ROADMAP.md`; this allocation is not
-authorization to implement or create tasks (CON-012). Further deferrals require owner approval.
+proposed work-package decomposition are in `IMPLEMENTATION_ROADMAP.md`; implementation and task
+creation were authorized by D-080 (CON-012). Further deferrals require owner approval.
 
 **[Approved, D-067]** English UI first and i18n-ready; German UI translation follows 1.0.
 German and English content support is in the initial scope, extensible by configuration.
