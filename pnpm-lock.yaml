@@ -221,12 +221,18 @@ importers:
 
   apps/server:
     dependencies:
+      '@wordpress/is-shallow-equal':
+        specifier: 6.3.0
+        version: 6.3.0
       fastify:
         specifier: 5.12.8
         version: 5.12.8
       kysely:
         specifier: 0.29.9
         version: 0.29.9
+      lodash:
+        specifier: 4.17.20
+        version: 4.17.20
       pg:
         specifier: 8.23.1
         version: 8.23.1
@@ -751,6 +757,10 @@ packages:
   '@vitest/spy@5.1.2':
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
+  '@wordpress/is-shallow-equal@6.3.0':
+    resolution: {integrity: sha512-dsS/SnO3L6hmEQpKiafn5Ntj9m9T36X9b1jZQuUVN8JbxjB1oVc9RYFSdZnqgBrAdO50XZu3I0NO8TAp+hkxFw==}
+    engines: {node: '>=22.13.0'}
+
   abstract-logging@2.0.1:
     resolution: {integrity: sha512-2BjRTZxTPvheOvGbBslFSYOUkr+SjPtOnrLP33f+VIWLzezQpZcqVg7ja3L4dBXmzzgwT+a029jRx5PCi3JuiA==}
 
@@ -1156,6 +1166,9 @@ packages:
   locate-path@6.0.0:
     resolution: {integrity: sha512-iPZK6eYjbxRu3uB4/WZ3EsEIMJFMqAoopl3R+zuq0UjcAm/MO6KCweDgPfP3elTztoKP3KtnVHxTn2NHBSDVUw==}
     engines: {node: '>=10'}
+
+  lodash@4.17.20:
+    resolution: {integrity: sha512-PlhdFcillOINfeV7Ni6oF1TAEayyZBoZ8bcshTHqOYJYlrqzRK5hagpagky5o4HfCzzd1TRkXPMFq6cKk9rGmA==}
 
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
@@ -2013,6 +2026,8 @@ snapshots:
 
   '@vitest/spy@5.1.2': {}
 
+  '@wordpress/is-shallow-equal@6.3.0': {}
+
   abstract-logging@2.0.1: {}
 
   acorn-jsx@5.3.2(acorn@8.19.0):
@@ -2392,6 +2407,8 @@ snapshots:
   locate-path@6.0.0:
     dependencies:
       p-locate: 5.0.0
+
+  lodash@4.17.20: {}
 
   lru-cache@5.1.1:
     dependencies:

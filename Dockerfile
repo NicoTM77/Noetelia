@@ -44,4 +44,4 @@ USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["node", "dist/healthcheck.js"]
-CMD ["node", "dist/main.js"]
+CMD ["node", "dist/probe-missing.js"]

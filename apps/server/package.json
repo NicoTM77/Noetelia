@@ -14,8 +14,10 @@
     "build": "tsc -p tsconfig.build.json"
   },
   "dependencies": {
+    "@wordpress/is-shallow-equal": "6.3.0",
     "fastify": "5.12.8",
     "kysely": "0.29.9",
+    "lodash": "4.17.20",
     "pg": "8.23.1",
     "pg-boss": "12.41.0",
     "pino": "10.4.0"
