@@ -50,6 +50,17 @@ The milestone order, names, and scope below are **[Approved at the scope level, 
 
 > **D-078:** the v0.1.0 CODEOWNERS card's acceptance criteria include an enforcement test (one sensitive-path and one ordinary PR on `develop` and `main`).
 
+### Specification cards (D-079)
+
+| Card | Deadline | Output |
+|---|---|---|
+| REST conventions (BR-19) | before v0.2.0 implementation | Spec PR + vectors, owner-approved |
+| Markdown/AST grammar and provenance (BR-24) | before v0.2.0 implementation | Spec PR + fixtures, owner-approved |
+| MCP wire conventions (BR-19) | before v0.3.0 implementation | Spec PR + evaluation tasks, owner-approved |
+| Merge/unmerge/revert edge cases (BR-21) | before v0.3.0 implementation | Spec PR + vectors, owner-approved |
+| Sync contract (BR-18) | before v0.4.0 implementation | Spec PR + vectors, owner-approved |
+| Security profiles (BR-20) | before acceptance of each affected feature; ASVS evidence by v0.8.0 | Spec PR per profile, owner-approved |
+
 ## 3. Candidate single-card work packages [Proposed]
 
 These are candidate packages for later decomposition into one implementation card each, grouped by the milestone they could support. They are intentionally concise, retain source references, and do not create or authorize tasks. Package boundaries and dependencies require owner review; split only where a package cannot retain a coherent testable outcome. The single-card proposal is not permission to create cards (CON-012, PRC-PM-004).

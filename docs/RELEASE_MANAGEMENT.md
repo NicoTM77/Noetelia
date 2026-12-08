@@ -69,3 +69,5 @@ These steps follow D-057/D-058 and the `main` source-branch rule in `GIT_WORKFLO
 - `NON_FUNCTIONAL_REQUIREMENTS.md`: PRC-REL-001…004, PRC-CI-001…010, NFR-DEP-006, NFR-BAK-001, NFR-UPG-001.
 - `DECISION_LOG.md`: D-010, D-057…D-059, D-062, D-065…D-067.
 - `GIT_WORKFLOW.md`, `CI_CD.md`, `PROJECT_MANAGEMENT.md`, `IMPLEMENTATION_ROADMAP.md`, `API_SPECIFICATION.md`, `DATA_MODEL.md`, `DEPLOYMENT.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
+
+> **[Approved, D-079]** Release PRs to `main` are merged only by the owner; back-merge PRs are created by the agent GitHub App.

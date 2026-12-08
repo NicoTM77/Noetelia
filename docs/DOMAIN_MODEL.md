@@ -70,6 +70,9 @@ Commands pass through shared application services for web, REST and MCP; no inte
 
 Do not conflate original **sources** with synthesized **articles**, article **sections** with factual **claims**, claims with **learning objectives**, objectives with **exercise representations**, event history with projected mastery, or retention with factual validity. An objective's estimated retention reflects scheduler evidence; verification status reflects whether facts have been checked against sources. Reading completion does not prove mastery, and overdue verification does not imply incorrectness (B§17; FR-LIFE-005; FR-ENG-005; FR-MAINT-006; D-027/D-050).
 
+
+> **[Approved, D-079]** Directed claim→claim `supports` is a core relationship type (presentational only), distinct from the citation stance `supports`.
+
 ## Open points for owner review
 
 - **[Proposed]** The context/aggregate groupings are conceptual boundaries for consistent implementation, not separate deployed services; exact transaction decomposition can be refined during architecture implementation.

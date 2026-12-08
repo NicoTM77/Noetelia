@@ -67,6 +67,9 @@ Markdown export is portable CommonMark/GFM: citations become footnotes plus bibl
 
 > **[Approved, D-075]** Bundled citation styles: APA 7 (default), Vancouver, IEEE, ISO 690 author-date (German); locales `en-US`/`de-DE` by content language; global setting with per-export override; further styles by configuration after licence check.
 
+
+> **[Approved, D-079]** Directed claim→claim `supports` is a core relationship type (presentational only), distinct from the citation stance `supports`.
+
 ## Open points for owner review
 
 - **[Proposed]** Exact Noetelia Markdown grammar, directive syntax and AST field names belong in the machine-readable `spec/` contracts and remain to be authored; this document specifies required semantics, not unapproved syntax.

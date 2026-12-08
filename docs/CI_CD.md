@@ -96,3 +96,5 @@ Release authorization and version policy are owned by `RELEASE_MANAGEMENT.md`; t
 - Requirements traceability: `REQUIREMENTS_TRACEABILITY.md` B§18.2 and B§20 rows; PRC-CI-001…010.
 
 **Blocking implementation prerequisites:** owner-applied `develop` default branch before rulesets (S-01), rulesets (S-10/S-11), public GHCR visibility after first package creation (S-12), Immutable releases (S-13), and GitHub App Workflows read/write permission (S-14) are still owner actions per `GIT_WORKFLOW.md`. Their completion is not asserted by this draft.
+
+> **[Approved, D-079]** Back-merge PRs are created by the agent GitHub App so required checks trigger; no automated approvals.

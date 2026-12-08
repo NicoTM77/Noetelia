@@ -106,3 +106,5 @@ below; an older observation is not completion evidence.
 | S-09 | Allowed actions policy | All actions full-SHA-pinned (D-058); owner chooses repository allow-list for GitHub-owned and selected third-party actions | [Open] — owner policy/availability verification pending |
 
 **Private vulnerability reporting:** enabled; verified via API 2026-12-08 (BR-14).
+
+> **[Approved, D-079]** Back-merge PRs are created by the agent GitHub App (triggers CI); no automated approvals; the agent merges ordinary task PRs after approved review and green required checks; release PRs to `main` are merged only by the owner. PR #1 is reviewed via the one-time BR-26 exception.

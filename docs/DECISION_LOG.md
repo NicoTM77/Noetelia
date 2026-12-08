@@ -1209,3 +1209,27 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   sensitive-path and one ordinary PR on `develop` and `main`. The owner's own sensitive-path PRs
   merge via the PR-only admin bypass (D-008); D-061 fallback applies only if enforcement fails.
 - **Affects:** D-008, D-061, D-066, NFR-PERF-*, NFR-ACC-*, `UX_REQUIREMENTS.md`, `TESTING_STRATEGY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GIT_WORKFLOW.md`, `IMPLEMENTATION_ROADMAP.md`.
+
+### D-079 · 2026-12-08 · Remaining baseline dispositions (resolves BR-18…BR-27)
+
+- **Claim `supports` (BR-22):** directed claim→claim `supports` is a core relationship type,
+  presentational only (no algorithmic meaning); distinct from the citation stance `supports`.
+  Amends D-018's enumerated list.
+- **Libraries (BR-23):** remaining libraries/pins (OAuth server, Argon2id, image/sanitization
+  tooling, FSRS adapter, CI tools) are chosen during implementation within D-007, multi-arch
+  (D-010) and primary-source evidence; only exceptions or architecture changes return to the owner.
+- **Contract completion (BR-18…21, BR-24):** the recommended directions in `BASELINE_REVIEW.md`
+  are approved. Exact contracts are completed as specification cards, each producing a spec PR
+  with conformance vectors approved by the owner before the dependent implementation starts:
+  BR-19 REST conventions and BR-24 Markdown/AST + provenance before v0.2.0; BR-19 MCP part and
+  BR-21 merge/unmerge/revert edge cases before v0.3.0; BR-18 sync contract before v0.4.0;
+  BR-20 security profiles before acceptance of each affected feature, complete ASVS evidence by v0.8.0.
+- **Automation (BR-25):** the agent GitHub App creates back-merge PRs (so CI triggers); no
+  automated approvals; the agent merges ordinary task PRs after an approved review and green
+  required checks; release PRs to `main` are merged only by the owner. Supersedes the earlier
+  S-05 "Off" proposal.
+- **PR #1 review (BR-26):** one-time exception — the independent cross-document review plus the
+  owner's review of `BASELINE_REVIEW.md` constitute the review of the planning PR; D-061 applies
+  from v0.1.0.
+- **`AGENTS.md` (BR-27):** owner-approved narrow refresh (precedence, review, DCO, CODEOWNERS).
+- **Affects:** D-018, D-057, D-060, D-061, `BASELINE_REVIEW.md`, `IMPLEMENTATION_ROADMAP.md`, `GIT_WORKFLOW.md`, `CI_CD.md`, `RELEASE_MANAGEMENT.md`, `DOMAIN_MODEL.md`, `KNOWLEDGE_MANAGEMENT.md`, `AGENTS.md`.
