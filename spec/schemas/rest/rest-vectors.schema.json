@@ -159,9 +159,9 @@
       },
       "oneOf": [
         {
-          "properties": { "kind": { "const": "media-descriptor" } },
           "required": ["content_type", "bytes_hex", "descriptor"],
           "properties": {
+            "kind": { "const": "media-descriptor" },
             "content_type": { "type": "string" },
             "bytes_hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
             "descriptor": {
@@ -177,9 +177,9 @@
           }
         },
         {
-          "properties": { "kind": { "const": "fingerprint" } },
           "required": ["input", "canonical", "sha256"],
           "properties": {
+            "kind": { "const": "fingerprint" },
             "input": {
               "type": "object",
               "required": ["operation", "path_params", "query", "body"],
@@ -198,14 +198,17 @@
           }
         },
         {
-          "properties": { "kind": { "const": "key-validation" } },
           "required": ["key", "valid"],
-          "properties": { "key": { "type": "string" }, "valid": { "type": "boolean" } }
+          "properties": {
+            "kind": { "const": "key-validation" },
+            "key": { "type": "string" },
+            "valid": { "type": "boolean" }
+          }
         },
         {
-          "properties": { "kind": { "const": "scenario" } },
           "required": ["steps"],
           "properties": {
+            "kind": { "const": "scenario" },
             "steps": {
               "type": "array",
               "minItems": 1,

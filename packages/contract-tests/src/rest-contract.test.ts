@@ -27,7 +27,9 @@ import type {
 } from './reference.ts';
 import {
   createValidatorFactory,
+  findDuplicateKeys,
   jsonFiles,
+  jsonFilesDeep,
   readJson,
   readText,
   repoRoot,
@@ -135,6 +137,37 @@ describe('contract artifacts validate against their JSON Schemas (2020-12)', () 
     const badConventions = structuredClone(conventions);
     badConventions.api.openapi.version = '3.0.3';
     expect(validateConventions(badConventions)).toBe(false);
+  });
+});
+
+describe('duplicate JSON object keys', () => {
+  it('are absent from every JSON file under spec/', () => {
+    const files = jsonFilesDeep(specRoot);
+    expect(files.length).toBeGreaterThan(10);
+    for (const path of files) {
+      expect(findDuplicateKeys(readText(path)), path).toEqual([]);
+    }
+  });
+
+  it('are detected by the guard (nested objects, arrays, escaped quotes)', () => {
+    expect(findDuplicateKeys('{"a":1,"a":2}')).toEqual(['line 1: a']);
+    expect(findDuplicateKeys('{"x":[{"p":1,\n"p":2}],"y":{"p":1}}')).toEqual(['line 2: p']);
+    expect(findDuplicateKeys('{"a\\"b":1,"a\\"b":2}')).toEqual(['line 1: a"b']);
+    expect(findDuplicateKeys('{"a":{"k":1},"b":{"k":2}}')).toEqual([]);
+  });
+});
+
+describe('IdempotencyCase kind discriminator', () => {
+  it('rejects a case whose kind does not match its payload', () => {
+    const validate = validators.get('rest/v1/rest-vectors.schema.json');
+    const file = structuredClone(
+      vectorFiles.find((entry) => entry.file.family === 'idempotency')?.file,
+    );
+    expect(validate(file)).toBe(true);
+    const keyCase = file?.cases.find((c) => c['kind'] === 'key-validation');
+    expect(keyCase).toBeDefined();
+    if (keyCase !== undefined) keyCase['kind'] = 'media-descriptor';
+    expect(validate(file)).toBe(false);
   });
 });
 
