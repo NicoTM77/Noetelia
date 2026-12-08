@@ -1175,3 +1175,21 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   content; entries survive purges with references marked `purged`; each purge is itself audited
   (principal, timestamp, object counts, reason) (D-048, D-053).
 - **Affects:** D-042, D-048, D-053, `TECHNOLOGY_EVALUATION.md`, `DATA_MODEL.md`, `SECURITY.md`, `KNOWLEDGE_MAINTENANCE.md`.
+
+### D-077 · 2026-12-08 · Revert scope and malware-scanning disposition (resolves BR-08, BR-09)
+
+- **Revert (BR-08):** per-change revert only (D-051); bulk revert only if requested later.
+- **Always-on file controls (BR-09):** raster images are decoded and re-encoded, only re-encoded
+  renditions are served; SVG sanitized (D-016); PDFs served download-only
+  (`Content-Disposition: attachment`); video/audio served with validated container/content type
+  and played only via media elements; all media responses carry `X-Content-Type-Options: nosniff`
+  and a sandboxing CSP on direct navigation; uploads only by authenticated principals with write
+  scope.
+- **Optional scanner:** ClamAV as a separate, unmodified sidecar container (Compose profile,
+  default off) reached over the network — not shipped in or linked into the application image,
+  hence not a D-007 dependency. When enabled, new files remain quarantined until scanned; a
+  detection blocks the file, is audited and notified to the owner.
+- **Without scanner:** documented ASVS exception (D-039 register) with the always-on controls as
+  compensation. Reason: ClamAV's memory footprint (≈1.5–3 GB) exceeds the D-066 reference
+  hardware budget.
+- **Affects:** D-016, D-039, D-051, D-066, `SECURITY.md`, `DEPLOYMENT.md`, `TECHNOLOGY_EVALUATION.md`, `TESTING_STRATEGY.md`, `RISK_REGISTER.md` R-007.

@@ -267,6 +267,9 @@ No new exception is created for missing absolute refresh expiry, media scanning,
 
 > **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
 
+
+> **[Approved, D-077]** File controls: raster re-encoding; SVG sanitization; PDFs download-only; video/audio played via media elements with validated type; `nosniff` and sandboxing CSP on all media; authenticated uploads. Optional ClamAV sidecar (Compose profile, default off; quarantine-until-scanned when enabled). Without scanner: documented ASVS exception with these compensating controls. Revert remains per change (no bulk revert).
+
 ## Open points for owner review
 
 - **[Proposed] SEC-P1:** Approve the exact session idle/absolute expiry, cookie `SameSite`, throttle/backoff, maximum password-length capacity and authorization-server library/configuration. Approved minimums remain unchanged.

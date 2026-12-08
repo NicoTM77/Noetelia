@@ -266,6 +266,9 @@ D-058 fixes the image vulnerability blocking threshold at **fixable critical fin
 
 Evidence distinguishes **specified**, **executed pass**, **executed fail**, **not applicable with rationale**, and **blocked pending decision/evidence**. A skipped case is not an implicit pass. New regression fixtures must reproduce the real bug before they are used to assert the fix; planned vectors cannot be populated with fabricated expected outputs.
 
+
+> **[Approved, D-077]** File controls: raster re-encoding; SVG sanitization; PDFs download-only; video/audio played via media elements with validated type; `nosniff` and sandboxing CSP on all media; authenticated uploads. Optional ClamAV sidecar (Compose profile, default off; quarantine-until-scanned when enabled). Without scanner: documented ASVS exception with these compensating controls. Revert remains per change (no bulk revert).
+
 ## Open points for owner review
 
 - **[Proposed] TEST-P1:** Approve Vitest, Testing Library, Playwright E2E, fast-check, axe integration and disposable PostgreSQL/filesystem isolation; pin compatible licences/versions at implementation.
