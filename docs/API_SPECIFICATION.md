@@ -20,7 +20,7 @@ Endpoint paths, verbs and resource payload schemas are not defined here: each ow
 
 | Topic | Rule |
 |---|---|
-| Media types | Requests with a body use `application/json` (charset UTF-8 only; `PATCH` uses `application/merge-patch+json`, RFC 7396). Success responses are `application/json`; every error response is `application/problem+json` (§8.1). Other request media types are rejected with 415. |
+| Media types | Requests with a body use `application/json` (charset UTF-8 only; `PATCH` uses `application/merge-patch+json`, RFC 7396). Success responses are `application/json`; every error response is `application/problem+json` (§8.1). Other request media types are rejected with 415. The two operations with a binary payload, `media.upload` and `media.read`, are the only exception (§8.5.1). |
 | Encoding | UTF-8; JSON text without BOM. Object member order is not significant. |
 | Identifiers | Entity identifiers are lowercase canonical UUIDv7 text (D-042); inputs with upper-case letters or a different version are validation errors. Identifiers never change when an entity is edited or moved (FR-KB-009). |
 | Timestamps | RFC 3339 UTC with a literal `Z` and exactly three fractional digits (`2026-12-08T14:03:09.120Z`), for server-produced and client-supplied values alike. Offsets other than `Z` are rejected. Time-zone-dependent concepts (the learning day boundary) are owned by the learning specifications. |
@@ -47,7 +47,9 @@ Machine-readable scalar definitions (UUID, timestamp, revision token, idempotenc
 
 [Specified: BR-19] Within a major, the following are **compatible** and need only a changelog entry: new operations; new optional request members or query parameters; new response members; new values of response enumerations; new error codes within an existing category and status; new validation item codes; relaxed validation; raised limits. The following are **breaking**: removing or renaming an operation, member, parameter or error code; making an optional request member required or adding a required one; narrowing a type, range or limit; changing a status code, error category or code of an existing outcome; adding a scope to an operation's required set (§4.2) or removing a principal type from it; changing the meaning of a member, the ordering of a collection or the revision/`ETag` semantics.
 
-[Approved: D-068] From the v0.5.0 milestone no breaking change is made to v1; later features are additive minor versions of the contract. Until then v1 is not frozen, and a breaking change is allowed only if `spec/CHANGELOG.md` flags it as breaking and the affected conformance vectors change in the same PR.
+[Approved: D-068] From the v0.5.0 milestone no breaking change is made to v1; later features are additive minor versions of the contract.
+
+[Specified: BR-19] Until then v1 is not frozen, and a breaking change is allowed only if `spec/CHANGELOG.md` flags it as breaking and the affected conformance vectors change in the same PR.
 
 ### 3.2 Deprecation and support
 
@@ -64,7 +66,7 @@ Machine-readable scalar definitions (UUID, timestamp, revision token, idempotenc
 Every operation in `v1.yaml` follows these rules, enforced by the CI contract checks:
 
 - `operationId` is the operation key of §4.2. A route absent from the matrix fails CI; a matrix entry may be bound to a route that merges several operations only if the route requires the AND-union of their scopes.
-- Extension members: `x-noetelia-scopes` (the AND-set), `x-noetelia-principals`, `x-noetelia-precondition` (`none` | `if-match`), `x-noetelia-idempotency` (`none` | `key-supported`) and, where a larger body limit applies, `x-noetelia-max-body-bytes` (§8.5). Their values must equal the matrix entry.
+- Extension members: `x-noetelia-scopes` (the AND-set), `x-noetelia-principals`, `x-noetelia-precondition` (`none` | `if-match`), `x-noetelia-idempotency` (`none` | `key-supported`), `x-noetelia-safeguards` (the D-051/D-055 safeguards of rule R7, absent when none), `x-noetelia-payload` (`binary` for the media operations, absent for JSON) and, where a larger body limit applies, `x-noetelia-max-body-bytes` (§8.5). Their values must equal the matrix entry.
 - Security schemes: HTTP `bearer` for agent and device tokens and a session-cookie scheme for the interactive web session (cookie name and CSRF mechanism are defined by the authentication implementation).
 - Error responses use `application/problem+json` and reference `spec/schemas/rest/error.schema.json`; each operation documents every status it can produce from §8.2 (always 400 unless it has no input, 401 unless public, 403, and 404/409/412/413/415/428/429 where applicable).
 - Collections use the page envelope and parameters of §7; mutable entities declare `ETag` response and `If-Match` request headers.
@@ -103,6 +105,7 @@ Rules:
 - **R4 — conditional scopes.** An operation may add scopes when a named condition holds. `search.query` adds `learning:read` when the request filters or orders by a learning-derived attribute (reading state, mastery; D-043).
 - **R5 — soft delete and restore.** Soft delete and restore of any knowledge entity use `knowledge:delete` (D-038/D-053), so `knowledge:write` can neither delete nor undo an owner's deliberate deletion. Purge is `admin` for the interactive session only (D-053/D-076).
 - **R6 — evaluation order** is authentication, CSRF, principal type, scopes (§8.6); the scope check precedes target resolution so a missing scope cannot be turned into an existence oracle.
+- **R7 — write safeguards for operations that change or remove existing knowledge.** These carry the shared safeguards of D-051 (`change-class`: change class and reason, deterministic rejection of `editorial` for answer-model changes, dry run for `superseded`) or D-055 (`dry-run-confirmation`: dry run, revision-bound confirmation token that expires after 10 minutes, blast-radius limit). They are properties of the shared application layer, not of a transport: the matrix lists them per operation in `safeguards`, and the members that express them (class, reason, dry-run flag, confirmation token) are defined with the owning endpoints and, for the dry-run/token mechanism that REST and MCP share, with the MCP wire conventions (separate card, before v0.3.0). Until that wire form exists, the `agent` principal type is **not permitted** (R2) on any operation that lists a safeguard, so that REST cannot be used to bypass what MCP enforces (SECURITY.md §1, "Compromised curator → mass destruction"; D-035 gives agent tokens the same scopes as MCP, not more operations). Through REST an agent therefore reads, creates top-level entities (article, source, folder, tag, relationship, media), updates folders and tags (no revision snapshots or change class, D-052) and restores from the trash (reversible, has an MCP tool, D-054); it changes or deletes content through MCP. Adding the agent type to such an operation later is a compatible change (§3.1) made by spec PR together with the wire form. There is no REST operation for agent-side bulk change, merge or purge.
 
 Field-level rule: a request member that exists in the entity schema but may not be written by the caller's principal type (D-033) is refused with `field_not_permitted` (403) and its path; a member that does not exist in the schema at all is `unknown_field` (400).
 
@@ -129,19 +132,28 @@ Field-level rule: a request member that exists in the entity schema but may not 
 | Verb | Scopes (AND) | Principal types | Precondition | Idempotency key |
 |---|---|---|---|---|
 | `list`, `get` | `knowledge:read` | session, device, agent | none | no |
-| `create` | `knowledge:write` + `knowledge:read` | session, agent | none | yes |
-| `update` | `knowledge:write` + `knowledge:read` | session, agent | `If-Match` | no |
-| `delete` (soft, to trash) | `knowledge:delete` + `knowledge:read` | session, agent | `If-Match` | no |
+| `create` | `knowledge:write` + `knowledge:read` | session, agent (narrowed by R7) | none | yes |
+| `update` | `knowledge:write` + `knowledge:read` | session, agent (narrowed by R7) | `If-Match` | no |
+| `delete` (soft, to trash) | `knowledge:delete` + `knowledge:read` | session, agent (narrowed by R7) | `If-Match` | no |
+
+**Rule R7 narrowing** — these operations list a safeguard and are open to the `session` principal type only:
+
+| Operations | Safeguard | Principal types |
+|---|---|---|
+| `article.update`, `section.update`, `claim.update`, `source.update`, `section.create`, `claim.create`, `revision.revert` | `change-class` | session |
+| `article.delete`, `section.delete`, `claim.delete`, `source.delete`, `folder.delete`, `tag.delete`, `relationship.delete` | `dry-run-confirmation` | session |
+
+`section.create` and `claim.create` are in the first row because they add content to an existing revisioned article; `article.create`, `source.create`, `folder.create`, `tag.create`, `relationship.create` and `media.upload` create new top-level entities and carry no safeguard. `revision.revert` is an owner oversight action (D-051); the MCP tool surface (D-054) has no revert tool.
 
 Devices are absent from every mutating knowledge operation (D-033) and from `change.list`/`trash.list` (deletions reach devices as sync tombstones). Token administration, device administration, OAuth endpoints, settings and recovery are specified with their own milestones; CLI setup and recovery are not REST operations.
 
-Conformance: `spec/vectors/rest/scope-decisions.json` (executable by a reference evaluator) and `spec/vectors/rest/authentication.json` cover missing scopes, wrong principal type, existence-oracle order and ungrantable combinations; the repository tests check matrix invariants (no `admin` outside the session, devices never write, delete/restore bound to `knowledge:delete`).
+Conformance: `spec/vectors/rest/scope-decisions.json` (executable by a reference evaluator) and `spec/vectors/rest/authentication.json` cover missing scopes, wrong principal type, existence-oracle order, ungrantable combinations and the R7 exclusions; the repository tests check matrix invariants (no `admin` outside the session, devices never write, delete/restore bound to `knowledge:delete`, no agent on an operation with a safeguard) and parse the tables of this section to check that they equal `spec/openapi/scope-matrix.json` row for row, so prose and machine-readable matrix cannot drift apart.
 
 ### 4.3 Authentication error behaviour
 
 [Specified: BR-19] These rules implement API2:2023 and the uniform-error requirement of D-036 (NFR-SEC-001, SEC-C06/C07).
 
-- **Credential sources.** An agent or device token is sent as `Authorization: Bearer <token>`; the web session is an `HttpOnly` cookie (D-036). If `Authorization` is present it is the only credential evaluated: an invalid token is not rescued by a valid cookie, and a valid token is not affected by an invalid cookie (and CSRF does not apply to it). Tokens are never accepted in the URL, a cookie other than the session cookie, or a request body. Other schemes (Basic, Digest) are treated as no credential.
+- **Credential sources.** An agent or device token is sent as `Authorization: Bearer <token>`; the web session is an `HttpOnly` cookie (D-036). If `Authorization` is present it is the only credential evaluated, whatever its scheme: an invalid token is not rescued by a valid cookie, and a valid token is not affected by an invalid cookie (and CSRF does not apply to it). A scheme other than Bearer (Basic, Digest, …) is an invalid credential, answered like any other invalid credential below; a valid cookie sent alongside does not rescue it. Tokens are never accepted in the URL, a cookie other than the session cookie, or a request body.
 - **One failure answer.** A missing, malformed, unknown, expired, revoked or wrong-type credential (for example a refresh token used as an access token) yields the same response: 401, category `forbidden`, code `unauthenticated`, no information about the reason. The `WWW-Authenticate` header is `Bearer realm="noetelia"`, with `error="invalid_token"` added when a bearer token was presented (RFC 6750 §3.1). An expired cookie session yields the same 401, never a redirect. The failed-login answer of `auth.login` is the same 401 and does not distinguish an unknown account from a wrong password. The precise reason is recorded only in the audit/operational log, redacted of the credential (D-048).
 - **Throttling.** Throttling applies before the credential is verified and answers 429 `rate_limited` with `Retry-After`, identically for correct and incorrect credentials; the limits themselves are owned by SEC-P1.
 - **Authorization failures.** 403 with `insufficient_scope` (body `required_scopes` lists the complete AND-set; bearer callers also receive `WWW-Authenticate: Bearer realm="noetelia", error="insufficient_scope", scope="<scopes>"`), `principal_not_permitted`, `field_not_permitted` or `csrf_failed`. A cookie session without a valid CSRF defence never authorizes an unsafe method (NFR-SEC-004); the mechanism is owned by the authentication implementation.
@@ -240,7 +252,9 @@ The owning domain and access-control contracts determine supported operations, l
 - Creating `POST`s and event pushes carry no `If-Match`; their retry safety comes from §9 and from event IDs respectively.
 - Evaluation order: header presence/syntax first (they need no state), then the target is resolved (`404`), then the tag is compared (`412`). A write conflicting on domain state rather than revision answers `409 state_conflict`.
 
-Conformance: `spec/vectors/rest/preconditions.json` (executable by the reference evaluator).
+Whether an operation requires `If-Match` is decided solely by its `precondition` annotation in the matrix (§4.2), not by its HTTP method: the POST operations `revision.revert` and `trash.restore` are conditional, creating POSTs are not.
+
+Conformance: `spec/vectors/rest/preconditions.json` (executable by the reference evaluator, which reads the matrix annotation; every verb group — update, delete, revert, restore, purge — has missing, malformed and stale cases).
 
 ### 8.4 Validation errors
 
@@ -258,6 +272,7 @@ Item codes (open set; new codes are compatible additions): `required`, `invalid_
 |---|---|---|
 | JSON request body, default | 1048576 bytes (1 MiB) | 413 `payload_too_large` |
 | JSON request body, operation override | declared per operation (`x-noetelia-max-body-bytes`), never above 16777216 bytes (16 MiB) | 413 |
+| Media upload body | declared per media type (`x-noetelia-max-body-bytes`), values owned by SEC-P5; not bound by the JSON ceiling (§8.5.1) | 413 |
 | Body of an operation that needs no authentication | at most 16384 bytes (also bounds any override) | 413 |
 | Request target (path and query) | 8192 bytes | 414 from the HTTP layer |
 | Total header size | 16384 bytes | 431 from the HTTP layer |
@@ -266,11 +281,23 @@ Item codes (open set; new codes are compatible additions): `required`, `invalid_
 | Page size | 200 items (§7) | 400 |
 | Validation items per response | 100 (§8.4) | `errors_truncated` |
 
-Upload byte and decoded-resource limits for media are owned by SEC-P5. A declared `Content-Length` above the limit is refused before reading; without it the server counts streamed bytes and aborts with 413 (closing the connection) when the limit is crossed. A body whose `Content-Type` is not `application/json` (or `application/merge-patch+json` for `PATCH`) with charset UTF-8 or none is refused with 415; requests without a body need no `Content-Type`. Unauthenticated callers of authenticated operations are answered 401 before their body is evaluated (§4.3).
+A declared `Content-Length` above the limit is refused before reading; without it the server counts streamed bytes and aborts with 413 (closing the connection) when the limit is crossed. A body whose `Content-Type` is not `application/json` (or `application/merge-patch+json` for `PATCH`) with charset UTF-8 or none is refused with 415; requests without a body need no `Content-Type`. Unauthenticated callers of authenticated operations are answered 401 before their body is evaluated (§4.3).
+
+### 8.5.1 Media exception (D-016, D-077)
+
+[Specified: BR-19] The operations marked `payload: binary` in the matrix, exactly `media.upload` and `media.read`, carry raw bytes instead of JSON. Every other rule of this document applies to them unchanged: authentication and scopes (§4), `application/problem+json` errors (§8.1), the evaluation order (§8.6), `Idempotency-Key` (§9) and `ETag`/`If-None-Match` (§8.3). Constants: `media` in `spec/openapi/rest-conventions.json`; vectors: the `media-*` cases of `limits.json`, `preconditions.json` and `idempotency.json`.
+
+- **Upload request.** The body is the raw bytes of one file (no multipart, no base64). `Content-Type` must be one of the allow-listed types of D-016 — `image/png`, `image/jpeg`, `image/webp`, `image/gif`, `image/svg+xml`, `video/mp4`, `audio/mp4` (M4A), `application/pdf` — compared case-insensitively and without parameters; any other type, a parameter, or no type is 415. An empty body is `400 invalid_request` (item `required`, location `body`, path `""`). The server also sniffs the content (D-016); a body that does not match the declared type is `400 invalid_request` with item `invalid_format` and the same location and path. The upload carries no metadata: alt text, caption and attribution (D-016) are set through the media metadata members defined with the media endpoints.
+- **Upload limit.** The JSON limits (1 MiB default, 16 MiB ceiling) do not apply. Each allow-listed type has an upload byte limit declared in OpenAPI as `x-noetelia-max-body-bytes`; the values, and the decoded-resource limits (pixels, duration), are owned by SEC-P5 (D-016: configurable), and an operation cannot be released without them. The outcome is the generic 413 path: a declared `Content-Length` above the limit is refused before reading; otherwise streamed bytes are counted and the connection is closed with 413 when the limit is crossed. Authentication still precedes body evaluation.
+- **Upload response.** `201` with an `application/json` representation, `Location` and `ETag` (the tag of the stored file, as below). The stored file is immutable and content-addressed (D-016).
+- **Upload fingerprint.** See §9: the `body` member is a descriptor of the bytes, so the byte stream itself is never canonicalized.
+- **Read response.** `200` whose body is the stored (re-encoded or sanitized, D-077) bytes, with the `Content-Type` of the served file instead of `application/json`; errors remain `application/problem+json`. All media responses carry `X-Content-Type-Options: nosniff` and a sandboxing `Content-Security-Policy` for direct navigation; `application/pdf` carries `Content-Disposition: attachment` (D-077).
+- **Read `ETag`.** A strong tag over the lowercase hexadecimal SHA-256 of the served bytes (64 characters, within the revision-token alphabet of §8.3); `If-None-Match` answers `304` as for other content, and `Cache-Control` is `private, no-cache` (§2). Media identifiers address immutable files, so a tag never changes for the same bytes.
+- **Ranges.** Byte-range requests are not part of the v1 contract: responses are always complete (`200`) and carry no `Accept-Ranges`. Adding range support is a compatible change (§3.1).
 
 ### 8.6 Evaluation order
 
-[Specified: BR-19] A request is processed in this order, so that each failure answer depends only on information the caller is entitled to: (1) HTTP-layer limits (414/431); (2) authentication (401); (3) CSRF for cookie sessions on unsafe methods (403); (4) principal type, then scopes (403); (5) declared body size (413) and media type (415); (6) missing required precondition header (428); (7) body parsing and schema validation together with header syntax (`If-Match`, `Idempotency-Key`), reported at once (400, or 403 `field_not_permitted`); (8) target resolution (404); (9) revision comparison (412) and idempotency lookup (§9); (10) execution and domain conflicts (409).
+[Specified: BR-19] A request is processed in this order, so that each failure answer depends only on information the caller is entitled to: (1) HTTP-layer limits (414/431); (2) authentication (401); (3) CSRF for cookie sessions on unsafe methods (403); (4) principal type, then scopes (403); (5) declared body size (413) and media type (415); (6) missing required precondition header (428); (7) body parsing and schema validation together with header syntax (`If-Match`, `Idempotency-Key`), reported at once (400, or 403 `field_not_permitted`); (8) target resolution (404); (9) revision comparison (412) and idempotency lookup (§9); (10) execution: the write safeguards of §4.2 R7 and domain conflicts (409).
 
 ## 9. Idempotency and retries
 
@@ -281,7 +308,7 @@ Upload byte and decoded-resource limits for media are owned by SEC-P5. A declare
 - **Covered operations** are those marked `key-supported` in the matrix: the `create` operations and `media.upload`. The key is optional there; without it the request has no replay protection. On any other operation the header is refused with item code `idempotency_unsupported`.
 - **Key format.** 16–64 characters from `[A-Za-z0-9_-]`; a UUID is a good choice. Anything else: item code `invalid_idempotency_key`. The client generates a fresh key per logical operation and reuses it only for retries of that operation.
 - **Scope.** A key is scoped to the triple (authenticated principal, operation key, key): another principal or another operation reusing the same string neither replays nor conflicts.
-- **Request fingerprint.** SHA-256, lowercase hex, over the RFC 8785 (JCS) canonical form of `{ "operation", "path_params", "query", "body" }` (query values as arrays in received order; absent body = `null`). Headers are not part of it.
+- **Request fingerprint.** SHA-256, lowercase hex, over the RFC 8785 (JCS) canonical form of `{ "operation", "path_params", "query", "body" }` (query values as arrays in received order; absent body = `null`). Headers are not part of it. For `media.upload` the `body` member is the descriptor `{ "content_type", "length", "sha256" }`: the media type lower-cased without parameters, the byte length, and the lowercase hex SHA-256 of the raw bytes (§8.5.1).
 - **Outcomes.** First use: executed. Same key and fingerprint after completion: the original `2xx` status and body (including `Location`/`ETag`) are replayed without executing again, marked `Idempotent-Replayed: true`; the replay still requires a currently valid credential and scopes, and returns the originally created representation even if the entity has since changed. Same key, different fingerprint: `409 idempotency_key_reused`. Same key and fingerprint while the first request is still executing: `409 idempotency_in_progress` with `Retry-After: 1`.
 - **Only `2xx` outcomes are recorded.** After a `4xx`/`5xx` the key is free again, so a client can correct a rejected request and reuse the key.
 - **Retention.** A completed record is replayable for 86400 seconds (24 hours) after completion; from that instant the key is free and may carry a different request. The window exceeds the longest retry back-off a client is expected to use; it is not a long-term uniqueness guarantee (use stable identifiers for that).
@@ -302,8 +329,8 @@ Upload byte and decoded-resource limits for media are owned by SEC-P5. A declare
 | Artifact | Content |
 |---|---|
 | `spec/schemas/rest/*.schema.json` | JSON Schema 2020-12: common scalars, error body, page envelope, scope matrix, conventions file, vector-file envelope. `$id`s are relative and versioned (`rest/v1/…`); the absolute URI base remains open (D-059). |
-| `spec/openapi/rest-conventions.json` | Constants of §§2–9: limits, pagination bounds, idempotency retention and fingerprint, deprecation periods, error-code registry. |
-| `spec/openapi/scope-matrix.json` | The operation/scope matrix of §4.2. |
+| `spec/openapi/rest-conventions.json` | Constants of §§2–9: limits, media exception, pagination bounds, idempotency retention and fingerprint, deprecation periods, error-code registry. |
+| `spec/openapi/scope-matrix.json` | The operation/scope matrix of §4.2, including the `safeguards` (R7) and `payload` (§8.5.1) annotations. |
 | `spec/vectors/rest/{errors,authentication,preconditions,idempotency,pagination,limits,scope-decisions}.json` | Conformance vectors with the TEST-P3 envelope: case ID, requirement/decision references and expected result. `reference` cases are executable from the case alone; `implementation` cases describe an HTTP exchange to run against a server once the endpoint exists. Golden values are hand-written, never produced by the implementation under test (`TESTING_STRATEGY.md` §2.1). |
 
 [Established: FR-API-004, FR-MOB-015, PRC-TEST-002] Contract tests validate API examples and schemas; Noetelia CI validates the language-independent learning and sync test vectors against the server implementation. `packages/contract-tests` validates every artifact above against its schema and runs the reference evaluators (`pnpm test`); the server's own HTTP tests will execute the `implementation` vectors. The separate mobile project may consume the released contracts and vectors; this repository does not implement or test the Swift client.
@@ -320,7 +347,10 @@ This section lists the choices that BR-19 left to the specification card, so tha
 6. Request limits: 1 MiB default JSON body (16 MiB ceiling, 16 KiB unauthenticated), depth 32, 100 reported validation items (§8.4–8.5).
 7. Versioning and deprecation: compatible/breaking catalogue, 12-month deprecation notice and previous-major support, `Deprecation`/`Sunset` headers (§3).
 8. OpenAPI 3.1.2 with the 2020-12 dialect, operation keys as `operationId`s and `x-noetelia-*` annotations (§3.4).
-9. Scope matrix rules R1–R6 and the v0.1–v0.2 table, in particular: write and delete operations also require `knowledge:read` (R1); restore uses `knowledge:delete` (R5); folder, tag and relationship removal use `knowledge:delete`; `meta.get` requires authentication but no scope; the health endpoints are unauthenticated (§4.2).
+9. Scope matrix rules R1–R7 and the v0.1–v0.2 table, in particular: write and delete operations also require `knowledge:read` (R1); restore uses `knowledge:delete` (R5); folder, tag and relationship removal use `knowledge:delete`; `meta.get` requires authentication but no scope; the health endpoints are unauthenticated (§4.2).
+10. **Agent principals and the D-051/D-055 safeguards (R7, security-relevant).** Operations that change or remove existing knowledge carry the change-class or dry-run/confirmation safeguards, whose REST wire form is not specified yet; until the MCP wire card specifies the shared mechanism, agents are **not** offered those operations over REST: every `delete`, every `update` of article, section, claim and source, `section.create`, `claim.create` and `revision.revert`. Agents keep reads, top-level creates (article, source, folder, tag, relationship, media), folder/tag updates and `trash.restore`. The alternative — admitting agents with a REST dry-run/token mechanism defined now — would pre-empt the MCP wire card; adding agents later is a compatible change (§4.2 R7, §3.1).
+11. **Media exception (§8.5.1).** `media.upload` takes raw bytes with an allow-listed `Content-Type` (D-016) under a per-type limit whose values stay with SEC-P5; `media.read` returns the stored bytes with a strong SHA-256 `ETag`; the upload fingerprint uses a `{ content_type, length, sha256 }` descriptor; byte ranges are deliberately outside v1 (video seeking in some browsers needs them, so a compatible addition is expected with the editor/media work).
+12. Authentication refinement: an `Authorization` header with any non-Bearer scheme is an invalid credential, never a fallback to the cookie (§4.3).
 
 ### Owned elsewhere
 

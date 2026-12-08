@@ -86,6 +86,17 @@
         },
         "precondition": { "enum": ["none", "if-match"] },
         "idempotency": { "enum": ["none", "key-supported"] },
+        "safeguards": {
+          "description": "D-051/D-055 write safeguards enforced by the shared application layer on this operation (rule R7): change-class = change class and reason, deterministic editorial rejection, dry run for superseded (D-051); dry-run-confirmation = dry run, revision-bound confirmation token and blast-radius limit (D-055). The REST wire form of these safeguards is not yet specified, so an operation that lists any safeguard must not list the agent principal type (rule R7; enforced by the repository tests).",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["change-class", "dry-run-confirmation"] }
+        },
+        "payload": {
+          "description": "binary = the media exception of API_SPECIFICATION.md §8.5.1 (raw bytes request or response instead of JSON). Absent = JSON.",
+          "const": "binary"
+        },
         "refs": { "type": "array", "minItems": 1, "items": { "type": "string" } }
       }
     }

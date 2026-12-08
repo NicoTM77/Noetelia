@@ -16,6 +16,22 @@
     "error": "application/problem+json",
     "merge_patch": "application/merge-patch+json"
   },
+  "media": {
+    "operations": ["media.upload", "media.read"],
+    "allowed_types": [
+      "image/png",
+      "image/jpeg",
+      "image/webp",
+      "image/gif",
+      "image/svg+xml",
+      "video/mp4",
+      "audio/mp4",
+      "application/pdf"
+    ],
+    "upload_body_limit_source": "SEC-P5",
+    "etag": "strong tag over the lowercase hex SHA-256 of the served bytes",
+    "fingerprint_body_members": ["content_type", "length", "sha256"]
+  },
   "limits": {
     "json_body_default_max_bytes": 1048576,
     "json_body_operation_ceiling_bytes": 16777216,

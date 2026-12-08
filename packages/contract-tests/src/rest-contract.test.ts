@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalize,
   decideScope,
+  describeBinaryBody,
   evaluateLimits,
   evaluatePagination,
   evaluatePrecondition,
@@ -42,6 +43,7 @@ interface RegistryEntry {
 }
 
 type RestConventions = Conventions & {
+  media: { operations: string[]; allowed_types: string[] };
   error_registry: RegistryEntry[];
   validation_item_codes: string[];
   api: { openapi: { version: string; json_schema_dialect: string } };
@@ -374,6 +376,235 @@ describe('scope matrix', () => {
     }
   });
 
+  it('keeps agents off every operation that carries a D-051/D-055 safeguard (rule R7)', () => {
+    const safeguarded = operations.filter((operation) => operation.safeguards !== undefined);
+    expect(safeguarded.map((operation) => operation.key).sort()).toEqual(
+      [
+        'article.delete',
+        'article.update',
+        'claim.create',
+        'claim.delete',
+        'claim.update',
+        'folder.delete',
+        'relationship.delete',
+        'revision.revert',
+        'section.create',
+        'section.delete',
+        'section.update',
+        'source.delete',
+        'source.update',
+        'tag.delete',
+      ].sort(),
+    );
+    for (const operation of safeguarded) {
+      expect(operation.principals, operation.key).not.toContain('agent');
+      expect(operation.principals, operation.key).toEqual(['session']);
+    }
+    for (const operation of operations) {
+      if (operation.key.endsWith('.delete')) {
+        expect(operation.safeguards, operation.key).toEqual(['dry-run-confirmation']);
+      }
+      if (operation.safeguards?.includes('change-class') === true) {
+        expect(operation.key, 'change-class operations are content writes').toMatch(
+          /^(article|section|claim|source)\.(create|update)$|^revision\.revert$/,
+        );
+      }
+    }
+  });
+
+  it('marks exactly the media operations as binary payloads, consistently with the conventions file', () => {
+    const binary = operations
+      .filter((operation) => operation.payload === 'binary')
+      .map((operation) => operation.key)
+      .sort();
+    expect(binary).toEqual([...conventions.media.operations].sort());
+    expect(binary).toEqual(['media.read', 'media.upload']);
+    expect(conventions.media.allowed_types).toEqual(
+      expect.arrayContaining([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+      ]),
+    );
+    expect(conventions.media.allowed_types).not.toContain('application/json');
+    expect(conventions.media.allowed_types).not.toContain('text/html');
+  });
+
+  describe('prose tables of API_SPECIFICATION.md §4.2 equal scope-matrix.json', () => {
+    interface ProseOperation {
+      scopes: string[];
+      principals: string[];
+      precondition: 'none' | 'if-match';
+      idempotency: 'none' | 'key-supported';
+      authentication: 'none' | 'required';
+      safeguard?: string;
+    }
+
+    const keyPattern = /`([a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+)`/g;
+    const entities = ['article', 'section', 'claim', 'source', 'folder', 'tag', 'relationship'];
+
+    function section(text: string, from: string, to: string): string {
+      const start = text.indexOf(from);
+      const end = text.indexOf(to, start);
+      if (start < 0 || end < 0) throw new Error(`section ${from} not found`);
+      return text.slice(start, end);
+    }
+
+    function rows(text: string): string[][] {
+      return text
+        .split('\n')
+        .filter((line) => line.startsWith('|') && !/^\|[-| ]+\|$/.test(line))
+        .map((line) =>
+          line
+            .slice(1, line.lastIndexOf('|'))
+            .split('|')
+            .map((cell) => cell.trim()),
+        )
+        .filter((cells) => !['Operation key', 'Verb', 'Operations'].includes(cells[0] ?? ''));
+    }
+
+    const prose = new Map<string, ProseOperation>();
+    const overrides = new Map<string, { principals: string[]; safeguard: string }>();
+
+    function parseCommon(cells: string[]): ProseOperation {
+      const [, scopeCell = '', principalCell = '', preconditionCell = '', idempotencyCell = ''] =
+        cells;
+      const unauthenticated = scopeCell.includes('unauthenticated');
+      const bare = scopeCell.replace(/\(.*\)/g, '');
+      return {
+        authentication: unauthenticated ? 'none' : 'required',
+        scopes: unauthenticated
+          ? []
+          : [...bare.matchAll(/`([a-z]+(?::[a-z]+)?)`/g)].map((match) => match[1] ?? ''),
+        principals:
+          principalCell === '—'
+            ? []
+            : principalCell
+                .replace(/\(.*\)/g, '')
+                .split(',')
+                .map((part) => part.trim())
+                .filter((part) => part.length > 0),
+        precondition: preconditionCell.includes('If-Match') ? 'if-match' : 'none',
+        idempotency: idempotencyCell === 'yes' ? 'key-supported' : 'none',
+      };
+    }
+
+    const sectionText = section(apiSpec, '### 4.2', '### 4.3');
+    const nonEntityText = section(
+      sectionText,
+      '**Non-entity operations**',
+      '**Entity operations**',
+    );
+    const entityText = section(sectionText, '**Entity operations**', '**Rule R7 narrowing**');
+    const narrowingText = section(sectionText, '**Rule R7 narrowing**', 'Devices are absent');
+    for (const cells of rows(nonEntityText)) {
+      const operation = parseCommon(cells);
+      for (const match of (cells[0] ?? '').matchAll(keyPattern)) {
+        prose.set(match[1] ?? '', operation);
+      }
+    }
+    for (const cells of rows(entityText)) {
+      const operation = parseCommon(cells);
+      for (const verbMatch of (cells[0] ?? '').matchAll(/`([a-z]+)`/g)) {
+        for (const entity of entities) {
+          if (entity === 'relationship' && verbMatch[1] === 'update') continue;
+          prose.set(`${entity}.${verbMatch[1] ?? ''}`, { ...operation });
+        }
+      }
+    }
+    for (const cells of rows(narrowingText)) {
+      const principals = (cells[2] ?? '').split(',').map((part) => part.trim());
+      for (const match of (cells[0] ?? '').matchAll(keyPattern)) {
+        overrides.set(match[1] ?? '', {
+          principals,
+          safeguard: (cells[1] ?? '').replaceAll('`', ''),
+        });
+      }
+    }
+    for (const [key, override] of overrides) {
+      const entry = prose.get(key);
+      if (entry === undefined) throw new Error(`R7 table names unknown operation ${key}`);
+      entry.principals = override.principals;
+      entry.safeguard = override.safeguard;
+    }
+
+    it('lists exactly the operation keys of the matrix', () => {
+      expect([...prose.keys()].sort()).toEqual(operations.map((operation) => operation.key).sort());
+    });
+
+    /** Operation keys whose machine-readable entry differs from the prose row. */
+    function mismatches(candidates: MatrixOperation[]): string[] {
+      return candidates
+        .filter((operation) => {
+          const expected = prose.get(operation.key);
+          if (expected === undefined) return true;
+          return (
+            JSON.stringify([
+              operation.authentication,
+              operation.scopes,
+              operation.principals,
+              operation.precondition,
+              operation.idempotency,
+              operation.safeguards?.join(','),
+            ]) !==
+            JSON.stringify([
+              expected.authentication,
+              expected.scopes,
+              expected.principals,
+              expected.precondition,
+              expected.idempotency,
+              expected.safeguard,
+            ])
+          );
+        })
+        .map((operation) => operation.key);
+    }
+
+    it('agrees on scopes, principal types, precondition, idempotency, authentication and safeguards for every operation', () => {
+      expect(mismatches(operations)).toEqual([]);
+    });
+
+    it('detects drift: a device added to change.list, a dropped safeguard, an agent on revert, a changed precondition', () => {
+      const mutate = (
+        key: string,
+        change: (operation: MatrixOperation) => MatrixOperation,
+      ): MatrixOperation[] =>
+        operations.map((operation) => (operation.key === key ? change(operation) : operation));
+      expect(
+        mismatches(
+          mutate('change.list', (operation) => ({
+            ...operation,
+            principals: [...operation.principals, 'device'],
+          })),
+        ),
+      ).toEqual(['change.list']);
+      expect(
+        mismatches(
+          mutate('article.delete', (operation) => {
+            const rest: Partial<MatrixOperation> = { ...operation };
+            delete rest.safeguards;
+            return rest as MatrixOperation;
+          }),
+        ),
+      ).toEqual(['article.delete']);
+      expect(
+        mismatches(
+          mutate('revision.revert', (operation) => ({
+            ...operation,
+            principals: [...operation.principals, 'agent'],
+          })),
+        ),
+      ).toEqual(['revision.revert']);
+      expect(
+        mismatches(
+          mutate('trash.restore', (operation) => ({ ...operation, precondition: 'none' })),
+        ),
+      ).toEqual(['trash.restore']);
+    });
+  });
+
   it('lists the non-entity operation keys and the entity operation grid in API_SPECIFICATION.md', () => {
     const entityVerbs = ['list', 'get', 'create', 'update', 'delete'];
     const entities = ['article', 'section', 'claim', 'source', 'folder', 'tag', 'relationship'];
@@ -425,14 +656,68 @@ describe('scope-decision vectors (reference evaluator)', () => {
   });
 });
 
-describe('precondition vectors (reference evaluator)', () => {
-  for (const vector of family('preconditions')) {
+describe('precondition vectors (reference evaluator, driven by the matrix annotation)', () => {
+  const cases = family('preconditions');
+  for (const vector of cases) {
     it(vector.id, () => {
-      expect(evaluatePrecondition(asInput<PreconditionInput>(vector['input']))).toEqual(
+      expect(evaluatePrecondition(matrix, asInput<PreconditionInput>(vector['input']))).toEqual(
         vector['expected'],
       );
     });
   }
+
+  const inputOf = (vector: Case): PreconditionInput => asInput<PreconditionInput>(vector['input']);
+  const verbOf = (key: string): string => key.slice(key.lastIndexOf('.') + 1);
+
+  it('covers missing, malformed and stale cases for every verb group of the if-match operations', () => {
+    const groups = new Set(
+      matrix.operations
+        .filter((operation) => operation.precondition === 'if-match')
+        .map((operation) => verbOf(operation.key)),
+    );
+    expect([...groups].sort()).toEqual(['delete', 'purge', 'restore', 'revert', 'update']);
+    for (const group of groups) {
+      const outcomes = new Set(
+        cases
+          .filter((vector) => verbOf(inputOf(vector).operation) === group)
+          .map((vector) => {
+            const expected = asInput<{ status?: number }>(vector['expected']);
+            return expected.status;
+          }),
+      );
+      for (const status of [428, 400, 412])
+        expect(outcomes.has(status), `${group} ${String(status)}`).toBe(true);
+    }
+  });
+
+  it('refers only to operations whose precondition annotation matches the case', () => {
+    for (const vector of cases) {
+      const input = inputOf(vector);
+      const operation = matrix.operations.find((candidate) => candidate.key === input.operation);
+      expect(operation, vector.id).toBeDefined();
+      if (input.method === 'GET') expect(operation?.precondition, vector.id).toBe('none');
+      const expected = asInput<{ status?: number }>(vector['expected']);
+      if (operation?.precondition === 'none' && input.method !== 'GET') {
+        expect(expected.status, vector.id).toBeUndefined();
+      }
+    }
+  });
+
+  it('does not let a POST skip a required precondition (mutant: POST always proceeds)', () => {
+    for (const key of ['revision.revert', 'trash.restore']) {
+      const result = evaluatePrecondition(matrix, {
+        operation: key,
+        method: 'POST',
+        if_match: null,
+        target: { exists: true, revision: 'r1' },
+      });
+      expect(result, key).toEqual({
+        outcome: 'error',
+        status: 428,
+        code: 'precondition_required',
+      });
+    }
+  });
 });
 
 describe('idempotency vectors (reference evaluator)', () => {
@@ -449,6 +734,14 @@ describe('idempotency vectors (reference evaluator)', () => {
         }
         case 'key-validation':
           expect(isValidIdempotencyKey(vector['key'] as string, conventions)).toBe(vector['valid']);
+          break;
+        case 'media-descriptor':
+          expect(
+            describeBinaryBody(
+              Uint8Array.from(Buffer.from(vector['bytes_hex'] as string, 'hex')),
+              vector['content_type'] as string,
+            ),
+          ).toEqual(vector['descriptor']);
           break;
         case 'scenario': {
           const steps = asInput<IdempotencyStep[]>(vector['steps']);

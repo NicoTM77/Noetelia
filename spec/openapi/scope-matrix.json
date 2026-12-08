@@ -240,8 +240,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -250,6 +249,9 @@
         "D-038",
         "NFR-INT-003",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -263,8 +265,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -272,6 +273,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -327,8 +331,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "none",
       "idempotency": "key-supported",
@@ -336,6 +339,9 @@
         "D-033",
         "D-038",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -349,8 +355,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -359,6 +364,9 @@
         "D-038",
         "NFR-INT-003",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -372,8 +380,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -381,6 +388,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -436,8 +446,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "none",
       "idempotency": "key-supported",
@@ -445,6 +454,9 @@
         "D-033",
         "D-038",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -458,8 +470,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -468,6 +479,9 @@
         "D-038",
         "NFR-INT-003",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -481,8 +495,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -490,6 +503,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -567,8 +583,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -577,6 +592,9 @@
         "D-038",
         "NFR-INT-003",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {
@@ -590,8 +608,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -599,6 +616,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -699,8 +719,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -708,6 +727,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -808,8 +830,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -817,6 +838,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -894,8 +918,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -903,6 +926,9 @@
         "D-038",
         "D-053",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "dry-run-confirmation"
       ]
     },
     {
@@ -925,7 +951,8 @@
         "D-016",
         "D-077",
         "SEC-P3"
-      ]
+      ],
+      "payload": "binary"
     },
     {
       "key": "media.read",
@@ -946,7 +973,8 @@
       "refs": [
         "D-016",
         "D-077"
-      ]
+      ],
+      "payload": "binary"
     },
     {
       "key": "revision.list",
@@ -1001,8 +1029,7 @@
         "knowledge:read"
       ],
       "principals": [
-        "session",
-        "agent"
+        "session"
       ],
       "precondition": "if-match",
       "idempotency": "none",
@@ -1010,6 +1037,9 @@
         "D-051",
         "D-052",
         "SEC-P3"
+      ],
+      "safeguards": [
+        "change-class"
       ]
     },
     {

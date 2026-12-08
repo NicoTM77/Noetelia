@@ -16,6 +16,7 @@ export interface Conventions {
   };
   pagination: { limit: { default: number; min: number; max: number }; cursor_max_length: number };
   idempotency: { key_pattern: string; retention_seconds: number };
+  media: { allowed_types: string[] };
 }
 
 export interface MatrixOperation {
@@ -27,6 +28,8 @@ export interface MatrixOperation {
   principals: string[];
   precondition: 'none' | 'if-match';
   idempotency: 'none' | 'key-supported';
+  safeguards?: ('change-class' | 'dry-run-confirmation')[];
+  payload?: 'binary';
 }
 
 export interface Matrix {
@@ -71,6 +74,22 @@ export function fingerprint(input: FingerprintInput): { canonical: string; sha25
     body: input.body,
   });
   return { canonical, sha256: createHash('sha256').update(canonical, 'utf8').digest('hex') };
+}
+
+export interface BinaryBodyDescriptor {
+  content_type: string;
+  length: number;
+  sha256: string;
+}
+
+/** The `body` member of the request fingerprint of a binary (media) request, API_SPECIFICATION.md §8.5.1/§9. */
+export function describeBinaryBody(bytes: Uint8Array, contentType: string): BinaryBodyDescriptor {
+  const type = (contentType.split(';')[0] ?? '').trim().toLowerCase();
+  return {
+    content_type: type,
+    length: bytes.length,
+    sha256: createHash('sha256').update(bytes).digest('hex'),
+  };
 }
 
 export function isValidIdempotencyKey(key: string, conventions: Conventions): boolean {
@@ -142,6 +161,8 @@ export function runIdempotencyScenario(
 // ---------------------------------------------------------------- preconditions (If-Match / If-None-Match)
 
 export interface PreconditionInput {
+  /** Operation key; the matrix `precondition` annotation decides whether `If-Match` is required. */
+  operation: string;
   method: 'GET' | 'PUT' | 'PATCH' | 'DELETE' | 'POST';
   if_match?: string | null;
   if_none_match?: string | null;
@@ -155,9 +176,11 @@ export type PreconditionResult =
 
 const STRONG_ETAG = /^"([A-Za-z0-9_-]{1,64})"$/;
 
-export function evaluatePrecondition(input: PreconditionInput): PreconditionResult {
-  if (input.method === 'POST') return { outcome: 'proceed' };
-  if (input.method === 'GET') {
+export function evaluatePrecondition(matrix: Matrix, input: PreconditionInput): PreconditionResult {
+  const operation = matrix.operations.find((candidate) => candidate.key === input.operation);
+  if (operation === undefined) throw new Error(`unknown operation ${input.operation}`);
+  if (operation.precondition === 'none' && input.method !== 'GET') return { outcome: 'proceed' };
+  if (operation.precondition === 'none') {
     if (!input.target.exists) return { outcome: 'error', status: 404, code: 'not_found' };
     const header = input.if_none_match;
     if (header !== undefined && header !== null && input.target.revision !== null) {
@@ -169,7 +192,8 @@ export function evaluatePrecondition(input: PreconditionInput): PreconditionResu
     }
     return { outcome: 'proceed' };
   }
-  // PUT, PATCH, DELETE: header checks (no state needed) precede target resolution, which precedes comparison.
+  // Conditional writes (PUT, PATCH, DELETE and the `if-match` POSTs: revert, restore): header checks
+  // (no state needed) precede target resolution, which precedes comparison.
   const header = input.if_match;
   if (header === undefined || header === null) {
     return { outcome: 'error', status: 428, code: 'precondition_required' };
@@ -247,6 +271,8 @@ export function evaluatePagination(
 export interface LimitsInput {
   operation_authentication: 'none' | 'required';
   authenticated: boolean;
+  /** `binary` = the media exception (§8.5.1); absent or `json` = the JSON rules. */
+  operation_payload?: 'json' | 'binary';
   operation_max_body_bytes?: number;
   request: {
     method?: string;
@@ -275,14 +301,33 @@ export function evaluateLimits(input: LimitsInput, conventions: Conventions): Li
   if (input.operation_authentication === 'required' && !input.authenticated) {
     return { status: 401, code: 'unauthenticated' };
   }
-  let limit = Math.min(
-    input.operation_max_body_bytes ?? limits.json_body_default_max_bytes,
-    limits.json_body_operation_ceiling_bytes,
-  );
+  const binary = input.operation_payload === 'binary';
+  let limit: number;
+  if (binary) {
+    // Media exception: the per-operation value (SEC-P5) is mandatory and not bound by the JSON ceiling.
+    if (input.operation_max_body_bytes === undefined) {
+      throw new Error('a binary operation must declare its body limit (SEC-P5)');
+    }
+    limit = input.operation_max_body_bytes;
+  } else {
+    limit = Math.min(
+      input.operation_max_body_bytes ?? limits.json_body_default_max_bytes,
+      limits.json_body_operation_ceiling_bytes,
+    );
+  }
   if (input.operation_authentication === 'none')
     limit = Math.min(limit, limits.unauthenticated_body_max_bytes);
   const size = request.content_length ?? request.body_bytes ?? 0;
   if (size > limit) return { status: 413, code: 'payload_too_large' };
+  if (binary) {
+    // A binary request carries exactly one allow-listed media type, compared case-insensitively, no parameters.
+    const type = (request.content_type ?? '').trim().toLowerCase();
+    if (!conventions.media.allowed_types.includes(type)) {
+      return { status: 415, code: 'unsupported_media_type' };
+    }
+    if (size === 0) return { status: 400, code: 'invalid_request', item_code: 'required' };
+    return { status: 200 };
+  }
   if (size > 0) {
     const expected =
       request.method === 'PATCH' ? 'application/merge-patch+json' : 'application/json';

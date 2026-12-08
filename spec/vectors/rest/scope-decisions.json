@@ -1,225 +1,822 @@
 {
   "family": "scope-decisions",
   "vector_format": "1",
-  "spec_refs": ["docs/API_SPECIFICATION.md §4.2", "D-038", "SEC-P3", "SEC-C08", "API5:2023"],
+  "spec_refs": [
+    "docs/API_SPECIFICATION.md §4.2",
+    "D-038",
+    "SEC-P3",
+    "SEC-C08",
+    "API5:2023"
+  ],
   "cases": [
     {
       "id": "anonymous-public-health",
-      "refs": ["D-048"],
+      "refs": [
+        "D-048"
+      ],
       "description": "Liveness needs no authentication.",
       "evaluation": "reference",
       "operation": "health.live",
-      "principal": { "type": "anonymous" },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "anonymous"
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "anonymous-article-read",
-      "refs": ["API2:2023"],
+      "refs": [
+        "API2:2023"
+      ],
       "description": "Anonymous callers of an authenticated operation get 401, never 403/404.",
       "evaluation": "reference",
       "operation": "article.get",
-      "principal": { "type": "anonymous" },
-      "expected": { "decision": "deny", "status": 401, "code": "unauthenticated" }
+      "principal": {
+        "type": "anonymous"
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 401,
+        "code": "unauthenticated"
+      }
     },
     {
       "id": "session-holds-every-scope",
-      "refs": ["D-038"],
+      "refs": [
+        "D-038"
+      ],
       "description": "The interactive owner session holds all six scopes explicitly (including admin).",
       "evaluation": "reference",
       "operation": "article.update",
-      "principal": { "type": "session" },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "session"
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "session-purge",
-      "refs": ["D-038", "D-053"],
+      "refs": [
+        "D-038",
+        "D-053"
+      ],
       "description": "Purge is for the interactive owner session only.",
       "evaluation": "reference",
       "operation": "trash.purge",
-      "principal": { "type": "session" },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "session"
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
-      "id": "agent-preset-update",
-      "refs": ["D-038"],
-      "description": "Axiom curator preset (knowledge:read, knowledge:write, learning:read) may update content.",
+      "id": "agent-preset-create",
+      "refs": [
+        "D-038"
+      ],
+      "description": "Axiom curator preset (knowledge:read, knowledge:write, learning:read) may create top-level content; creation carries no D-051/D-055 safeguard.",
       "evaluation": "reference",
-      "operation": "article.update",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
-      "expected": { "decision": "allow" }
+      "operation": "article.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "agent-write-without-read",
-      "refs": ["SEC-P3"],
+      "refs": [
+        "SEC-P3"
+      ],
       "description": "Writes require knowledge:read as well; the response names the complete AND-set.",
       "evaluation": "reference",
-      "operation": "article.update",
-      "principal": { "type": "agent", "scopes": ["knowledge:write"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:write", "knowledge:read"] }
+      "operation": "article.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:write",
+          "knowledge:read"
+        ]
+      }
     },
     {
-      "id": "agent-read-only-update",
-      "refs": ["D-038"],
-      "description": "A read-only agent token cannot update.",
+      "id": "agent-read-only-create",
+      "refs": [
+        "D-038"
+      ],
+      "description": "A read-only agent token cannot create.",
       "evaluation": "reference",
-      "operation": "article.update",
-      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:write", "knowledge:read"] }
+      "operation": "article.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:write",
+          "knowledge:read"
+        ]
+      }
     },
     {
       "id": "agent-preset-delete-denied",
-      "refs": ["D-038"],
-      "description": "knowledge:delete is off by default in the agent preset: no implicit grant from knowledge:write.",
+      "refs": [
+        "D-038",
+        "D-055",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: REST soft delete carries the D-055 dry-run/confirmation safeguards whose REST wire form is not specified, so agents are not offered it; the principal type is checked before scopes.",
       "evaluation": "reference",
       "operation": "article.delete",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:delete", "knowledge:read"] }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
-      "id": "agent-with-delete-optional-scope",
-      "refs": ["D-038"],
-      "description": "The optional delete scope enables soft delete.",
+      "id": "agent-delete-not-offered-even-with-delete-scope",
+      "refs": [
+        "D-038",
+        "D-055",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: the optional knowledge:delete scope does not make REST soft delete available to agents; deletion by agents goes through MCP with dry run, confirmation token and blast-radius limit.",
       "evaluation": "reference",
       "operation": "article.delete",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "knowledge:delete"] },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "knowledge:delete"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "agent-restore-needs-delete-scope",
-      "refs": ["D-038", "D-053"],
+      "refs": [
+        "D-038",
+        "D-053"
+      ],
       "description": "Restoring from the trash is bound to the delete scope: knowledge:write must not undo an owner's deliberate deletion.",
       "evaluation": "reference",
       "operation": "trash.restore",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:delete", "knowledge:read"] }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:delete",
+          "knowledge:read"
+        ]
+      }
     },
     {
-      "id": "agent-revert-allowed-with-write",
-      "refs": ["D-051", "SEC-P3"],
-      "description": "Revert creates a restoring revision: write + read, no delete.",
+      "id": "agent-revert-not-offered",
+      "refs": [
+        "D-051",
+        "D-054",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: revert is an owner oversight action (D-051); the MCP tool surface (D-054) has no revert tool and the REST change-class safeguard has no wire form yet, so agents are not offered it.",
       "evaluation": "reference",
       "operation": "revision.revert",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write"] },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "agent-purge-never",
-      "refs": ["D-038", "D-053", "API5:2023"],
+      "refs": [
+        "D-038",
+        "D-053",
+        "API5:2023"
+      ],
       "description": "Even a (hypothetical, ungrantable) agent token carrying every scope cannot purge: principal type is checked before scopes.",
       "evaluation": "reference",
       "operation": "trash.purge",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "knowledge:delete", "learning:read", "learning:write", "admin"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "knowledge:delete",
+          "learning:read",
+          "learning:write",
+          "admin"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "agent-admin-session-list",
-      "refs": ["D-038"],
+      "refs": [
+        "D-038"
+      ],
       "description": "Session administration is interactive-session-only.",
       "evaluation": "reference",
       "operation": "session.list",
-      "principal": { "type": "agent", "scopes": ["admin"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "admin"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "admin-scope-is-not-a-wildcard",
-      "refs": ["SEC-P3"],
+      "refs": [
+        "SEC-P3"
+      ],
       "description": "A token carrying only admin does not read knowledge: no implicit scope inheritance.",
       "evaluation": "reference",
       "operation": "article.get",
-      "principal": { "type": "agent", "scopes": ["admin"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "admin"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:read"
+        ]
+      }
     },
     {
       "id": "learning-write-does-not-imply-knowledge-read",
-      "refs": ["SEC-P3"],
+      "refs": [
+        "SEC-P3"
+      ],
       "description": "learning:write grants nothing on knowledge operations.",
       "evaluation": "reference",
       "operation": "article.get",
-      "principal": { "type": "device", "scopes": ["learning:write"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "learning:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:read"
+        ]
+      }
     },
     {
       "id": "device-preset-reads-content",
-      "refs": ["D-034", "D-038"],
+      "refs": [
+        "D-034",
+        "D-038"
+      ],
       "description": "Device preset (knowledge:read, learning:read, learning:write) may read content.",
       "evaluation": "reference",
       "operation": "article.get",
-      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read", "learning:write"] },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read",
+          "learning:read",
+          "learning:write"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "device-content-write-never",
-      "refs": ["D-033", "D-038"],
+      "refs": [
+        "D-033",
+        "D-038"
+      ],
       "description": "API v1 devices cannot write content even with knowledge:write (interface restriction, not a scope question).",
       "evaluation": "reference",
       "operation": "article.create",
-      "principal": { "type": "device", "scopes": ["knowledge:read", "knowledge:write"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "device-trash-listing-not-offered",
-      "refs": ["D-033"],
+      "refs": [
+        "D-033"
+      ],
       "description": "Trash and recent-changes feeds are not device operations (deletions reach devices as sync tombstones).",
       "evaluation": "reference",
       "operation": "trash.list",
-      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read", "learning:write"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read",
+          "learning:read",
+          "learning:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "device-meta-needs-no-scope",
-      "refs": ["D-057"],
+      "refs": [
+        "D-057"
+      ],
       "description": "meta.get requires authentication but no scope.",
       "evaluation": "reference",
       "operation": "meta.get",
-      "principal": { "type": "device", "scopes": [] },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "device",
+        "scopes": []
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "device-media-without-read-scope",
-      "refs": ["D-077"],
+      "refs": [
+        "D-077"
+      ],
       "description": "Media bytes are authenticated and scoped like other knowledge reads.",
       "evaluation": "reference",
       "operation": "media.read",
-      "principal": { "type": "device", "scopes": [] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read"] }
+      "principal": {
+        "type": "device",
+        "scopes": []
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:read"
+        ]
+      }
     },
     {
       "id": "agent-logout-not-offered",
-      "refs": ["D-036"],
+      "refs": [
+        "D-036"
+      ],
       "description": "Logout ends an interactive session; tokens are revoked by admin operations instead.",
       "evaluation": "reference",
       "operation": "auth.logout",
-      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     },
     {
       "id": "search-plain-knowledge-read",
-      "refs": ["D-043"],
+      "refs": [
+        "D-043"
+      ],
       "description": "Plain search needs knowledge:read only.",
       "evaluation": "reference",
       "operation": "search.query",
-      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
-      "expected": { "decision": "allow" }
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
     },
     {
       "id": "search-learning-filter-without-learning-read",
-      "refs": ["D-043", "SEC-P3"],
+      "refs": [
+        "D-043",
+        "SEC-P3"
+      ],
       "description": "Filtering by a learning-derived attribute additionally requires learning:read.",
       "evaluation": "reference",
       "operation": "search.query",
-      "conditions": ["learning_derived_filter"],
-      "principal": { "type": "agent", "scopes": ["knowledge:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "insufficient_scope", "required_scopes": ["knowledge:read", "learning:read"] }
+      "conditions": [
+        "learning_derived_filter"
+      ],
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "insufficient_scope",
+        "required_scopes": [
+          "knowledge:read",
+          "learning:read"
+        ]
+      }
     },
     {
       "id": "search-learning-filter-with-learning-read",
-      "refs": ["D-043", "SEC-P3"],
+      "refs": [
+        "D-043",
+        "SEC-P3"
+      ],
       "description": "With learning:read the filtered search is allowed.",
       "evaluation": "reference",
       "operation": "search.query",
-      "conditions": ["learning_derived_filter"],
-      "principal": { "type": "device", "scopes": ["knowledge:read", "learning:read"] },
-      "expected": { "decision": "allow" }
+      "conditions": [
+        "learning_derived_filter"
+      ],
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-update-article-not-offered",
+      "refs": [
+        "D-051",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: article.update carries the D-051 change-class safeguards (class, reason, editorial rejection, dry run for superseded) with no REST wire form yet; agents modify content through MCP.",
+      "operation": "article.update",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-section-update-not-offered",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: section.update changes revisioned content and carries the change-class safeguards; not offered to agents.",
+      "operation": "section.update",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-claim-update-not-offered",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: claim.update changes revisioned content and carries the change-class safeguards; not offered to agents.",
+      "operation": "claim.update",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-source-update-not-offered",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: source.update changes revisioned content and carries the change-class safeguards; not offered to agents.",
+      "operation": "source.update",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-section-create-not-offered",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: section.create changes revisioned content and carries the change-class safeguards; not offered to agents.",
+      "operation": "section.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-claim-create-not-offered",
+      "refs": [
+        "D-051",
+        "D-052",
+        "SEC-P3"
+      ],
+      "description": "Rule R7: claim.create changes revisioned content and carries the change-class safeguards; not offered to agents.",
+      "operation": "claim.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-source-create-allowed",
+      "refs": [
+        "D-038"
+      ],
+      "description": "Creating a new top-level entity (source) carries no safeguard and is offered to agents.",
+      "operation": "source.create",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-folder-update-allowed",
+      "refs": [
+        "D-052",
+        "D-038"
+      ],
+      "description": "Folders have no revision snapshots or change class (audit log only, D-052): the update is offered to agents.",
+      "operation": "folder.update",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write",
+          "learning:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-restore-with-delete-scope",
+      "refs": [
+        "D-038",
+        "D-053",
+        "D-054"
+      ],
+      "description": "Restore is reversible and has an MCP tool (D-054): agents holding knowledge:delete and knowledge:read may call it.",
+      "operation": "trash.restore",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:delete"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "session-delete-allowed",
+      "refs": [
+        "D-038",
+        "D-055"
+      ],
+      "description": "The interactive owner session may soft-delete (the web UI exceeds the MCP blast-radius limit but not the shared integrity rules).",
+      "operation": "article.delete",
+      "principal": {
+        "type": "session"
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "session-revert-allowed",
+      "refs": [
+        "D-051"
+      ],
+      "description": "One-click revert is an owner oversight action (D-051).",
+      "operation": "revision.revert",
+      "principal": {
+        "type": "session"
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "device-media-read-allowed",
+      "refs": [
+        "D-077",
+        "D-033"
+      ],
+      "description": "Devices read media bytes with knowledge:read.",
+      "operation": "media.read",
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "agent-media-upload-allowed",
+      "refs": [
+        "D-077"
+      ],
+      "description": "Uploads are for authenticated principals with write scope (D-077); upload creates an immutable content-addressed file and carries no safeguard.",
+      "operation": "media.upload",
+      "principal": {
+        "type": "agent",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write"
+        ]
+      },
+      "expected": {
+        "decision": "allow"
+      }
+    },
+    {
+      "evaluation": "reference",
+      "id": "device-media-upload-never",
+      "refs": [
+        "D-033",
+        "D-077"
+      ],
+      "description": "Devices never write content, including media.",
+      "operation": "media.upload",
+      "principal": {
+        "type": "device",
+        "scopes": [
+          "knowledge:read",
+          "knowledge:write"
+        ]
+      },
+      "expected": {
+        "decision": "deny",
+        "status": 403,
+        "code": "principal_not_permitted"
+      }
     }
   ]
 }

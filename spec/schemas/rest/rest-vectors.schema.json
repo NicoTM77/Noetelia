@@ -118,8 +118,12 @@
         "evaluation": { "const": "reference" },
         "input": {
           "type": "object",
-          "required": ["method", "target"],
+          "required": ["operation", "method", "target"],
           "properties": {
+            "operation": {
+              "description": "Operation key from spec/openapi/scope-matrix.json; its precondition annotation decides whether If-Match is required.",
+              "type": "string"
+            },
             "method": { "enum": ["GET", "PUT", "PATCH", "DELETE", "POST"] },
             "if_match": { "type": ["string", "null"] },
             "if_none_match": { "type": ["string", "null"] },
@@ -151,9 +155,27 @@
       "required": ["evaluation", "kind"],
       "properties": {
         "evaluation": { "const": "reference" },
-        "kind": { "enum": ["fingerprint", "key-validation", "scenario"] }
+        "kind": { "enum": ["fingerprint", "key-validation", "scenario", "media-descriptor"] }
       },
       "oneOf": [
+        {
+          "properties": { "kind": { "const": "media-descriptor" } },
+          "required": ["content_type", "bytes_hex", "descriptor"],
+          "properties": {
+            "content_type": { "type": "string" },
+            "bytes_hex": { "type": "string", "pattern": "^([0-9a-f]{2})*$" },
+            "descriptor": {
+              "type": "object",
+              "required": ["content_type", "length", "sha256"],
+              "additionalProperties": false,
+              "properties": {
+                "content_type": { "type": "string" },
+                "length": { "type": "integer", "minimum": 0 },
+                "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+              }
+            }
+          }
+        },
         {
           "properties": { "kind": { "const": "fingerprint" } },
           "required": ["input", "canonical", "sha256"],
@@ -260,6 +282,10 @@
         "evaluation": { "const": "reference" },
         "operation_authentication": { "enum": ["none", "required"] },
         "authenticated": { "type": "boolean" },
+        "operation_payload": {
+          "description": "binary = the media exception (§8.5.1); absent = JSON. A binary operation always declares operation_max_body_bytes (SEC-P5) and is not bound by the JSON ceiling.",
+          "enum": ["json", "binary"]
+        },
         "operation_max_body_bytes": { "type": "integer", "minimum": 1 },
         "request": {
           "type": "object",

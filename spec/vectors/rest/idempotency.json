@@ -1,11 +1,17 @@
 {
   "family": "idempotency",
   "vector_format": "1",
-  "spec_refs": ["docs/API_SPECIFICATION.md §9", "D-054", "API6:2023"],
+  "spec_refs": [
+    "docs/API_SPECIFICATION.md §9",
+    "D-054",
+    "API6:2023"
+  ],
   "cases": [
     {
       "id": "fingerprint-key-order-independent",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Member order in the request body does not change the fingerprint (RFC 8785 sorts keys). The golden hash was computed independently with sha256sum over the canonical string.",
       "evaluation": "reference",
       "kind": "fingerprint",
@@ -13,14 +19,19 @@
         "operation": "article.create",
         "path_params": {},
         "query": {},
-        "body": { "title": "Pressure", "folder_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10" }
+        "body": {
+          "title": "Pressure",
+          "folder_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10"
+        }
       },
       "canonical": "{\"body\":{\"folder_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10\",\"title\":\"Pressure\"},\"operation\":\"article.create\",\"path_params\":{},\"query\":{}}",
       "sha256": "e4708c0cf6e7eaa19bd9e89f61316f516558a7d0f8780a78c5e8540dd64abb5f"
     },
     {
       "id": "fingerprint-body-change",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A one-character body change yields a different fingerprint.",
       "evaluation": "reference",
       "kind": "fingerprint",
@@ -28,14 +39,19 @@
         "operation": "article.create",
         "path_params": {},
         "query": {},
-        "body": { "folder_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10", "title": "Pressure!" }
+        "body": {
+          "folder_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10",
+          "title": "Pressure!"
+        }
       },
       "canonical": "{\"body\":{\"folder_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10\",\"title\":\"Pressure!\"},\"operation\":\"article.create\",\"path_params\":{},\"query\":{}}",
       "sha256": "56608018babc185fb622d3b029f7c097fe050b282fc77d77a62a6c98df5471a8"
     },
     {
       "id": "fingerprint-unicode-not-escaped",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Non-ASCII characters are hashed as UTF-8, not as \\u escapes; integers have no fraction or exponent.",
       "evaluation": "reference",
       "kind": "fingerprint",
@@ -43,14 +59,19 @@
         "operation": "article.create",
         "path_params": {},
         "query": {},
-        "body": { "title": "Größe ≠ Gewicht", "count": 3 }
+        "body": {
+          "title": "Größe ≠ Gewicht",
+          "count": 3
+        }
       },
       "canonical": "{\"body\":{\"count\":3,\"title\":\"Größe ≠ Gewicht\"},\"operation\":\"article.create\",\"path_params\":{},\"query\":{}}",
       "sha256": "992e96bacec557671f1347cfe11cd3d42c2a3c359fdfd9c7901802059af91d79"
     },
     {
       "id": "fingerprint-nested-members-sorted",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Nested objects are sorted recursively; array order is preserved.",
       "evaluation": "reference",
       "kind": "fingerprint",
@@ -58,59 +79,160 @@
         "operation": "source.create",
         "path_params": {},
         "query": {},
-        "body": { "source": { "year": 2024, "authors": ["Ng", "Lee"] } }
+        "body": {
+          "source": {
+            "year": 2024,
+            "authors": [
+              "Ng",
+              "Lee"
+            ]
+          }
+        }
       },
       "canonical": "{\"body\":{\"source\":{\"authors\":[\"Ng\",\"Lee\"],\"year\":2024}},\"operation\":\"source.create\",\"path_params\":{},\"query\":{}}",
       "sha256": "ff631d1a41cebde1ecca98616b6bff08534b5d28a918b864e7ceb47922280c4c"
     },
     {
       "id": "fingerprint-path-params-included",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Path parameters are part of the fingerprint: the same body posted under a different parent is a different request.",
       "evaluation": "reference",
       "kind": "fingerprint",
       "input": {
         "operation": "relationship.create",
-        "path_params": { "article_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10" },
+        "path_params": {
+          "article_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10"
+        },
         "query": {},
-        "body": { "target_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11", "kind": "prerequisite" }
+        "body": {
+          "target_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11",
+          "kind": "prerequisite"
+        }
       },
       "canonical": "{\"body\":{\"kind\":\"prerequisite\",\"target_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11\"},\"operation\":\"relationship.create\",\"path_params\":{\"article_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10\"},\"query\":{}}",
       "sha256": "fd7125d5c4a55c7a1e4def80d437902aea1eff20d09a3346bf23f3299fd1cbe9"
     },
     {
       "id": "fingerprint-path-params-differ",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Same operation and body, different parent: different fingerprint.",
       "evaluation": "reference",
       "kind": "fingerprint",
       "input": {
         "operation": "relationship.create",
-        "path_params": { "article_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b12" },
+        "path_params": {
+          "article_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b12"
+        },
         "query": {},
-        "body": { "kind": "prerequisite", "target_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11" }
+        "body": {
+          "kind": "prerequisite",
+          "target_id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11"
+        }
       },
       "canonical": "{\"body\":{\"kind\":\"prerequisite\",\"target_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b11\"},\"operation\":\"relationship.create\",\"path_params\":{\"article_id\":\"0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b12\"},\"query\":{}}",
       "sha256": "1b836661965760fdf503951bb19bfe82523d7487d502575267c90d17b11b18b2"
     },
     {
       "id": "fingerprint-no-body-with-query",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A request without a body has body null; query values are arrays in received order.",
       "evaluation": "reference",
       "kind": "fingerprint",
       "input": {
         "operation": "media.upload",
         "path_params": {},
-        "query": { "purpose": ["figure"] },
+        "query": {
+          "purpose": [
+            "figure"
+          ]
+        },
         "body": null
       },
       "canonical": "{\"body\":null,\"operation\":\"media.upload\",\"path_params\":{},\"query\":{\"purpose\":[\"figure\"]}}",
       "sha256": "0e8bb31f266b1b1c6dd5a68dca4e2d6510968c2dce23c07e58fa4b7d15a84be9"
     },
     {
+      "id": "media-descriptor-png-signature",
+      "refs": [
+        "D-016",
+        "D-054"
+      ],
+      "description": "The fingerprint body of a binary request is { content_type, length, sha256 } over the raw bytes (here the eight-byte PNG signature). The digest was computed independently with sha256sum.",
+      "evaluation": "reference",
+      "kind": "media-descriptor",
+      "content_type": "image/png",
+      "bytes_hex": "89504e470d0a1a0a",
+      "descriptor": {
+        "content_type": "image/png",
+        "length": 8,
+        "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6"
+      }
+    },
+    {
+      "id": "media-descriptor-type-normalized",
+      "refs": [
+        "D-016"
+      ],
+      "description": "The media type is lower-cased and stripped of parameters before it enters the descriptor.",
+      "evaluation": "reference",
+      "kind": "media-descriptor",
+      "content_type": "IMAGE/PNG ; foo=bar",
+      "bytes_hex": "89504e470d0a1a0a",
+      "descriptor": {
+        "content_type": "image/png",
+        "length": 8,
+        "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6"
+      }
+    },
+    {
+      "id": "media-descriptor-empty-bytes",
+      "refs": [
+        "D-016"
+      ],
+      "description": "Zero bytes hash to the well-known empty-input SHA-256.",
+      "evaluation": "reference",
+      "kind": "media-descriptor",
+      "content_type": "image/gif",
+      "bytes_hex": "",
+      "descriptor": {
+        "content_type": "image/gif",
+        "length": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "id": "fingerprint-media-upload",
+      "refs": [
+        "D-016",
+        "D-054"
+      ],
+      "description": "media.upload fingerprint: JCS over { operation, path_params, query, body: descriptor }. The golden hash was computed independently with sha256sum over the canonical string.",
+      "evaluation": "reference",
+      "kind": "fingerprint",
+      "input": {
+        "operation": "media.upload",
+        "path_params": {},
+        "query": {},
+        "body": {
+          "content_type": "image/png",
+          "length": 8,
+          "sha256": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6"
+        }
+      },
+      "canonical": "{\"body\":{\"content_type\":\"image/png\",\"length\":8,\"sha256\":\"4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6\"},\"operation\":\"media.upload\",\"path_params\":{},\"query\":{}}",
+      "sha256": "171d28a49e86cc4ca0250212c379d4ecbc6d6b7f1358ee788945d1bd4f05baa2"
+    },
+    {
       "id": "key-uuid-valid",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A UUID (36 characters, hyphens) is a valid key.",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -119,7 +241,9 @@
     },
     {
       "id": "key-minimum-length-valid",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "16 characters is the minimum.",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -128,7 +252,9 @@
     },
     {
       "id": "key-too-short",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "15 characters is too short (too guessable / collision-prone).",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -137,7 +263,9 @@
     },
     {
       "id": "key-maximum-length-valid",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "64 characters is the maximum.",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -146,7 +274,10 @@
     },
     {
       "id": "key-too-long",
-      "refs": ["D-054", "API4:2023"],
+      "refs": [
+        "D-054",
+        "API4:2023"
+      ],
       "description": "65 characters is too long.",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -155,7 +286,9 @@
     },
     {
       "id": "key-illegal-character",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Only [A-Za-z0-9_-] is allowed (no spaces, dots or non-ASCII).",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -164,7 +297,9 @@
     },
     {
       "id": "key-empty",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "An empty key is invalid, not 'absent'.",
       "evaluation": "reference",
       "kind": "key-validation",
@@ -173,83 +308,299 @@
     },
     {
       "id": "scenario-replay-returns-original",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A retry with the same key and request returns the original result without executing again.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 5, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "replayed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 5,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "replayed",
+            "status": 201
+          }
+        }
       ]
     },
     {
       "id": "scenario-payload-mismatch",
-      "refs": ["D-054", "API6:2023"],
+      "refs": [
+        "D-054",
+        "API6:2023"
+      ],
       "description": "The same key with a different request is a conflict; the original record is unaffected.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 5, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "B", "then": "complete", "expected": { "result": "key_reused", "status": 409, "code": "idempotency_key_reused" } },
-        { "t": 6, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "replayed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 5,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "B",
+          "then": "complete",
+          "expected": {
+            "result": "key_reused",
+            "status": 409,
+            "code": "idempotency_key_reused"
+          }
+        },
+        {
+          "t": 6,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "replayed",
+            "status": 201
+          }
+        }
       ]
     },
     {
       "id": "scenario-scope-is-principal-and-operation",
-      "refs": ["D-054", "API1:2023"],
+      "refs": [
+        "D-054",
+        "API1:2023"
+      ],
       "description": "Keys are scoped to (principal, operation, key): another principal or another operation reusing the key neither replays nor conflicts.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 1, "principal": "session-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 2, "principal": "agent-1", "operation": "source.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "C", "then": "complete", "expected": { "result": "executed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 1,
+          "principal": "session-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 2,
+          "principal": "agent-1",
+          "operation": "source.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "C",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        }
       ]
     },
     {
       "id": "scenario-concurrent-duplicate-in-progress",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A duplicate arriving while the first request is still executing gets 409 idempotency_in_progress (retryable).",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "pending", "expected": { "result": "executed", "status": 201 } },
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "pending", "expected": { "result": "in_progress", "status": 409, "code": "idempotency_in_progress" } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "pending",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "pending",
+          "expected": {
+            "result": "in_progress",
+            "status": 409,
+            "code": "idempotency_in_progress"
+          }
+        }
       ]
     },
     {
       "id": "scenario-failed-request-releases-key",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "Only 2xx outcomes are recorded: after a validation failure the client may fix the request and reuse the key.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "fail", "expected": { "result": "executed", "status": 400 } },
-        { "t": 3, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A2", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 4, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A2", "then": "complete", "expected": { "result": "replayed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "fail",
+          "expected": {
+            "result": "executed",
+            "status": 400
+          }
+        },
+        {
+          "t": 3,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A2",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 4,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A2",
+          "then": "complete",
+          "expected": {
+            "result": "replayed",
+            "status": 201
+          }
+        }
       ]
     },
     {
       "id": "scenario-retention-boundary",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "A record is replayable for 86400 s after completion; at exactly 86400 s the key is free again.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 86399, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "replayed", "status": 201 } },
-        { "t": 86400, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 86399,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "replayed",
+            "status": 201
+          }
+        },
+        {
+          "t": 86400,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        }
       ]
     },
     {
       "id": "scenario-expired-key-accepts-different-request",
-      "refs": ["D-054"],
+      "refs": [
+        "D-054"
+      ],
       "description": "After retention a key may carry a different request without conflict.",
       "evaluation": "reference",
       "kind": "scenario",
       "steps": [
-        { "t": 0, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "A", "then": "complete", "expected": { "result": "executed", "status": 201 } },
-        { "t": 90000, "principal": "agent-1", "operation": "article.create", "key": "key-aaaaaaaaaaaaaaaa", "request": "B", "then": "complete", "expected": { "result": "executed", "status": 201 } }
+        {
+          "t": 0,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "A",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        },
+        {
+          "t": 90000,
+          "principal": "agent-1",
+          "operation": "article.create",
+          "key": "key-aaaaaaaaaaaaaaaa",
+          "request": "B",
+          "then": "complete",
+          "expected": {
+            "result": "executed",
+            "status": 201
+          }
+        }
       ]
     }
   ]
