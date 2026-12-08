@@ -272,6 +272,9 @@ Absolute refresh-token expiry is resolved by D-072 (no exception needed). No exc
 
 > **[Approved, D-077]** File controls: raster re-encoding; SVG sanitization; PDFs download-only; video/audio played via media elements with validated type; `nosniff` and sandboxing CSP on all media; authenticated uploads. Optional ClamAV sidecar (Compose profile, default off; quarantine-until-scanned when enabled). Without scanner: documented ASVS exception with these compensating controls. Revert remains per change (no bulk revert).
 
+
+> **[Approved, D-078]** Private vulnerability reporting is enabled (verified 2026-12-08); the public policy is `.github/SECURITY.md`.
+
 ## Open points for owner review
 
 - **[Proposed] SEC-P1:** Approve the exact session idle/absolute expiry, cookie `SameSite`, throttle/backoff, maximum password-length capacity and authorization-server library/configuration. Approved minimums remain unchanged.

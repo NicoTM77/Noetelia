@@ -72,6 +72,9 @@ At design volume and reference hardware, server-side p95 targets: article load a
 - Verify dashboard labels uncertainty and “not assessed”; no single blended aggregate, streaks, points or punitive missed-day UX (D-027; FR-DASH-003/004).
 - Load test performance targets at D-066 design volume in roadmap milestone 0.8; browser timing separately reported from server p95.
 
+
+> **[Approved, D-078]** Breakpoints are content-driven, tested at 360/768/1024/1440 px plus 200 %/400 % zoom. Browser budgets (p75, throttled mobile, CI): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1; initial JS ≤ 250 KB gzip with lazy graph/editor; session feedback ≤ 300 ms p95, next item ≤ 100 ms (prefetched).
+
 ## Open points for owner review
 
 - **[Proposed]** Navigation taxonomy, route naming, settings grouping and confirmation wording.

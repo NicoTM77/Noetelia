@@ -269,6 +269,9 @@ Evidence distinguishes **specified**, **executed pass**, **executed fail**, **no
 
 > **[Approved, D-077]** File controls: raster re-encoding; SVG sanitization; PDFs download-only; video/audio played via media elements with validated type; `nosniff` and sandboxing CSP on all media; authenticated uploads. Optional ClamAV sidecar (Compose profile, default off; quarantine-until-scanned when enabled). Without scanner: documented ASVS exception with these compensating controls. Revert remains per change (no bulk revert).
 
+
+> **[Approved, D-078]** Breakpoints are content-driven, tested at 360/768/1024/1440 px plus 200 %/400 % zoom. Browser budgets (p75, throttled mobile, CI): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1; initial JS ≤ 250 KB gzip with lazy graph/editor; session feedback ≤ 300 ms p95, next item ≤ 100 ms (prefetched).
+
 ## Open points for owner review
 
 - **[Proposed] TEST-P1:** Approve Vitest, Testing Library, Playwright E2E, fast-check, axe integration and disposable PostgreSQL/filesystem isolation; pin compatible licences/versions at implementation.

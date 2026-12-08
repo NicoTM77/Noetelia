@@ -38,3 +38,5 @@ Include tests that verify the change's acceptance criteria. The planned quality 
 - [Git workflow](docs/GIT_WORKFLOW.md)
 - [Decision log: D-057 and D-063](docs/DECISION_LOG.md)
 - [Security](docs/SECURITY.md)
+
+**Security issues:** never report them publicly — follow [`.github/SECURITY.md`](.github/SECURITY.md) (GitHub private vulnerability reporting).

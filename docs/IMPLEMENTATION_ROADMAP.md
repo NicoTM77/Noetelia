@@ -48,6 +48,8 @@ The milestone order, names, and scope below are **[Approved at the scope level, 
 - **Write integrity from the start:** D-051/D-052 safeguards ship with editing (v0.2/v0.3); D-030 learning effects with the learning engine (v0.4).
 - **Spec v1 freeze (v0.5.0):** no breaking changes thereafter; later features are additive minor spec versions; clients must ignore unknown fields and entity/event types. BR-10 (PRNG/seed), BR-11 (scenario evidence) and BR-12 (scheduler constants) must be decided before v0.4.0 work starts.
 
+> **D-078:** the v0.1.0 CODEOWNERS card's acceptance criteria include an enforcement test (one sensitive-path and one ordinary PR on `develop` and `main`).
+
 ## 3. Candidate single-card work packages [Proposed]
 
 These are candidate packages for later decomposition into one implementation card each, grouped by the milestone they could support. They are intentionally concise, retain source references, and do not create or authorize tasks. Package boundaries and dependencies require owner review; split only where a package cannot retain a coherent testable outcome. The single-card proposal is not permission to create cards (CON-012, PRC-PM-004).

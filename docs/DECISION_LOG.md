@@ -1193,3 +1193,19 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   compensation. Reason: ClamAV's memory footprint (≈1.5–3 GB) exceeds the D-066 reference
   hardware budget.
 - **Affects:** D-016, D-039, D-051, D-066, `SECURITY.md`, `DEPLOYMENT.md`, `TECHNOLOGY_EVALUATION.md`, `TESTING_STRATEGY.md`, `RISK_REGISTER.md` R-007.
+
+### D-078 · 2026-12-08 · Frontend budgets, security policy, CODEOWNERS verification (resolves BR-13…BR-15)
+
+- **Responsive design (BR-13):** content-driven breakpoints; tested at reference widths
+  360 / 768 / 1024 / 1440 px plus 200 % and 400 % zoom (WCAG 2.2 reflow).
+- **Browser budgets (BR-13):** Core Web Vitals "good" at p75 on a throttled mobile profile in
+  CI — LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1; initial JavaScript ≤ 250 KB gzip, graph view and
+  editor lazy-loaded; session answer feedback ≤ 300 ms p95 including server; next item
+  ≤ 100 ms (prefetched).
+- **Security policy (BR-14):** short `.github/SECURITY.md` (takes precedence over
+  `docs/SECURITY.md` on GitHub): private vulnerability reporting, latest release supported,
+  best-effort acknowledgement within 14 days; `CONTRIBUTING.md` links it.
+- **CODEOWNERS verification (BR-15):** acceptance criterion of the v0.1.0 CODEOWNERS card — one
+  sensitive-path and one ordinary PR on `develop` and `main`. The owner's own sensitive-path PRs
+  merge via the PR-only admin bypass (D-008); D-061 fallback applies only if enforcement fails.
+- **Affects:** D-008, D-061, D-066, NFR-PERF-*, NFR-ACC-*, `UX_REQUIREMENTS.md`, `TESTING_STRATEGY.md`, `SECURITY.md`, `CONTRIBUTING.md`, `GIT_WORKFLOW.md`, `IMPLEMENTATION_ROADMAP.md`.
