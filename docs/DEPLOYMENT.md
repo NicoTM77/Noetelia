@@ -37,7 +37,7 @@ The native SwiftUI client is a separate project; deployment exposes backend cont
 | `app` | Web, REST v1, MCP `/mcp`, job worker, CLI setup/recovery and backup scheduling | Stateless application image; configuration provided at runtime; mount media and backup volumes. |
 | `db` | PostgreSQL 18 | Durable named volume for PostgreSQL data directory; reachable only on Compose network, not published publicly. |
 | `media` | Immutable SHA-256 content-addressed uploaded files and generated renditions | Persistent named volume; do not edit files manually. Metadata and references reside in DB. |
-| `backups` | Nightly database dump and media manifest | Dedicated persistent volume for external pickup. Retention 7 daily / 4 weekly / 6 monthly. Media-byte packaging/pickup is an open implementation contract, not settled by D-067. **[Approved baseline, D-067]** |
+| `backups` | Nightly backup sets (database dump + manifest) and a deduplicated content-addressed media pool | Dedicated persistent volume for external pickup, recommended on physically separate storage. Retention 7 daily / 4 weekly / 6 monthly. **[Approved, D-067, D-073]** |
 
 Media files are deleted only after no retained revision references them, after a grace period, and on owner trigger. Private source copies are not included in application exports; disaster-recovery backup includes database and media as specified. **[Approved, D-016, D-044, D-053, D-067]**
 
@@ -83,7 +83,7 @@ Exact container health-check intervals, timeouts, retry counts and startup grace
 
 ## 7. Backup and restore
 
-Built-in backups run nightly and contain a database dump plus media manifest, written to the dedicated backup volume for pickup by external backup. Retention is 7 daily, 4 weekly, 6 monthly. Target RPO is at most 24 hours; target RTO is at most 1 hour. Raw learning events are retained indefinitely except explicit purge. **[Approved, D-067; NFR-BAK-001]** A manifest alone does not back up attachment bytes: database and matching media must be recoverable together, including private source copies. **[Established, NFR-BAK-001]** The media-byte capture/pickup and consistency mechanism remains **[Open]**; the proposed workflow below must not be mistaken for an already-approved backup format.
+Built-in backups run nightly: new media objects are first copied into a deduplicated content-addressed media pool, then the database dump and manifest are written (D-073); everything resides in the dedicated backup volume for pickup by external backup. Pool objects are removed only when no retained backup set references them; restore verifies every object's SHA-256 before start-up; live media GC uses a 7-day grace period. Retention is 7 daily, 4 weekly, 6 monthly. Target RPO is at most 24 hours; target RTO is at most 1 hour. Raw learning events are retained indefinitely except explicit purge. **[Approved, D-067; NFR-BAK-001]** A manifest alone does not back up attachment bytes: database and matching media must be recoverable together, including private source copies. **[Established, NFR-BAK-001]** The media-byte capture/pickup and consistency mechanism remains **[Open]**; the proposed workflow below must not be mistaken for an already-approved backup format.
 
 Restore is an owner-operated CLI workflow (D-067). **[Proposed]** Restore database and corresponding media together, validate the restored database/migrations and media manifest, and avoid serving traffic until consistency checks pass. The documented recovery procedure should cover:
 

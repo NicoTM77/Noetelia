@@ -1025,7 +1025,7 @@ here; changing any of them requires a new entry below.
   via ADR.
 - **Event retention (Q-095):** raw learning events retained indefinitely; removal only via purge
   (D-053).
-- **Affects:** NFR-ACC-001, NFR-BAK-001, `DEPLOYMENT.md`, `UX_REQUIREMENTS.md`.
+- **Affects:** NFR-ACC-001, NFR-BAK-001, `DEPLOYMENT.md`, `UX_REQUIREMENTS.md`. **Backup amended by D-073** (media pool).
 
 ### D-068 · 2026-12-08 · Milestone corrections: staged MCP, early write integrity, spec-v1 freeze semantics (amends D-065)
 
@@ -1118,3 +1118,19 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   the system-browser flow. Expiry never discards offline events (queued events sync after
   re-authentication). Agent tokens (D-035) unchanged (optional per-token expiry).
 - **Affects:** D-034, `SECURITY.md`, `API_SPECIFICATION.md`, `OFFLINE_SYNC_PROTOCOL.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
+
+### D-073 · 2026-12-08 · Media in built-in backups (amends D-067; resolves BR-02)
+
+- **Decision:** the nightly built-in backup copies new media objects into a deduplicated,
+  content-addressed **media pool** in the backup volume **before** creating the database dump,
+  so every object referenced by a dump is present. Backup sets = dump + manifest; the pool is
+  shared across sets.
+- **Pool GC:** objects are removed only when no retained backup set (7 daily / 4 weekly /
+  6 monthly) references them.
+- **Restore:** verifies every object's SHA-256 against the manifest before the application
+  starts; the automated CI restore test (D-067) covers this path.
+- **Live media GC:** unreferenced media deleted after a 7-day grace period.
+- **Storage:** the backup volume should reside on physically separate storage (deployment
+  recommendation, operator choice).
+- **Private source copies** are included in backups; they are excluded only from exports (D-044).
+- **Affects:** D-016, D-067, NFR-BAK-001, `DEPLOYMENT.md`, `DATA_MODEL.md`, `SECURITY.md`, `TESTING_STRATEGY.md`.
