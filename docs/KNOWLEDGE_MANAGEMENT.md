@@ -15,6 +15,7 @@
 - Media and attachments: D-016.
 - Folder membership (home folder + cross-listings): D-017.
 - Tags, relationship types, backlinks: D-018.
+- Web editing experience (source editor + live preview): D-019.
 
 ## Planned outline
 

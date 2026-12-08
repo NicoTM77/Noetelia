@@ -292,3 +292,14 @@ here; changing any of them requires a new entry below.
 - **Backlinks:** `noetelia:` links inside content produce derived *mentions* (backlinks), shown as
   a separate, filterable graph layer; they are not explicit relationships.
 - **Affects:** FR-ORG-003…007, FR-GRAPH-*, FR-PATH-*, FR-REM-001, FR-SES-002, `KNOWLEDGE_MANAGEMENT.md`, `LEARNING_ENGINE.md`.
+
+### D-019 · 2026-12-08 · Web editing experience: source editor with live preview
+
+- **Decision:** The initial web editor is a **source editor for Noetelia Markdown** (CodeMirror 6
+  class component; final library choice Area 4) with live AST-based preview using the same
+  renderer as reading mode, server-side validation feedback inline, and assistive panels:
+  insert/search pickers for internal links, citations/sources, claims, media and directives;
+  section outline with hidden stable IDs (D-013). WYSIWYG editing is **not** in the initial
+  release; it may be added later only via ADR and must round-trip the dialect losslessly.
+- **Assumption:** most content is authored by Axiom via MCP; the owner mainly reviews and edits.
+- **Affects:** FR-KB-*, FR-SRC-*, UX requirements, `UX_REQUIREMENTS.md`, `TECHNOLOGY_EVALUATION.md`.
