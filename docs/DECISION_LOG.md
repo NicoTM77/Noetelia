@@ -333,3 +333,27 @@ here; changing any of them requires a new entry below.
 - **Rejected:** separate FSRS states per dimension (≈3× workload; dimensions not independent);
   all formats equal (overstates recall).
 - **Affects:** FR-LO-001…004, FR-EX-*, FR-LE-002/003, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`.
+
+### D-022 · 2026-12-08 · Outcome → FSRS grade mapping (policy v1)
+
+- **Self-assessment:** four buttons with behavioural anchors — Again ("not recalled or wrong"),
+  Hard ("partially / only with great effort"), Good ("recalled correctly"), Easy ("immediately
+  and certainly"); optional two-button mode (Again/Good) as a user setting.
+- **Auto-graded outcomes:**
+
+  | Evidence dimension | Fully correct | Partial / close | Wrong |
+  |---|---|---|---|
+  | Recognition | Hard | Again | Again |
+  | Recall (numeric input, option-free slider) | Good | Hard (second, wider tolerance) | Again |
+  | Application | Good | Hard (partial score ≥ threshold) | Again |
+
+  Auto-grading never yields Easy. Partial-score rules per exercise type and thresholds are
+  versioned policy parameters (Exercise Engine).
+- **"Guessed" toggle** (optional, recognition formats): correct + guessed → Again; reported
+  separately in statistics.
+- **Response time:** always recorded; used for session time-budget estimates and display; not
+  used for grading in policy v1 (later only via ADR).
+- **Personal difficulty display** derives from evidence statistics, not from FSRS difficulty
+  alone (recognition-heavy histories raise FSRS D). Mapping values may be recalibrated later
+  from the event log via ADR and replay (D-020).
+- **Affects:** FR-LE-002/003, FR-EX-*, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `spec/` test vectors.

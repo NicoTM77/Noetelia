@@ -12,6 +12,7 @@
 
 - Scheduling foundation: ADR-0002 (D-020).
 - One state per objective, evidence dimensions, stage-dependent representation selection: D-021.
+- Outcome → grade mapping policy v1: D-022.
 
 ## Planned outline
 
