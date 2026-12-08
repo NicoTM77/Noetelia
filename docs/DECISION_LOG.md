@@ -722,3 +722,29 @@ here; changing any of them requires a new entry below.
 - **Views:** exploration around a node; prerequisite tree with gaps and unsatisfied prerequisites
   highlighted (D-031); learning-path view; backlink layer (D-018) toggle.
 - **Affects:** FR-GRAPH-*, NFR-ACC-*, NFR-PERF-*, `API_SPECIFICATION.md`, `UX_REQUIREMENTS.md`.
+
+### D-047 · 2026-12-08 · MCP SDK and transport
+
+- **Decision:** Official MCP TypeScript SDK v2 (implements spec 2026-07-28); MCP served
+  **in-process** by the application server at `/mcp` over **Streamable HTTP**, using the
+  stateless core; handshake-era compatibility enabled only if required by intended clients
+  (Hermes). Shared use-case layer and scope checks with REST (D-038). No legacy SSE, no stdio.
+- **Acceptance:** `hermes mcp test` succeeds with an agent token (D-035).
+- **Affects:** FR-MCP-*, `MCP_SPECIFICATION.md`, `ARCHITECTURE.md`.
+
+### D-048 · 2026-12-08 · Logging, audit and observability
+
+- **Logs:** structured JSON (pino) to stdout with per-request IDs; automatic redaction of tokens,
+  passwords, cookies and content excerpts.
+- **Audit log:** append-only database table (principal, action, entity, timestamp, revision
+  reference), retained indefinitely; separate from operational logs.
+- **Health:** `/health/live` (process) and `/health/ready` (database reachable, migrations
+  applied) for container health checks.
+- **Metrics:** optional Prometheus endpoint, disabled by default, authenticated when enabled.
+- **No telemetry** and no outbound connections initiated by the application for observability.
+- **Affects:** NFR-OPS-*, NFR-SEC-*, FR-REV-002, `DEPLOYMENT.md`, `SECURITY.md`.
+
+### D-049 · 2026-12-08 · Media storage backend
+
+- **Decision:** Q-058 is resolved by D-016 (persistent volume, content-addressed files, storage
+  interface; S3-compatible backend only via later ADR).
