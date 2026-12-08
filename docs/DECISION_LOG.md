@@ -1082,3 +1082,30 @@ here; changing any of them requires a new entry below.
 - **Timing:** schema (`objective_refs`, `dimension`, choice `classification` + feedback,
   explicit terminal nodes) is part of `spec/` v1 in v0.4.0; runtime/UI remains wave 3 after 1.0.
 - **Affects:** D-021, D-022, D-028, FR-EX-*, FR-OBJ-004, `EXERCISE_ENGINE.md`, `LEARNING_ENGINE.md`, `spec/`.
+
+### D-071 · 2026-12-08 · Learning policy bundle v1 (resolves BR-12)
+
+All values form the versioned **policy v1**; later changes create a new policy version and
+re-derive projections from the event log (D-020). Language-neutral artifact and vectors live in
+`spec/` (D-059).
+
+- **FSRS-6 weights:** default 21 weights as shipped in ts-fsrs 6.0.1 (verified 2026-12-08):
+  `[0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542]` — pinned as a `spec/` artifact; never read from a library at runtime.
+- **Steps:** learning 1 min → 10 min; relearning 10 min; FSRS-6 short-term (same-day) scheduling enabled.
+- **Day boundary:** 04:00 in the user's configured time zone (synchronized setting); intervals
+  ≥ 1 day rounded to whole days; due at the day boundary of the due day.
+- **Interval spread:** FSRS/Anki fuzz ranges (2.5–7 d ±15 %, 7–20 d ±10 %, > 20 d ±5 %), made
+  deterministic via D-069 hashing instead of randomness. Maximum interval 1,095 days (D-023).
+- **Urgency (limited sessions):** score = importance weight × (1 − R_now / R_target); weights
+  *must remember* 1.5, *should remember* 1.0, *nice to know* 0.6; ties by earlier due date, then ID.
+- **New queue:** learning-path/article order → importance → creation time → ID; max 20/day (D-024).
+- **Representation selection (D-021):** stability S < 7 d: recognition formats allowed;
+  7–30 d: recall preferred; S ≥ 30 d: recall/application only, recognition only if no other
+  representation exists.
+- **Grading thresholds (D-022):** numeric "close" = within 2× tolerance → Hard; application
+  partial score ≥ 0.5 → Hard; partial score = share of correct atomic decisions (pairs,
+  categories, positions, blanks).
+- **Numeric distractors (D-029):** at least 2× tolerance from the correct value.
+- **Mastery display (D-027):** "recent" = last 90 days; "repeated lapses" = ≥ 2 lapses within 30 days.
+- **Owner judgement (no external standard):** representation thresholds and importance weights.
+- **Affects:** D-020…D-029, FR-ENG-*, FR-SES-*, FR-EX-*, FR-EVAL-*, FR-DASH-*, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `TESTING_STRATEGY.md`, `spec/vectors/`.

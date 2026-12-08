@@ -103,6 +103,25 @@ Store schemas as JSON Schema 2020-12 under `spec/schemas/exercises/`, stable maj
 
 Minimum vector dimensions: valid/invalid schema, canonical answer, wrong answer, partial cases, dimension-grade mapping, guessed recognition, numeric boundaries/tolerance/units, exact order/pair/category mappings, blanks, hotspot boundaries, scenario branch/terminal path, missing/disabled distractors, deterministic generated outputs and explanations/remediation references.
 
+
+## Policy bundle v1 **[Approved, D-071]**
+
+| Parameter | Value |
+|---|---|
+| FSRS-6 weights | ts-fsrs 6.0.1 defaults, pinned in `spec/` (see D-071 for the exact 21 values) |
+| Learning / relearning steps | 1 min → 10 min / 10 min; short-term scheduling enabled |
+| Day boundary | 04:00 in the user's time zone; whole-day intervals ≥ 1 day |
+| Interval spread | Deterministic (D-069) within 2.5–7 d ±15 %, 7–20 d ±10 %, > 20 d ±5 % |
+| Maximum interval | 1,095 days |
+| Urgency | importance weight × (1 − R_now / R_target); weights 1.5 / 1.0 / 0.6; ties: due date, ID |
+| New queue | path/article order → importance → creation time → ID; max 20/day |
+| Representation selection | S < 7 d recognition allowed; 7–30 d recall preferred; ≥ 30 d recall/application only |
+| Grading thresholds | close = 2× tolerance → Hard; application partial ≥ 0.5 → Hard; partial = share of correct atomic decisions |
+| Numeric distractors | ≥ 2× tolerance from correct value |
+| Mastery windows | recent = 90 d; repeated lapses = ≥ 2 within 30 d |
+
+Where earlier sections of this document mark these parameters **[Proposed]**, this table supersedes them.
+
 ## Open points for owner review
 
 - **[Proposed]** Common JSON envelope and per-type field names/requiredness; schemas are authoritative only once delivered under D-059.

@@ -89,6 +89,25 @@ Record algorithm, parameters, policy, generator, event schema and projection ver
 
 CI vectors under `spec/vectors/{fsrs,grading,scheduling}/` must cover FSRS-6 replay, grades by dimension, guessed recognition, response-time neutrality, steps/relearning, target-retention changes, maximum interval, deterministic spread, event ordering, void/revert replay, obsolete content, practice-only and once-per-session constraints, lifecycle activation, prerequisites and session selection. **[Approved, D-020…D-032, D-059]** No mobile code is specified here (CON-003).
 
+
+## Policy bundle v1 **[Approved, D-071]**
+
+| Parameter | Value |
+|---|---|
+| FSRS-6 weights | ts-fsrs 6.0.1 defaults, pinned in `spec/` (see D-071 for the exact 21 values) |
+| Learning / relearning steps | 1 min → 10 min / 10 min; short-term scheduling enabled |
+| Day boundary | 04:00 in the user's time zone; whole-day intervals ≥ 1 day |
+| Interval spread | Deterministic (D-069) within 2.5–7 d ±15 %, 7–20 d ±10 %, > 20 d ±5 % |
+| Maximum interval | 1,095 days |
+| Urgency | importance weight × (1 − R_now / R_target); weights 1.5 / 1.0 / 0.6; ties: due date, ID |
+| New queue | path/article order → importance → creation time → ID; max 20/day |
+| Representation selection | S < 7 d recognition allowed; 7–30 d recall preferred; ≥ 30 d recall/application only |
+| Grading thresholds | close = 2× tolerance → Hard; application partial ≥ 0.5 → Hard; partial = share of correct atomic decisions |
+| Numeric distractors | ≥ 2× tolerance from correct value |
+| Mastery windows | recent = 90 d; repeated lapses = ≥ 2 within 30 d |
+
+Where earlier sections of this document mark these parameters **[Proposed]**, this table supersedes them.
+
 ## Open points for owner review
 
 - **[Proposed]** `ts-fsrs` adapter/library pin and the exact 21 default FSRS-6 weights; learning/relearning step schedule, day boundary/timezone, elapsed-time precision and interval rounding; decisions require explicit numeric conventions (D-020).
