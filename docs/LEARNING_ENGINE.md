@@ -15,6 +15,7 @@
 - Outcome → grade mapping policy v1: D-022.
 - Importance → desired retention, prioritization, max interval: D-023.
 - Objective lifecycle, reading state, activation rules: D-024.
+- Out-of-schedule practice, practice-only mode: D-025.
 
 ## Planned outline
 

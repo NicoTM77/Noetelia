@@ -392,3 +392,18 @@ here; changing any of them requires a new entry below.
   also in bulk by scope with a preview of objectives shared with other scopes.
 - **Offline:** reading-state changes are timestamped events; per section the latest change wins.
 - **Affects:** FR-LIFE-001…005, FR-LO-*, FR-SES-*, FR-MOB-015/016, `LEARNING_ENGINE.md`, `OFFLINE_SYNC_PROTOCOL.md`.
+
+### D-025 · 2026-12-08 · Out-of-schedule practice
+
+- **Decision:** By default **every review counts** for scheduling in every session type; FSRS
+  uses the actual elapsed time, so early successes yield little stability gain and failures are
+  informative.
+- **Once per session:** at most one scheduling-relevant attempt per objective per session, except
+  learning/relearning steps; further attempts (e.g. other representations) are recorded as
+  practice events without scheduling effect.
+- **Practice-only mode:** a session option; its events carry `counts_for_scheduling = false`,
+  appear in statistics as practice, and do not change scheduling. At session end, failed
+  objectives may be explicitly marked for relearning.
+- **Dormant objectives in sessions:** the session start prompts to activate them (then they
+  count) or to include them in practice-only mode.
+- **Affects:** FR-SES-*, FR-LE-*, FR-MOB-013/014, `LEARNING_ENGINE.md`, `spec/` event schema.
