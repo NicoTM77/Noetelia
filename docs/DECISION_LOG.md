@@ -407,3 +407,18 @@ here; changing any of them requires a new entry below.
 - **Dormant objectives in sessions:** the session start prompts to activate them (then they
   count) or to include them in practice-only mode.
 - **Affects:** FR-SES-*, FR-LE-*, FR-MOB-013/014, `LEARNING_ENGINE.md`, `spec/` event schema.
+
+### D-026 · 2026-12-08 · CON-001 clarification; FSRS parameter optimization
+
+- **Decision:** CON-001 is clarified (see `PROJECT_SCOPE.md` §5): local, reproducible,
+  explainable, user-triggered classical statistical parameter estimation on the user's own data
+  is permitted conventional software. All CON-001 prohibitions (LLMs, embeddings, AI search, AI
+  evaluation/generation/scheduling decisions, AI services, built-in agents) remain.
+- **FSRS optimizer workflow:** user triggers → server fits parameters (excluding practice-only
+  events) → held-out evaluation old vs. new shown → user confirms → new versioned parameter set,
+  projections recomputed → rollback available. Clients only consume parameters.
+- **Timing:** architecture and event data support it from the start; the optimizer feature is
+  **after the initial release** (needs months of data). Default FSRS-6 parameters until then.
+- **Note for Area 4:** optimizer exists in Rust (`fsrs-rs`; Node binding) — native build for
+  amd64 and arm64 required (D-010); licence BSD-3-Clause (D-007 compliant).
+- **Affects:** CON-001, FR-LE-*, `PROJECT_SCOPE.md`, `LEARNING_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.

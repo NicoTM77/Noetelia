@@ -56,13 +56,15 @@ the assumption they can be retrofitted later (B§12.8).
 
 ## 5. AI boundary — interpretation notes
 
-[Open] The following items need an explicit owner interpretation of CON-001 (see Q-026):
+**[Approved, D-026] CON-001 clarification:** deterministic algorithms and classical statistical
+parameter estimation over the user's own data are permitted when they run locally on the
+Noetelia server, are reproducible (pinned library/version/settings), explainable, and triggered
+only by the user. Applied to the FSRS optimizer: user-triggered fit → held-out evaluation of old
+vs. new parameters → explicit confirmation → versioned parameter set, recompute (D-020) →
+rollback possible; clients receive parameters via sync and never optimize. All prohibitions of
+CON-001 remain unchanged.
 
-- Fitting spaced-repetition parameters to the user's own review history (e.g. the FSRS
-  optimizer) is classical numerical optimization (gradient-descent curve fitting), not an AI
-  service, model inference or generative AI. It is deterministic given the same data and
-  configuration. [Proposed] Treat it as permitted conventional software, optional and
-  user-triggered, with fixed published default parameters always available.
+
 - Deterministic generation of exercise variants from structured data (e.g. numeric fact →
   slider/MCQ) is rule-based and permitted by B§6.5; it is not "AI-generated runtime exercises".
 
