@@ -357,3 +357,16 @@ here; changing any of them requires a new entry below.
   alone (recognition-heavy histories raise FSRS D). Mapping values may be recalibrated later
   from the event log via ADR and replay (D-020).
 - **Affects:** FR-LE-002/003, FR-EX-*, FR-DASH-*, FR-MOB-013, `LEARNING_ENGINE.md`, `EXERCISE_ENGINE.md`, `spec/` test vectors.
+
+### D-023 · 2026-12-08 · Importance → target retention, prioritization, maximum interval
+
+- **Decision:** Desired retention is set per importance class (user-configurable; defaults
+  *must remember* 0.93, *should remember* 0.90, *nice to know* 0.85). Approximate review
+  frequency relative to 0.90 with FSRS-6 default parameters: ≈1.6× / 1× / 0.5×.
+- **Prioritization:** sessions with limits select by importance-weighted urgency (formula
+  specified in `LEARNING_ENGINE.md`, session engine).
+- **Maximum interval:** global, default **3 years**, configurable.
+- **Retroactivity:** retention/class/max-interval changes re-derive due dates from the event log
+  immediately (D-020); settings are synchronized to clients so offline computation matches.
+- **No per-objective retention overrides;** importance is the only per-objective lever.
+- **Affects:** FR-LO-005…007, FR-LE-004, FR-SES-004, FR-MOB-014, `LEARNING_ENGINE.md`.
