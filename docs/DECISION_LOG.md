@@ -631,3 +631,11 @@ here; changing any of them requires a new entry below.
   stored content as untrusted data).
 - **Supply chain** (signing, SBOM, provenance, scanning): Area 7.
 - **Affects:** NFR-SEC-*, `SECURITY.md`, `TESTING_STRATEGY.md`, `CI_CD.md`.
+
+### D-040 · 2026-12-08 · Backend stack (ADR-0004)
+
+- **Decision:** TypeScript (strict, ESM) on Node.js 26 LTS; Fastify + TypeBox; modular monolith
+  in a pnpm workspace monorepo (`packages/content`, `packages/learning`, `packages/domain`,
+  `apps/server`, `apps/web`, `spec/`); framework-independent domain and learning packages; one
+  shared Noetelia-Markdown parser for browser and server. Details: `adr/0004-backend-stack.md`.
+- **Affects:** all implementation; `ARCHITECTURE.md`, `TECHNOLOGY_EVALUATION.md`, `AGENTS.md`.
