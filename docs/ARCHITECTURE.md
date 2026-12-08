@@ -125,7 +125,7 @@ Export requests enqueue a PostgreSQL-backed job. Markdown is generated from stor
 
 ### Background jobs
 
-The queue is PostgreSQL-backed; pg-boss versus Graphile Worker remains an implementation-time selection. No Redis is introduced. Uses include exports, nightly backup generation, and owner-triggered media garbage collection. **[Approved, D-016, D-042, D-067]** Retry/idempotent-effect mechanics, exact backoff, non-PDF concurrency and queue-record retention settings are **[Proposed]** and require implementation validation; PDF concurrency is already fixed at one job (D-066).
+The queue is PostgreSQL-backed and uses pg-boss, selected at v0.1.0 against the D-076 criteria (`TECHNOLOGY_EVALUATION.md` §7); it is wired in `apps/server/src/jobs/queue.ts`. No Redis is introduced. Uses include exports, nightly backup generation, and owner-triggered media garbage collection. **[Approved, D-016, D-042, D-067]** Retry/idempotent-effect mechanics, exact backoff, non-PDF concurrency and queue-record retention settings are **[Proposed]** and require implementation validation; PDF concurrency is already fixed at one job (D-066).
 
 ## 7. Cross-cutting components
 
@@ -137,5 +137,5 @@ The queue is PostgreSQL-backed; pg-boss versus Graphile Worker remains an implem
 
 ## 8. Open points for owner review
 
-- **[Proposed]** Job retry/backoff, non-PDF concurrency, queue-record retention, export snapshot consistency and job-result polling need implementation selection and tests; D-042 deliberately leaves pg-boss versus Graphile Worker open. D-066 already fixes PDF concurrency at one job.
+- **[Proposed]** Job retry/backoff, non-PDF concurrency, queue-record retention, export snapshot consistency and job-result polling need implementation selection and tests; the library itself is settled (pg-boss, D-076). The default queue policy is five retries with exponential backoff from five seconds (adjustable per queue). D-066 already fixes PDF concurrency at one job.
 - The Open Questions log records T-006 (seeded PRNG/session equivalence) and T-010 (per-step evidence attribution for wave-3 branching scenarios) as learning/exercise-specification work, not architecture decisions. Preserve them in those owning specifications; do not infer resolution here.

@@ -33,7 +33,7 @@ Use `timestamptz` for instants, UTC at API boundaries, and explicit local schedu
 | Maintenance | `verification_record(unit_type, unit_id, principal_id, checked_at, result, note, …)` with normalized sources consulted; `feedback_flag(id, user_id, target_type/id, flag_type, note, created_at, resolved_at, …)`. D-033/D-050. |
 | Revision and deletion | Full snapshot revision tables or a common revision envelope plus typed snapshot payloads; `content_tombstone(entity_type, entity_id, deleted_at, principal_id, reason, purged_at, …)`; merge/replacement relations. D-051…D-053. |
 | Sync and audit | Commit-ordered `change_log(sequence, entity_type, entity_id, operation, entity_version, payload/reference, committed_at)`; append-only `audit_log(id, principal_id, action, entity_type/id, occurred_at, revision_id, metadata)`; ID-only tombstones survive purge. D-032/D-048/D-053. |
-| Jobs | PostgreSQL-backed durable job queue table(s) with state, attempts, availability, lease and error metadata. Queue implementation is pg-boss or Graphile Worker, selected during implementation; no Redis. D-042. |
+| Jobs | PostgreSQL-backed durable job queue table(s) with state, attempts, availability, lease and error metadata. Queue implementation is pg-boss (D-076; `TECHNOLOGY_EVALUATION.md` §7), which owns the tables in its own `pgboss` schema and migrates them itself; no Redis. D-042. |
 
 ## 3. Keys, constraints and indexes
 
@@ -87,6 +87,8 @@ p95 server targets at design volume: article load and answer submission <200 ms;
 
 Migrations are forward-only, versioned and committed in Git, applied transactionally at application startup. CI tests both an empty database and upgrade from the previous release schema/data. A PostgreSQL major upgrade has its own documented, tested procedure; do not treat it as an ordinary application migration (D-042; NFR-DEP-006; NFR-UPG-001). Preserve compatible readers for versioned schemas while API v1 is supported; breaking contract changes require major schema/API versioning and changelog updates (D-059).
 
+**Implemented foundation (v0.1.0, `apps/server/src/db/`).** Kysely's `Migrator` runs a static, ordered list of `NNNN_slug` migrations (`migrations/`), each exporting only `up`. At startup all pending migrations run in **one transaction** under a database-wide advisory lock, so concurrent starters are safe and a failing migration rolls the whole run back; the process then exits without opening the HTTP listener. A database whose history contains a migration unknown to the build (newer than the code) is rejected the same way. The baseline `0001_baseline` is infrastructure only: the `pg_trgm` extension and `system_metadata(key, value, created_at)` holding a generated UUIDv7 `instance_id`. Domain and authentication tables arrive with the features that own them. Released migrations are never edited; a new release adds a new file. The “previous release” upgrade test becomes a fixture-based test once a release exists; until then `migrate.integration.test.ts` upgrades a populated schema with a later migration.
+
 
 > **[Approved, D-076]** Trash auto-emptying is an owner-configured admin policy (default off), executed by a system job with per-run audit; agents cannot change or trigger it. The audit log stores IDs/metadata only, never content; entries survive purges with references marked `purged`; each purge is audited (principal, timestamp, counts, reason). Job-queue library is selected at v0.1.0 against fixed criteria.
 
@@ -96,4 +98,4 @@ Migrations are forward-only, versioned and committed in Git, applied transaction
 - **[Proposed]** Specify constrained polymorphic target links, citation-to-source joins with locator data, historical source-revision references, and virtual-representation event references without requiring a stored exercise row; retain the approved targets and multi-source semantics.
 - **[Proposed]** Use append-only invalidation records for reverted content-change effects. Define merge/unmerge replay routing and equal-time event ordering with the learning/sync contracts before implementation acceptance; do not alter original event payloads.
 - **[Proposed]** Retain tombstones indefinitely unless an owner-approved compaction strategy can prove safety for unbounded offline clients.
-- Job-queue library remains explicitly undecided (D-042).
+- ~~Job-queue library remains undecided~~ — resolved: pg-boss (D-076).

@@ -43,6 +43,8 @@ Media files are deleted only after no retained revision references them, after a
 
 **[Proposed]** Keep PostgreSQL data and backup volumes on independently managed storage where possible; D-067 defines backup cadence and dedicated volume but does not choose filesystem, encryption-at-rest mechanism, or external backup product.
 
+**Compose file (v0.1.0).** [`compose.yaml`](../compose.yaml) at the repository root defines `app`, `db` (PostgreSQL 18) and the volumes `db-data`, `secrets`, `media` and `backups`, plus a one-shot `secrets-init` service. On a clean machine `docker compose up -d` is the only step: it builds the application image from the root [`Dockerfile`](../Dockerfile) when absent (the published GHCR image replaces this once the image pipeline exists), generates the database password once into the `secrets` volume, starts PostgreSQL, waits for its health check, and starts the application, whose container becomes healthy when `/health/ready` is green. Data lives in the named volumes and survives `docker compose restart` and `docker compose down` (not `down -v`). The `db` service sits on an internal network and publishes nothing; `app` publishes only its HTTP listener, on `127.0.0.1:3000` by default (`NOETELIA_HTTP_BIND`, `NOETELIA_HTTP_PORT`, see [`.env.example`](../.env.example)). `scripts/compose-smoke.sh` automates the clean start, restart and persistence checks. The `secrets` volume belongs with `db-data`: removing one without the other leaves a database whose password no longer matches. **[Approved, NFR-DEP-001/002, NFR-SEC-008, D-042, D-048]**
+
 ## 4. Configuration
 
 Configuration is supplied as environment variables or a Compose secret/file mount; secrets must not be committed, logged, baked into images, or placed in public Compose examples. **[Approved, NFR-SEC-008]**
@@ -58,6 +60,20 @@ The final variable names and full schema are **[Proposed]** for the implementati
 | Backup | Backup volume path, schedule and retention: nightly; 7 daily, 4 weekly, 6 monthly. **[Approved, D-067]** |
 | Optional metrics | Prometheus endpoint disabled by default; enabling requires authentication and intentional network exposure. **[Approved, D-048]** |
 | Logging | JSON to stdout; redaction of tokens, passwords, cookies and content excerpts. **[Approved, D-048]** |
+
+**Implemented variables (v0.1.0, `apps/server/src/config.ts`).** A secret may be given directly (`NAME`) or as a file path (`NAME_FILE`, e.g. a Compose secret); setting both is an error, and error messages never contain the value. Invalid or missing required values stop the process at start.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `HOST`, `PORT` | `127.0.0.1`, `3000` | HTTP listener inside the container (the image sets `HOST=0.0.0.0`). |
+| `LOG_LEVEL` | `info` | `fatal`, `error`, `warn`, `info`, `debug`, `trace` or `silent`. |
+| `DATABASE_URL` / `DATABASE_URL_FILE` | — | Full connection string; alternative to the discrete settings below (not combinable). |
+| `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USER` | required host; `5432`, `noetelia`, `noetelia` | Discrete connection settings. |
+| `DATABASE_PASSWORD` / `DATABASE_PASSWORD_FILE` | required (discrete form) | Password, preferably as a secret file. |
+| `DATABASE_POOL_MAX` | `10` | Pool size (2–100), shared with the job queue. |
+| `DATABASE_STARTUP_TIMEOUT_MS` | `60000` | How long start-up waits for the database before exiting with an error. |
+
+Public origin/trusted proxy, session, media, backup and metrics settings are added by the features that use them.
 
 The initial release uses local password login only; OIDC/Authentik follows after initial release. The app does not send password-reset e-mail. First-run setup and forgotten-password recovery use an owner-operated CLI command inside the app container to generate a single-use login link valid for 15 minutes. There is no “first visitor sets password” flow. **[Approved, D-036]**
 
@@ -80,6 +96,8 @@ Application startup applies versioned, forward-only migrations transactionally. 
 - Optional authenticated Prometheus metrics are disabled by default. The application initiates no observability telemetry or outbound metrics calls. **[Approved, D-048]**
 
 Exact container health-check intervals, timeouts, retry counts and startup grace period are **[Proposed]** implementation values and must tolerate database recovery without masking a persistently unhealthy service.
+
+**Implemented behaviour (v0.1.0).** Startup order is: database reachable (retrying until `DATABASE_STARTUP_TIMEOUT_MS`) → pending migrations applied in one transaction → job queue started → HTTP listener opened. Any failure before the listener opens (unreachable database, failed or unrecognised migration, queue error) is logged and exits with status 1, so the application never serves with an unmigrated schema; `restart: unless-stopped` then retries. `/health/live` always answers `{"status":"ok"}`. `/health/ready` answers `200 {"status":"ready","checks":{"database":"ok","migrations":"current"}}`, or `503` with `database: "unreachable"` / `migrations: "pending" | "unrecognized" | "unchecked"`; details of a failure go to the log, never into the response, and the probe is read-only and bounded to 2 s. The container health check (`node dist/healthcheck.js`) requires both endpoints: interval 15 s, timeout 5 s, 4 retries, 60 s start period (Compose) — the `app` container turns healthy only after migrations succeeded. Logs are pino JSON on stdout; every response carries a server-generated `x-request-id` that appears as `reqId` on the request's log lines (client-supplied IDs are ignored), and credentials, tokens, cookies, connection strings and content fields are redacted (`apps/server/src/logger.ts`); request URLs are logged without their query string.
 
 ## 7. Backup and restore
 
@@ -124,7 +142,7 @@ Performance targets at design volume: p95 article load and answer submission <20
 
 ## 10. Open points for owner review
 
-- **[Proposed]** Final environment-variable names/schema, volume mount paths, Compose health-check timings, and exact CLI command syntax must be set and documented with the implementation.
+- **[Proposed]** Final environment-variable names/schema, volume mount paths, Compose health-check timings, and exact CLI command syntax must be set and documented with the implementation. (Database/logging variables, `/data/media` and `/data/backups` mount points and the health-check timings are set in §3, §4 and §6 as of v0.1.0; the remaining groups follow with their features.)
 - **[Proposed]** Digest-pinning production images and separating/encrypting backup storage are recommended operator hardening but not prescribed by D-009/D-067.
 - **[Proposed]** PostgreSQL major-upgrade mechanism and downtime/rollback details must be selected and tested for each supported upgrade path; D-042/R-018 require a procedure, not a specific mechanism.
 - **[Proposed]** Capture every media object referenced by the nightly database dump, coordinate capture with garbage collection/purge, and verify those objects against the manifest before external pickup. Exact media-byte packaging and consistency mechanics require review; the manifest alone is not disaster recovery.
