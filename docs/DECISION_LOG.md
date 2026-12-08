@@ -541,3 +541,19 @@ here; changing any of them requires a new entry below.
   must surface and retain). Events are never silently dropped.
 - **New requirement:** FR-MAINT feedback flags (to be added to `FUNCTIONAL_REQUIREMENTS.md`, Should).
 - **Affects:** FR-MOB-*, FR-MAINT-*, `OFFLINE_SYNC_PROTOCOL.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
+
+### D-034 · 2026-12-08 · Mobile authentication: IdP login, Noetelia-issued device tokens
+
+- **Decision:** Native clients authenticate via OAuth 2.0 Authorization Code + PKCE in the system
+  browser (RFC 8252) against **Noetelia's** authorization endpoint, which delegates user login to
+  the OIDC identity provider (Authentik). Noetelia then issues its own short-lived access tokens
+  (≈15 min) and a **rotating per-device refresh token** (idle expiry default 180 days,
+  configurable; reuse of a rotated token revokes the device's token family).
+- **Management:** web UI "Devices" page lists, renames and revokes devices.
+- **Offline:** studying never requires tokens; after expiry the client re-authenticates and then
+  syncs its retained event queue. Registered devices keep syncing while the IdP is unavailable;
+  only new logins need it.
+- **Implementation constraint:** a mature, standards-conformant OAuth/OIDC server library (choice
+  in Area 4); no hand-rolled token cryptography. Same credential subsystem serves agent
+  credentials (Q-045).
+- **Affects:** FR-AUTH-*, FR-MOB-*, NFR-SEC-*, `SECURITY.md`, `API_SPECIFICATION.md`, `MOBILE_INTEGRATION_REQUIREMENTS.md`.
