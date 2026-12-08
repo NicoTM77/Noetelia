@@ -17,6 +17,7 @@
 - Objective lifecycle, reading state, activation rules: D-024.
 - Out-of-schedule practice, practice-only mode: D-025.
 - Parameter optimization (post-initial release; CON-001 clarification): D-026.
+- Mastery model and display: D-027.
 
 ## Planned outline
 

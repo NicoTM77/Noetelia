@@ -422,3 +422,23 @@ here; changing any of them requires a new entry below.
 - **Note for Area 4:** optimizer exists in Rust (`fsrs-rs`; Node binding) — native build for
   amd64 and arm64 required (D-010); licence BSD-3-Clause (D-007 compliant).
 - **Affects:** CON-001, FR-LE-*, `PROJECT_SCOPE.md`, `LEARNING_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
+
+### D-027 · 2026-12-08 · Mastery model and display (policy v1)
+
+- **Principle:** displays are estimates and evidence with stated basis, never claims of cognitive ability.
+- **Per objective:** current recall probability (FSRS R at now); memory durability (time until
+  R falls to 0.90); per-dimension evidence (recent attempts/successes, last date); explicit
+  *not assessed* for dimensions without representations.
+- **Understanding:** evidence from *application*-dimension representations only; objectives
+  without such representations show "understanding not assessed" (exposed via MCP for curation).
+- **Mastery levels (deterministic, versioned thresholds):** 1 *Not started* (dormant);
+  2 *Learning* (learning steps or durability < 7 d); 3 *Familiar* (≥ 7 d); 4 *Solid* (≥ 90 d and
+  ≥ 1 recall success); 5 *Mastered* (≥ 365 d, recent recall success, and application success
+  where application representations exist). Independent *at risk* flag: R below target retention
+  or repeated recent lapses.
+- **Aggregates (article/folder/discipline/path):** *coverage* (share activated) and *retention*
+  (mean current R of active objectives) reported separately, plus level distribution and
+  importance breakdown; no single blended score.
+- **Long-term development:** time series derived from the event log (server-computed; clients
+  compute current values locally).
+- **Affects:** FR-DASH-*, FR-GRAPH-005, FR-LO-*, FR-MOB-017, `LEARNING_ENGINE.md`, `UX_REQUIREMENTS.md`.
