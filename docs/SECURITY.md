@@ -206,7 +206,7 @@ Do not publish vulnerability details, proof-of-concept payloads, sensitive logs 
 | Reproducibility | Commit-derived `SOURCE_DATE_EPOCH`, pinned inputs and OCI version/commit metadata |
 | Review/licensing | Reviewer-agent review every PR; owner code-owner review for sensitive paths including workflows, contracts and auth modules; DCO sign-off CI; inbound = outbound licences, no CLA |
 
-The code-owner enforcement detail with zero general approvals is explicitly awaiting ruleset verification in D-061; tests must not assume it works before owner setup is checked. The agent App has no administration permission (D-005); Workflows read/write is owner-granted per D-064. This does not authorize agents to change repository security settings.
+Code-owner enforcement with zero general approvals is verified on `develop` (2026-12-08, evidence on issue #5; BR-15, D-078); verification on `main` follows once CODEOWNERS reaches `main` with v0.1.0 (release checklist), and tests must not assume it before then. The agent App has no administration permission (D-005); Workflows read/write is owner-granted per D-064. This does not authorize agents to change repository security settings.
 
 ## 9. ASVS 5.0.0 Level 2 verification map
 
@@ -285,4 +285,4 @@ Absolute refresh-token expiry is resolved by D-072 (no exception needed). No exc
 - **[Proposed] SEC-P6:** Approve operational key/secret lifecycle, local secret-file controls, database privileges/authentication, backend-link and at-rest/backup protection, operational-log retention and invalid-config behavior. For purge/audit reconciliation, recommend retaining opaque entity/revision identifiers in audit without dereferenceable purged payload, content excerpts or cascading deletion of audit rows; the exact referential design needs data-model review. ASVS evidence or explicit exceptions remain necessary.
 - **[Proposed] SEC-P7:** Enable, verify and publish a private vulnerability-reporting channel; until then only a confirmed private owner contact may receive details. No contact address or response SLA is invented.
 - **Reconciliation gap:** D-048 indefinitely retained audit revision references versus D-053 removal of revisions on purge needs a referential policy that preserves audit without keeping purged content. The earlier R-007 bulk-revert suggestion exceeds D-051's approved feed plus per-change revert; R-007 now reflects only approved mitigations, and any bulk endpoint still needs a separate owner decision.
-- **Verification gap:** D-061 code-owner review enforcement with zero general approvals must be checked during owner ruleset setup. Planned checks are not proof that settings have been applied.
+- **Verification gap:** D-061 code-owner review enforcement with zero general approvals is verified on `develop` (2026-12-08, issue #5) but not yet on `main`; that check belongs to the v0.1.0 release checklist, and re-verification is due once required status checks exist.
