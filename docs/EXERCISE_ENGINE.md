@@ -8,6 +8,11 @@
 
 **Blocking questions:** Q-028, Q-029 (see `OPEN_QUESTIONS.md`)
 
+## Approved inputs
+
+- Evidence dimensions per representation: D-021. Grade mapping: D-022.
+- Schemas for all types up front; implementation waves: D-028.
+
 ## Planned outline
 
 1. Common exercise envelope

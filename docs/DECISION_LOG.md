@@ -442,3 +442,16 @@ here; changing any of them requires a new entry below.
 - **Long-term development:** time series derived from the event log (server-computed; clients
   compute current values locally).
 - **Affects:** FR-DASH-*, FR-GRAPH-005, FR-LO-*, FR-MOB-017, `LEARNING_ENGINE.md`, `UX_REQUIREMENTS.md`.
+
+### D-028 · 2026-12-08 · Exercise types: schemas up front, implementation in waves
+
+- **Decision:** JSON Schemas for **all eleven** exercise types (B§6.3) are specified in `spec/`
+  in the first exercise-engine milestone. Implementation waves:
+  1. flashcard (self-assessment), single choice, multiple selection, numerical input, numerical slider;
+  2. ordering, matching, categorization, selection-based fill-in-the-blank;
+  3. image hotspot, interactive (branching) scenarios.
+- **All types:** full keyboard operation and screen-reader alternative (no drag-only
+  interaction), deterministic evaluation with per-type test vectors, explanation and remediation links.
+- **Not a deferral:** all types remain in scope; the initial-release cut is decided in Area 9
+  (provisional recommendation: waves 1–2, wave 3 immediately after).
+- **Affects:** FR-EX-001…011, NFR-ACC-*, FR-MOB-012, `EXERCISE_ENGINE.md`, `IMPLEMENTATION_ROADMAP.md`.
