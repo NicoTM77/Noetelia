@@ -1,0 +1,20 @@
+# Knowledge management
+
+> **Status:** Not started — placeholder declaring ownership. Do not implement from this document.
+
+**Owns:** Articles and sections, content format and rendering, internal links, media, folders, tags, relationships, knowledge graph, learning paths, search, export.
+
+**Requirements in scope:** FR-KB-*, FR-ORG-*, FR-GRAPH-*, FR-PATH-*, FR-SRCH-*, FR-EXP-*
+
+**Blocking questions:** Q-010, Q-011, Q-014…Q-017, Q-031, Q-053, Q-054 (see `OPEN_QUESTIONS.md`)
+
+## Planned outline
+
+1. Content format specification
+2. Sections and stable references
+3. Media
+4. Organization
+5. Relationships and graph
+6. Learning paths
+7. Search
+8. Export

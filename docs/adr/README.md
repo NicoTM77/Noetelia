@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+ADRs record **owner-approved** architecture decisions (format: lightweight Nygard/MADR style).
+Proposals are discussed in `../OPEN_QUESTIONS.md` and `../TECHNOLOGY_EVALUATION.md` first.
+
+- File name: `NNNN-short-title.md` (four digits, never reused).
+- Status values: `Accepted`, `Superseded by ADR-NNNN`, `Deprecated`. (A `Proposed` ADR may exist
+  only on a planning branch while under discussion and must not be cited as a decision.)
+- Every ADR references its `D-nnn` entry in `../DECISION_LOG.md` and affected requirement IDs.
+
+Template: [`0000-template.md`](0000-template.md).
+
+| ADR | Title | Status |
+|---|---|---|
+| — | _none yet_ | — |

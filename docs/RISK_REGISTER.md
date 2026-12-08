@@ -1,0 +1,21 @@
+# Risk register
+
+> **Status:** Draft (living). Likelihood/impact: L/M/H, assessed qualitatively by the planning agent [Proposed].
+
+| ID | Risk | L | I | Mitigation (proposed) | Related |
+|---|---|---|---|---|---|
+| R-001 | Server and mobile scheduler/evaluator diverge (floating-point, rounding, version skew). | M | H | Versioned algorithm + parameter sets recorded in every event; specified rounding; tolerance-aware test vectors; server replay as authority. | FR-MOB-014/015, T-003 |
+| R-002 | Loss or double-application of offline reviews. | M | H | Client-generated UUID event IDs, idempotent append-only ingest, explicit acknowledgement, replay-based state. | FR-MOB-009, NFR-INT-002 |
+| R-003 | Content format lock-in or migration pain over many years. | M | H | Open, text-based canonical format with published schema version; migration tooling. | FR-KB-010, Q-010 |
+| R-004 | Scope breadth (11 exercise types, graph, exports, MCP, sync) leads to shallow or inconsistent implementation by agents. | H | M | Contract-first specs, small tasks with explicit acceptance criteria, phased roadmap with owner-approved allocation. | B§22 |
+| R-005 | Unprotected branches allow unvalidated merges or direct/force pushes (by agents or by mistake). Accepted by D-001. | M | H | Merge only on all-green exact head; agent instructions; publication workflows re-validate; provenance/force-push detection job (`GIT_WORKFLOW.md` §5). Residual: bad commits can reach `develop` but not published images. | T-001, D-001 |
+| R-006 | Prompt injection through stored content returned to Axiom via MCP. | M | M | Treat returned content as data; structured outputs; least-privilege scopes; audit; revision recovery. | NFR-SEC-011 |
+| R-007 | A faulty or compromised agent corrupts large parts of the knowledge base. | M | H | Scoped credentials, optimistic concurrency, soft delete, full revision history, bulk-revert by credential/time window, backups. | T-011, Q-065 |
+| R-008 | Supply-chain compromise through dependencies or GitHub Actions. | M | H | Lockfiles, pinned action SHAs, minimal permissions, dependency and image scanning, provenance. | NFR-SEC-007, PRC-CI-010 |
+| R-009 | OIDC provider outage locks the user out of the web app. | L | M | Q-046 break-glass decision; mobile study continues offline regardless. | FR-AUTH-006 |
+| R-010 | Dependency churn over a multi-year lifetime. | H | M | Conservative stack, few dependencies, renovation policy, test coverage. | NFR-MAINT-001 |
+| R-011 | PDF export toolchain (e.g. headless browser) adds weight and attack surface. | M | M | Evaluate lighter engines (Q-054); sandbox; no remote resource loading. | FR-EXP-* |
+| R-012 | Actions budget exhausted: free plan includes $12/month compute (≈2,000 Linux minutes) for private repos; D-001 re-validation on every `develop` push roughly doubles CI cost per task; concurrent agents amplify it. When exhausted, CI stops and merges stall (merge rule requires green checks). | H | M | amd64 only (D-004); dependency/build caching; path-filtered jobs; cancel superseded PR runs; measure per-run cost early; budget alert; owner decides on spending limit or plan change if needed (Area 7). | D-001, D-004 |
+| R-013 | Mastery indicators overstate knowledge and mislead the user. | M | M | Label as estimates, show evidence and confidence, separate dimensions. | FR-ENG-005 |
+| R-014 | Backup gaps lose years of learning history. | L | H | Documented, automated, tested restore; include media; verify periodically. | NFR-BAK-001 |
+| R-015 | Task status diverges between Hermes Kanban and GitHub Issues/Milestones. | M | L | D-002: Kanban authoritative; Issues closed only via merged PRs; sync rules in `PROJECT_MANAGEMENT.md`. | T-002, D-002 |

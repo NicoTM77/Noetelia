@@ -1,0 +1,19 @@
+# Learning engine
+
+> **Status:** Not started — placeholder declaring ownership. Do not implement from this document.
+
+**Owns:** Scheduler (algorithm, parameters, versions), evidence model and mastery dimensions, lifecycle/activation, sessions, remediation data, prerequisite logic, statistics; language-independent specification.
+
+**Requirements in scope:** FR-OBJ-*, FR-ENG-*, FR-LIFE-*, FR-SES-*, FR-REM-*, FR-PATH-004/005, FR-MOB-014
+
+**Blocking questions:** Q-020…Q-031 (see `OPEN_QUESTIONS.md`)
+
+## Planned outline
+
+1. Scheduler specification
+2. Evidence and grading model
+3. Mastery estimation
+4. Lifecycle and activation
+5. Session generation
+6. Prerequisite analysis
+7. Versioning and test vectors

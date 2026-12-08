@@ -1,0 +1,50 @@
+# Instructions for development agents
+
+> **Project phase: PLANNING.** No implementation is authorized yet (CON-012). Until the owner
+> explicitly authorizes implementation, agents may only work on planning documentation when
+> assigned. This notice will be replaced when the phase changes.
+
+## 1. Authoritative sources
+
+1. `docs/README.md` — document map, status legend, identifier scheme. Start here.
+2. `docs/source/ORIGINAL_BRIEF.md` — the owner's verbatim brief. Never edit it.
+3. `docs/PROJECT_SCOPE.md` — constraints `CON-*`, including the strict **no embedded AI** rule
+   (CON-001) and the **mobile boundary** (CON-003).
+4. `docs/FUNCTIONAL_REQUIREMENTS.md`, `docs/NON_FUNCTIONAL_REQUIREMENTS.md` — requirement IDs.
+5. `docs/DECISION_LOG.md` and `docs/adr/` — approved decisions. Only *Approved* content and ADRs
+   with status *Accepted* are decisions; *[Proposed]* text is not.
+6. The specification document that owns your task's topic (see the map in `docs/README.md`).
+
+Do not duplicate specifications in code comments, issues or cards — reference IDs and documents.
+
+## 2. Rules
+
+- **Scope:** implement exactly the assigned card. Out-of-scope findings become comments or
+  proposals, not silent changes.
+- **Unresolved requirements:** if a requirement is ambiguous, marked *[Open]* or contradicts
+  another document, stop and report it (Kanban comment/block with `needs_input`). Do not invent
+  a resolution or choose between proposals.
+- **Architecture:** do not introduce new frameworks, services, data stores, protocols or
+  cross-module dependencies that are not covered by an accepted ADR.
+- **No AI in the product:** never add LLM, embedding, inference or AI-service dependencies (CON-001).
+- **No mobile code:** never add Swift, Xcode or mobile build artifacts (CON-003). Mobile needs are
+  met by API, sync, schemas and test vectors.
+- **Shared rules:** business logic lives in the shared application layer; REST and MCP handlers
+  must not bypass it (CON-009).
+- **Security:** treat external and agent-supplied content as untrusted; never commit or log
+  secrets; never weaken authentication, authorization or CI security settings.
+
+## 3. Git and pull requests
+
+Follow `docs/GIT_WORKFLOW.md` (draft; conventions pending approval):
+
+- Branch from up-to-date `origin/develop`; PR targets `develop`; never `main`.
+- Never push directly to `develop` or `main`.
+- Work in an isolated worktree per task; never touch another task's worktree or uncommitted changes.
+- Keep PRs small and scoped to one card; reference the card ID and requirement IDs in the PR body.
+
+## 4. Definition of done (summary)
+
+A task is done only when: acceptance criteria are met; required tests exist and pass locally and
+in CI; owning documentation is updated in the same PR; the PR has passed review and been merged
+per the workflow; Kanban status is updated (PRC-PM-003). Writing code alone is not done.
