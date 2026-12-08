@@ -785,3 +785,31 @@ here; changing any of them requires a new entry below.
   class and period; one-click revert creates a restoring revision and **voids** the associated
   `content_changed` events (projections replay without them; intervening reviews still count).
 - **Affects:** FR-REV-*, FR-MAINT-*, FR-MCP-*, `KNOWLEDGE_MAINTENANCE.md`, `MCP_SPECIFICATION.md`, `LEARNING_ENGINE.md`.
+
+### D-052 · 2026-12-08 · Revisioned entities
+
+- **Full snapshot revisions** (change class, reason, principal, timestamp; diffs computed for
+  display only) for: articles (title, description, TL;DR, folder, section order), sections
+  (title, summary, body incl. inline claims/citations), learning objectives (wording, answer
+  model, importance, volatility, links), exercises, sources (CSL data), learning paths,
+  relationships (creation/removal), claim metadata.
+- **Audit log only** (D-048): tags, folders (rename/merge/move), settings, tokens/devices.
+- **Learning data:** the event history is the history (D-020).
+- **Review events reference exact revisions** of objective, exercise and section (B§12.6,
+  D-030, D-032). Revisions retained indefinitely; removable only by purge (D-053).
+- **Affects:** FR-REV-*, `DATA_MODEL.md`, `KNOWLEDGE_MAINTENANCE.md`.
+
+### D-053 · 2026-12-08 · Deletion semantics
+
+- **Soft delete** for all content (timestamp, principal, reason) into a **trash**; full restore
+  including relationships; sync receives tombstones (D-032).
+- **Dependents:** confirmation and explicit reassignment as in D-013/D-014.
+- **Objectives:** `retired` = outdated knowledge, history visible in statistics; `deleted` = error
+  or duplicate, history retained but excluded from statistics.
+- **Merge duplicates:** duplicate marked `merged_into` target; target state computed by replaying
+  the union of both event histories (events unchanged; reversible).
+- **Purge:** `admin` only (interactive owner session, never agents — D-038), from trash; removes
+  content, revisions, related learning events and orphaned media; leaves an ID-only tombstone for
+  sync. Use cases: accidental sensitive data, rights issues.
+- **Trash** never auto-empties by default; optional configurable retention.
+- **Affects:** FR-REV-*, FR-MOB-*, FR-MCP-*, `DATA_MODEL.md`, `OFFLINE_SYNC_PROTOCOL.md`, `SECURITY.md`.
