@@ -1,0 +1,102 @@
+{
+  "id": "empty-math",
+  "title": "`$$` around nothing (adjacent or with a blank line between) is literal paragraph text, not a math block",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "D-081",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Before."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "$$"
+            },
+            {
+              "type": "softbreak"
+            },
+            {
+              "type": "text",
+              "value": "$$"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Between."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "$$"
+            },
+            {
+              "type": "softbreak"
+            },
+            {
+              "type": "text",
+              "value": "$$"
+            }
+          ]
+        },
+        {
+          "type": "blockquote",
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "$$"
+                },
+                {
+                  "type": "softbreak"
+                },
+                {
+                  "type": "text",
+                  "value": "$$"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "After, with $$$$ in the text."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
