@@ -199,7 +199,8 @@ timestamps; the lockfile is frozen and the base image is digest-pinned (D-058).
 
 **Recommended additional required checks (owner action, D-005).** `image.yml` reports
 `Image build and smoke test (amd64)`, `Image build and smoke test (arm64)` and `Release dry run`
-on every PR. They are not in the thirteen required checks above and are **not** configured in the
+on every PR (the architecture checks now include the vulnerability scan; `Image scan results (code
+scanning)` only uploads reports and need not be required). They are not in the thirteen required checks above and are **not** configured in the
 rulesets by this change; the owner may add them once they have reported (§2, D-008). A PR that
 changes the `Dockerfile` or the image workflows is only covered by them if they are required.
 
@@ -303,7 +304,31 @@ before and including the smoke tests and the `:dev` publication steps it shares 
   tests passed, `Publish release` was skipped. The probe was reverted before merge.
 - Unit/script tests: `scripts/release-lib.test.js`, `scripts/release-prepare.test.js` (version,
   revision comparison, changelog extraction, tag guards against a local bare repository and fake
-  `docker`/`gh`, fail-closed on an unreadable registry, dry-run vs real run, idempotent retry).
+  `docker`/`gh`, fail-closed on an unreadable registry, dry-run vs real run, idempotent retry,
+  reuse of an existing manifest: none/partial/complete, another commit, disagreeing tags,
+  unreadable registry, pretty-printed `imagetools` output).
+
+**Verification evidence, review round 1 (image scan and immutable tags).**
+
+- Scan on the PR (head `86fa810`, `Image` run 48306538890): both architectures were scanned
+  (Grype v0.122.1, DB `v6.1.10`: 312 matches in 303 packages, none fixable-critical); the gate
+  passed, both SARIF reports were uploaded as code-scanning categories `image-scan-amd64` and
+  `image-scan-arm64` (`Image scan results (code scanning)` job, `security-events: write` only
+  there; the `grype` code-scanning check reported on the PR).
+- The gate **fails closed** (probe branch `probe/t_c45eab31-scan-gate`, never merged, run 48307346589):
+  the same `image-scan` action on `docker.io/library/node:16.0.0-slim` failed the step with
+  fixable critical findings (for example `CVE-2022-37434` in zlib1g, fixed in `1:1.2.11.dfsg-1+deb10u2`),
+  and the `sarif-amd64` report artifact was still uploaded.
+- Publication path with the scan and the reuse logic (probe branch `probe/t_c45eab31-publish`, a
+  copy of `publish-dev.yml` for the throw-away package `ghcr.io/nicotm77/noetelia-probe-t-c45eab31`,
+  never merged). A first probe (run 48307735373) published, and its re-run failed in
+  `image-existing.sh` because `imagetools inspect` prints pretty-printed JSON; fixed and covered
+  by a test. Then run
+  48310525442: attempt 1 `reuse=false`, manifest `sha256:51bf7db1…` (`linux/amd64=sha256:ab221ebf…`,
+  `linux/arm64=sha256:65d8a2c1…`), provenance and SBOM attested, verified. **Attempt 2 (re-run of
+  the same commit, rebuilt images):** `reuse=true`, the same manifest `sha256:51bf7db1…` and the
+  same platform digests were read back for `:probe` and `:sha-b82a9a1d190f`, the five attestation
+  steps were skipped, `gh attestation verify` of the existing attestations passed.
 
 ## 6. Supply chain, provenance and metadata
 
