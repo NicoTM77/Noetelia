@@ -14,7 +14,7 @@
 //       Prints `same` when every image found carries org.opencontainers.image.revision == <commit>,
 //       `different` when at least one differs or none carries a revision (PRC-CI-008).
 //   node scripts/release-lib.js existing   (stdin: one `docker buildx imagetools inspect --format
-//       '{{json .Manifest}}'` JSON object per line, one per already-published immutable tag)
+//       '{{json .Manifest}}'` JSON object (pretty-printed or not) per already-published immutable tag)
 //       Prints index-digest, amd64-digest and arm64-digest (key=value) when every given tag resolves
 //       to the SAME two-platform manifest; exits 1 when they disagree or are malformed. This is how a
 //       re-run reuses what an earlier run of the same commit published instead of re-pointing the
@@ -61,6 +61,40 @@ export function compareRevisions(inspectJson, commit) {
 }
 
 const DIGEST = /^sha256:[0-9a-f]{64}$/u;
+
+/**
+ * Every top-level JSON object of a text, in order. `docker buildx imagetools inspect` prints a
+ * pretty-printed (multi-line) object, so the objects are not one per line; they are separated by
+ * tracking brace depth outside strings.
+ */
+export function parseJsonObjects(text) {
+  const objects = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (char === '\\') escaped = true;
+      else if (char === '"') inString = false;
+    } else if (char === '"') {
+      inString = true;
+    } else if (char === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (char === '}') {
+      depth -= 1;
+      if (depth < 0) throw new Error('Unbalanced JSON input');
+      if (depth === 0) objects.push(JSON.parse(text.slice(start, i + 1)));
+    } else if (depth === 0 && !/\s/u.test(char)) {
+      throw new Error(`Unexpected text outside a JSON object at position ${String(i)}`);
+    }
+  }
+  if (depth !== 0 || inString) throw new Error('Truncated JSON input');
+  return objects;
+}
 
 /** The index digest and the linux/amd64 and linux/arm64 digests of one inspected manifest. */
 export function summarizeIndex(manifest) {
@@ -150,11 +184,7 @@ function main(argv) {
       console.log(compareRevisions(readFileSync(0, 'utf8'), args[0]));
       return 0;
     case 'existing': {
-      const manifests = readFileSync(0, 'utf8')
-        .split(/\r?\n/u)
-        .filter((line) => line.trim() !== '')
-        .map((line) => JSON.parse(line));
-      const found = agreeingIndex(manifests);
+      const found = agreeingIndex(parseJsonObjects(readFileSync(0, 'utf8')));
       console.log(
         [
           `index-digest=${found.index}`,

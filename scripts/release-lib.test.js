@@ -12,6 +12,7 @@ import {
   parseVersion,
   REVISION_LABEL,
   agreeingIndex,
+  parseJsonObjects,
   summarizeIndex,
 } from './release-lib.js';
 
@@ -230,11 +231,25 @@ test('summarizeIndex/agreeingIndex: the same two-platform manifest, nothing else
   );
 });
 
+test('parseJsonObjects splits pretty-printed and compact objects, strings may hold braces', () => {
+  const tricky = { digest: sha('9'), note: 'a "quoted" } brace {', nested: { list: [{ a: 1 }] } };
+  assert.deepEqual(parseJsonObjects(''), []);
+  assert.deepEqual(parseJsonObjects(JSON.stringify(tricky, null, 2) + '\n'), [tricky]);
+  assert.deepEqual(
+    parseJsonObjects(`${JSON.stringify(tricky, null, 2)}\n${JSON.stringify(existingIndex)}\n`),
+    [tricky, existingIndex],
+  );
+  assert.throws(() => parseJsonObjects('{"a": 1'), /Truncated/u);
+  assert.throws(() => parseJsonObjects('{"a": 1}}'), /Unbalanced/u);
+  assert.throws(() => parseJsonObjects('error {"a": 1}'), /outside a JSON object/u);
+});
+
 test('CLI: existing prints the digests of the agreeing manifests and fails on a mismatch', () => {
   const run = (...manifests) =>
     spawnSync('node', [lib, 'existing'], {
       encoding: 'utf8',
-      input: manifests.map((m) => JSON.stringify(m)).join('\n') + '\n',
+      // pretty-printed like `docker buildx imagetools inspect --format '{{json .Manifest}}'`
+      input: manifests.map((m) => JSON.stringify(m, null, 2)).join('\n') + '\n',
     });
   const ok = run(existingIndex, existingIndex);
   assert.equal(ok.status, 0, ok.stderr);
@@ -260,7 +275,8 @@ function runExisting(tags, immutable, commit = commitA) {
         return `*:${tag}) echo "unauthorized: authentication required" >&2; exit 1;;`;
       }
       const image = JSON.stringify({ 'linux/amd64': platformImage(state.revision) });
-      const manifest = JSON.stringify(state.manifest);
+      // The real `imagetools inspect --format '{{json .Manifest}}'` output is pretty-printed.
+      const manifest = JSON.stringify(state.manifest, null, 2);
       return `*:${tag}) case "$*" in *.Image*) echo '${image}';; *.Manifest*) echo '${manifest}';; esac;;`;
     })
     .join('\n');
