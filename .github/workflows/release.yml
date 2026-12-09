@@ -22,7 +22,7 @@ name: Release
 
 on:
   push:
-    branches: [main, noetelia/t_c45eab31-v0.1-4-container-image-dev-publication-a]
+    branches: [main]
   workflow_dispatch:
 
 permissions: {}
