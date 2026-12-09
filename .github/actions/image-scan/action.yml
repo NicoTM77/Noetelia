@@ -1,0 +1,63 @@
+# Image vulnerability scan with Grype (D-058, PRC-CI-010; docs/CI_CD.md §6, docs/TESTING_STRATEGY.md
+# §12). Two scans of the SAME image reference, so the decision and the report are independent:
+#
+#   1. report: every finding, written as SARIF to `sarif/<arch>.sarif` and uploaded as the
+#      artifact `sarif-<arch>` (also when the next step fails). A separate job with
+#      `security-events: write` uploads it to code scanning; this action never has that permission.
+#   2. gate:   FAILS the job on any fixable finding of severity critical (`only-fixed`,
+#      `severity-cutoff: critical`). Unfixed findings never block (D-058), they are reported only.
+#
+# Call it after the smoke test and BEFORE anything is tagged: in publication jobs the image is
+# still the untagged pushed digest, so a failing scan means no tag moves (PRC-CI-006, D-058).
+# The vulnerability database is current at scan time, so the verdict for an unchanged commit can
+# change; the gate re-evaluates on every run.
+name: Scan one architecture image
+description: Grype scan of one image; SARIF artifact for code scanning, blocking on fixable critical findings.
+
+inputs:
+  source:
+    description: >-
+      Grype source, for example `docker:noetelia-smoke:amd64` (local daemon) or
+      `registry:ghcr.io/nicotm77/noetelia@sha256:...` (pushed by digest; requires a prior login).
+    required: true
+  arch:
+    description: amd64 or arm64 (names the report and the artifact)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Prepare the report directory
+      shell: bash
+      run: mkdir -p sarif
+
+    - name: Vulnerability report (SARIF, all findings)
+      id: report
+      uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      with:
+        image: ${{ inputs.source }}
+        fail-build: 'false'
+        severity-cutoff: critical
+        output-format: sarif
+        output-file: sarif/${{ inputs.arch }}.sarif
+        grype-version: v0.122.1
+
+    - name: Upload the SARIF report for the code-scanning job
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sarif-${{ inputs.arch }}
+        path: sarif/${{ inputs.arch }}.sarif
+        if-no-files-found: warn
+        retention-days: 1
+
+    - name: Gate - fail on fixable critical vulnerabilities
+      uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+      with:
+        image: ${{ inputs.source }}
+        fail-build: 'true'
+        severity-cutoff: critical
+        only-fixed: 'true'
+        output-format: table
+        output-file: gate-${{ inputs.arch }}.txt
+        grype-version: v0.122.1

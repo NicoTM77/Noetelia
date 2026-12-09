@@ -3,8 +3,10 @@
 # smoke-test both architectures, and only then publish `:dev` and the immutable `:sha-<short>` tag
 # as one multi-architecture manifest with provenance and SBOM attestations.
 #
-#   validate  ->  build + smoke test (amd64, arm64; image pushed by digest, no tag)
+#   validate  ->  build + smoke test + vulnerability scan (amd64, arm64; image pushed by digest, no
+#                 tag; a fixable critical finding fails the job)
 #             ->  publish (both passed; branch-head guard; tags; attestations; readback)
+#             (in parallel with publish: scan-results uploads the SARIF reports to code scanning)
 #
 # Pull requests never reach this workflow (PRC-CI-005). Publication uses the workflow GITHUB_TOKEN
 # with the narrowly scoped permissions below; no registry secret exists (D-009).
@@ -66,6 +68,24 @@ jobs:
           image: ${{ env.IMAGE }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+  scan-results:
+    name: Image scan results (code scanning)
+    # Uploads the SARIF reports of the blocking scans in `build` (PRC-CI-010, D-058). The only job
+    # here with `security-events: write`; it runs even when a scan failed so the findings are visible.
+    needs: [build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-scan-upload
+
   publish:
     name: Publish :dev
     # Runs only if both architecture jobs passed (D-010).
@@ -119,4 +139,7 @@ jobs:
         with:
           image: ${{ env.IMAGE }}
           tags: dev ${{ steps.meta.outputs.short }}
+          # `dev` moves with every push; the sha tag is immutable (a retry reuses its manifest).
+          immutable-tags: ${{ steps.meta.outputs.short }}
+          revision: ${{ steps.meta.outputs.revision }}
           token: ${{ github.token }}

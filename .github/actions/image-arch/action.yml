@@ -7,6 +7,9 @@
 #                  as the artifact `image-<arch>`. The tags are created by the publication job once
 #                  BOTH architectures passed (PRC-CI-005/006, D-010).
 #
+# Both modes scan the smoke-tested image for vulnerabilities (.github/actions/image-scan) before
+# anything else happens to it; a fixable critical finding fails the job.
+#
 # The calling job decides the token permissions: validation jobs get `contents: read` only; only
 # publication jobs get `packages: write` (D-058). This action never reads a secret itself.
 name: Build and smoke-test one architecture
@@ -99,6 +102,15 @@ runs:
           ref="noetelia-smoke:${ARCH}"
         fi
         bash scripts/image-smoke.sh "$ref" "$ARCH"
+
+    # Vulnerability scan of exactly what was smoke-tested. In publication jobs it runs while the
+    # image is still an untagged digest, so a fixable critical finding stops the run before any
+    # tag moves (D-058, PRC-CI-010). The SARIF reports are uploaded by a separate job.
+    - name: Vulnerability scan
+      uses: $/.github/actions/image-scan
+      with:
+        arch: ${{ inputs.arch }}
+        source: ${{ inputs.push == 'true' && format('registry:{0}@{1}', inputs.image, steps.push.outputs.digest) || format('docker:noetelia-smoke:{0}', inputs.arch) }}
 
     - name: Prepare output directory (the SBOM action does not create it)
       if: inputs.push == 'true'

@@ -131,6 +131,9 @@ test('release-prepare: a clean release passes in both modes', () => {
 test('release-prepare: problems fail a real run and only warn in a dry run', () => {
   const cases = {
     'version still 0.0.0': { p: project({ version: '0.0.0', changelog: '## 0.0.0\nx\n' }) },
+    'version 0.0.7 is below the first release': {
+      p: project({ version: '0.0.7', changelog: '## 0.0.7\nx\n' }),
+    },
     'missing changelog': { p: project() },
     'image tag exists for another commit': {
       p: project({ changelog: CHANGELOG }),

@@ -5,19 +5,21 @@
 # authorization (D-057/D-079); nothing here decides that a release is ready. On a push to `main`:
 #
 #   validate again -> prepare (version from THIS commit, tag/image/changelog guards)
-#   -> build + natively smoke-test amd64 and arm64 (pushed by digest, untagged)
+#   -> build, natively smoke-test and vulnerability-scan amd64 and arm64 (pushed by digest, untagged;
+#      a fixable critical finding fails the build and nothing is tagged)
 #   -> publish `X.Y.Z`, `latest` and `sha-<short>` as one multi-architecture manifest with provenance
 #      and SBOM attestations, then create the Git tag `vX.Y.Z` and the GitHub Release.
 #
-# A re-run for the same commit is idempotent; a push for an already released version but another
-# commit fails in `prepare` and publishes nothing (PRC-CI-008).
+# A re-run for the same commit is idempotent: the manifest that was already published for it is
+# reused (digests and release notes stay consistent), never replaced by a rebuild. A push for an
+# already released version but another commit fails in `prepare` and publishes nothing (PRC-CI-008).
 #
 # `workflow_dispatch` is a DRY RUN: it runs every check and both native builds and smoke tests but
 # never pushes, tags or releases, whatever ref it is started on. Publication requires the event
 # `push` on `refs/heads/main`.
 #
-# NOT implemented yet (docs/CI_CD.md §5): closing the version milestone, the automated
-# main -> develop back-merge PR, and the image vulnerability scan that blocks publication (D-058).
+# NOT implemented yet (docs/CI_CD.md §5): closing the version milestone and the automated
+# main -> develop back-merge PR.
 name: Release
 
 on:
@@ -120,6 +122,25 @@ jobs:
           image: ${{ env.IMAGE }}
           token: ${{ secrets.GITHUB_TOKEN }}
 
+  scan-results:
+    name: Image scan results (code scanning)
+    # Uploads the SARIF reports of the blocking scans in `build` (PRC-CI-010, D-058) for a real
+    # release only; a dry run (workflow_dispatch) keeps its reports as artifacts. The only job here
+    # with `security-events: write`; it runs even when a scan failed so the findings are visible.
+    needs: [prepare, build]
+    if: ${{ !cancelled() && needs.prepare.outputs.publish == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-scan-upload
+
   publish:
     name: Publish release
     # Only for a real release, and only if both architecture jobs passed (D-010).
@@ -176,6 +197,10 @@ jobs:
         with:
           image: ${{ env.IMAGE }}
           tags: ${{ needs.prepare.outputs.version }} latest ${{ needs.prepare.outputs.short }}
+          # X.Y.Z and sha-<short> are immutable; `latest` moves. A retry of the same commit reuses the
+          # manifest that already exists, so the release notes below never list stale digests.
+          immutable-tags: ${{ needs.prepare.outputs.version }} ${{ needs.prepare.outputs.short }}
+          revision: ${{ needs.prepare.outputs.revision }}
           token: ${{ github.token }}
 
       # The Git tag is created by the release itself, at exactly this commit. Immutable releases

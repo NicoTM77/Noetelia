@@ -40,9 +40,13 @@ revision="$(value revision)"
 short="$(value short)"
 echo "version=${version} revision=${revision} dry_run=${dry_run}"
 
-if [ "$version" = "0.0.0" ]; then
-  problem "package.json still has version 0.0.0; the release-preparation PR must set the released version (D-057)"
-fi
+# The first release is 0.1.0 (D-057): anything below it (0.0.x, including the 0.0.0 placeholder) is
+# not a released version.
+case "$version" in
+  0.0.*)
+    problem "package.json has version ${version}, below the first release 0.1.0; the release-preparation PR must set the released version (D-057)"
+    ;;
+esac
 
 state=0
 tag_state="$(bash scripts/git-tag-guard.sh "v${version}" "$revision")" || state=$?

@@ -1,6 +1,7 @@
 # Container image validation for pull requests (docs/CI_CD.md §2.1, §3; PRC-CI-002/005, D-010).
-# Builds the image natively for linux/amd64 and linux/arm64 and smoke-tests each. PUBLISHES NOTHING:
-# no job here has `packages: write`, registry login or any secret (PRC-CI-005, D-058, D-063).
+# Builds the image natively for linux/amd64 and linux/arm64, smoke-tests and vulnerability-scans each
+# (fixable critical findings fail the check; reports go to code scanning). PUBLISHES NOTHING: no job
+# here has `packages: write`, registry login or any secret (PRC-CI-005, D-058, D-063).
 # Publication runs only from publish-dev.yml (push to develop) and release.yml (push to main).
 #
 # The job `name:` values are check names that the owner may add to the required checks
@@ -19,6 +20,7 @@ concurrency:
 
 jobs:
   image:
+    # The check name is kept (it is the one the owner may require); it now includes the scan.
     name: Image build and smoke test (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -42,6 +44,27 @@ jobs:
         with:
           arch: ${{ matrix.arch }}
           push: 'false'
+
+  scan-results:
+    name: Image scan results (code scanning)
+    # Uploads the SARIF reports of the scans above (PRC-CI-010, D-058). The only job of this
+    # workflow with `security-events: write`; it handles nothing but the report artifacts. Skipped for
+    # pull requests that do not get a write token (forks, Dependabot): the blocking scan still runs.
+    needs: [image]
+    if: >-
+      ${{ !cancelled() && github.actor != 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-scan-upload
 
   release-dry-run:
     name: Release dry run

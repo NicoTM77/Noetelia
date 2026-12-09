@@ -6,8 +6,9 @@
 # CI builds each architecture natively on its own runner, so nothing here may assume one.
 #
 # Build:  docker build -t noetelia .
-# CI and release builds also pass VERSION, REVISION and CREATED (scripts/image-build-args.sh) so
-# that the OCI labels carry the application version and the source commit (PRC-CI-010).
+# CI and release builds also pass VERSION, REVISION and CREATED (derived from the commit by
+# `node scripts/release-lib.js meta`) so that the OCI labels carry the application version and the
+# source commit (PRC-CI-010).
 #
 # The base is the multi-architecture index digest. Update tag, digest and the base labels below
 # together (bot PR flow). The tag is kept for readability and update tooling; the digest is

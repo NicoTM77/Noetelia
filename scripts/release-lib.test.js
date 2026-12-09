@@ -11,9 +11,12 @@ import {
   compareRevisions,
   parseVersion,
   REVISION_LABEL,
+  agreeingIndex,
+  summarizeIndex,
 } from './release-lib.js';
 
 const lib = resolve(import.meta.dirname, 'release-lib.js');
+const existingScript = resolve(import.meta.dirname, 'image-existing.sh');
 const tagGuard = resolve(import.meta.dirname, 'image-tag-guard.sh');
 const headGuard = resolve(import.meta.dirname, 'branch-head-guard.sh');
 const commitA = 'a'.repeat(40);
@@ -176,6 +179,143 @@ test('image-tag-guard: an unreadable registry is never treated as absent', () =>
   assert.equal(network.status, 2);
 });
 
+// --- reuse of an existing publication of the same commit (PRC-CI-008, D-058) -------------------
+
+const sha = (char) => `sha256:${char.repeat(64)}`;
+const indexOf = (indexDigest, amd64, arm64) => ({
+  mediaType: 'application/vnd.oci.image.index.v1+json',
+  digest: indexDigest,
+  manifests: [
+    { digest: amd64, platform: { os: 'linux', architecture: 'amd64' } },
+    { digest: arm64, platform: { os: 'linux', architecture: 'arm64' } },
+  ],
+});
+const existingIndex = indexOf(sha('1'), sha('2'), sha('3'));
+
+test('summarizeIndex/agreeingIndex: the same two-platform manifest, nothing else', () => {
+  assert.deepEqual(summarizeIndex(existingIndex), {
+    index: sha('1'),
+    amd64: sha('2'),
+    arm64: sha('3'),
+  });
+  // attestation manifests (unknown/unknown) inside an index are not images
+  const withAttestation = {
+    ...existingIndex,
+    manifests: [
+      ...existingIndex.manifests,
+      { digest: sha('4'), platform: { os: 'unknown', architecture: 'unknown' } },
+    ],
+  };
+  assert.equal(summarizeIndex(withAttestation).amd64, sha('2'));
+  assert.deepEqual(agreeingIndex([existingIndex, withAttestation]), summarizeIndex(existingIndex));
+
+  assert.throws(() => agreeingIndex([]), /No manifest/u);
+  assert.throws(() => summarizeIndex({ digest: 'nope' }), /sha256 digest/u);
+  assert.throws(
+    () => summarizeIndex({ ...existingIndex, manifests: existingIndex.manifests.slice(0, 1) }),
+    /exactly linux\/amd64 and linux\/arm64/u,
+  );
+  assert.throws(
+    () =>
+      summarizeIndex({
+        ...existingIndex,
+        manifests: [...existingIndex.manifests, ...existingIndex.manifests],
+      }),
+    /Duplicate platform/u,
+  );
+  // two tags of the same commit that resolve to different builds must never be merged silently
+  assert.throws(
+    () => agreeingIndex([existingIndex, indexOf(sha('5'), sha('6'), sha('7'))]),
+    /disagree/u,
+  );
+});
+
+test('CLI: existing prints the digests of the agreeing manifests and fails on a mismatch', () => {
+  const run = (...manifests) =>
+    spawnSync('node', [lib, 'existing'], {
+      encoding: 'utf8',
+      input: manifests.map((m) => JSON.stringify(m)).join('\n') + '\n',
+    });
+  const ok = run(existingIndex, existingIndex);
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.equal(
+    ok.stdout.trim(),
+    [`index-digest=${sha('1')}`, `amd64-digest=${sha('2')}`, `arm64-digest=${sha('3')}`].join('\n'),
+  );
+  assert.equal(run(existingIndex, indexOf(sha('5'), sha('6'), sha('7'))).status, 1);
+  assert.equal(spawnSync('node', [lib, 'existing'], { encoding: 'utf8', input: '' }).status, 1);
+});
+
+/**
+ * Fake `docker buildx imagetools inspect` for image-existing.sh. `tags` maps a tag to
+ * 'absent', 'error', or { revision, manifest } (the manifest an inspect of that tag returns).
+ */
+function runExisting(tags, immutable, commit = commitA) {
+  const cases = Object.entries(tags)
+    .map(([tag, state]) => {
+      if (state === 'absent') {
+        return `*:${tag}) echo "ERROR: not found" >&2; exit 1;;`;
+      }
+      if (state === 'error') {
+        return `*:${tag}) echo "unauthorized: authentication required" >&2; exit 1;;`;
+      }
+      const image = JSON.stringify({ 'linux/amd64': platformImage(state.revision) });
+      const manifest = JSON.stringify(state.manifest);
+      return `*:${tag}) case "$*" in *.Image*) echo '${image}';; *.Manifest*) echo '${manifest}';; esac;;`;
+    })
+    .join('\n');
+  const body = `ref=""\nfor a in "$@"; do case "$a" in ghcr.io/*) ref="$a";; esac; done\ncase "$ref" in\n${cases}\nesac`;
+  const bin = fakeBin('docker', body);
+  return spawnSync('bash', [existingScript, 'ghcr.io/x/y', commit, ...immutable], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+  });
+}
+
+test('image-existing: nothing published yet -> publish the new build', () => {
+  const result = runExisting({ 'sha-aaa': 'absent', '1.0.0': 'absent' }, ['sha-aaa', '1.0.0']);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), 'reuse=false');
+});
+
+test('image-existing: an existing tag of this commit is reused, never rebuilt (retry)', () => {
+  const same = { revision: commitA, manifest: existingIndex };
+  const both = runExisting({ 'sha-aaa': same, '1.0.0': same }, ['sha-aaa', '1.0.0']);
+  assert.equal(both.status, 0, both.stderr);
+  assert.equal(
+    both.stdout.trim(),
+    [
+      'reuse=true',
+      `index-digest=${sha('1')}`,
+      `amd64-digest=${sha('2')}`,
+      `arm64-digest=${sha('3')}`,
+    ].join('\n'),
+  );
+  // A partial earlier run (one immutable tag created, the other not) still reuses its manifest.
+  const partial = runExisting({ 'sha-aaa': same, '1.0.0': 'absent' }, ['sha-aaa', '1.0.0']);
+  assert.equal(partial.status, 0, partial.stderr);
+  assert.match(partial.stdout, /^reuse=true\n/u);
+  assert.match(partial.stdout, new RegExp(`index-digest=${sha('1')}`, 'u'));
+});
+
+test('image-existing: fails closed on another commit, disagreeing tags and an unreadable registry', () => {
+  const same = { revision: commitA, manifest: existingIndex };
+  const other = { revision: commitB, manifest: existingIndex };
+  const rebuilt = { revision: commitA, manifest: indexOf(sha('5'), sha('6'), sha('7')) };
+
+  const different = runExisting({ 'sha-aaa': same, '1.0.0': other }, ['sha-aaa', '1.0.0']);
+  assert.equal(different.status, 1);
+  assert.match(different.stderr, /different commit/u);
+
+  const disagree = runExisting({ 'sha-aaa': same, '1.0.0': rebuilt }, ['sha-aaa', '1.0.0']);
+  assert.equal(disagree.status, 1);
+  assert.match(disagree.stderr, /disagree/u);
+
+  const unreadable = runExisting({ 'sha-aaa': 'error', '1.0.0': 'absent' }, ['sha-aaa', '1.0.0']);
+  assert.equal(unreadable.status, 2);
+  assert.doesNotMatch(unreadable.stdout, /reuse=false/u);
+});
+
 test('branch-head-guard: only the current head may publish', () => {
   const run = (head, sha = commitA) => {
     const bin = fakeBin('gh', `echo ${head}`);
@@ -192,7 +332,12 @@ test('branch-head-guard: only the current head may publish', () => {
 });
 
 test('image-smoke and the guards are shell-syntax valid', () => {
-  for (const script of ['image-smoke.sh', 'image-tag-guard.sh', 'branch-head-guard.sh']) {
+  for (const script of [
+    'image-smoke.sh',
+    'image-tag-guard.sh',
+    'image-existing.sh',
+    'branch-head-guard.sh',
+  ]) {
     const result = spawnSync('bash', ['-n', resolve(import.meta.dirname, script)], {
       encoding: 'utf8',
     });

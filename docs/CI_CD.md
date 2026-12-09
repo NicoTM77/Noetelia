@@ -100,8 +100,8 @@ accept commits of an open PR (fix their sign-off instead). Verified with
 fails on an unusable commit range, and the licence check fails on unparsable or missing licence
 data. Evidence that each gate actually blocks is recorded in the PR of card v0.1-2.
 
-**Not yet implemented (later cards, unchanged requirements):** image vulnerability scan with
-upload to code scanning and the milestone and back-merge automation of §5;
+**Not yet implemented (later cards, unchanged requirements):** the milestone and back-merge
+automation of §5 (the image vulnerability scan is implemented, §2.2);
 accessibility automation with axe (D-067; no UI yet); contract breaking-change diff (D-059; the
 contract and vector tests already run in `Unit tests`). Keep the check names above stable when
 adding them; new gates get new names and are added to the rulesets explicitly.
@@ -117,16 +117,18 @@ never emulated (D-010).
 
 | Workflow | Trigger | Does | Publishes |
 |---|---|---|---|
-| `image.yml` (`Image`) | `pull_request` to `develop`/`main` | Per architecture: build the image into the local daemon and smoke-test it. `Release dry run`: runs `scripts/release-prepare.sh` with `DRY_RUN=true` | **Nothing.** No job has `packages: write`, no registry login for writing, no secret (PRC-CI-005) |
-| `publish-dev.yml` (`Publish dev image`) | `push` to `develop` | `validate-ci` and `validate-policy` (the reusable `ci.yml`/`policy.yml` again) → `build` (per architecture: push **by digest, untagged**, pull the pushed bytes back, smoke-test them, SBOM) → `publish` (guards, manifest, tags, attestations, readback) | `:dev` and `:sha-<12 hex>`, only after both architectures passed |
-| `release.yml` (`Release`) | `push` to `main`; `workflow_dispatch` = dry run | `validate-*` → `prepare` (version from the commit, tag/image/changelog guards) → `build` (as above) → `publish` (guards, manifest `X.Y.Z` + `latest` + `sha-…`, attestations, Git tag and GitHub Release with digests) | Only for the event `push` on `refs/heads/main` (RELEASE_MANAGEMENT.md §2) |
+| `image.yml` (`Image`) | `pull_request` to `develop`/`main` | Per architecture: build the image into the local daemon, smoke-test it and scan it for vulnerabilities. `Image scan results (code scanning)`: uploads the SARIF reports. `Release dry run`: runs `scripts/release-prepare.sh` with `DRY_RUN=true` | **Nothing.** No job has `packages: write`, no registry login for writing, no secret (PRC-CI-005) |
+| `publish-dev.yml` (`Publish dev image`) | `push` to `develop` | `validate-ci` and `validate-policy` (the reusable `ci.yml`/`policy.yml` again) → `build` (per architecture: push **by digest, untagged**, pull the pushed bytes back, smoke-test them, **scan them**, SBOM) → `publish` (guards, reuse check, manifest, tags, attestations, readback); `scan-results` uploads the SARIF reports | `:dev` and `:sha-<12 hex>`, only after both architectures passed smoke test **and** scan |
+| `release.yml` (`Release`) | `push` to `main`; `workflow_dispatch` = dry run | `validate-*` → `prepare` (version from the commit, tag/image/changelog guards) → `build` (as above, incl. scan) → `publish` (guards, reuse check, manifest `X.Y.Z` + `latest` + `sha-…`, attestations, Git tag and GitHub Release with digests); `scan-results` (real release only) | Only for the event `push` on `refs/heads/main` (RELEASE_MANAGEMENT.md §2) |
 
-Composite actions (`.github/actions/`): `image-arch` (build + smoke test of one architecture, push by
-digest and SBOM only when asked to), `image-publish` (combine, tag, read back, attest, verify) and
-the existing `setup`. The permissions come from the calling job: only the `build`/`publish` jobs of
-the two publication workflows have `packages: write`; `id-token: write` and `attestations: write`
-are held by the `publish` jobs alone; `release.yml`'s `publish` job additionally has
-`contents: write` for the tag and release. Publication uses the workflow `GITHUB_TOKEN`; no registry
+Composite actions (`.github/actions/`): `image-arch` (build, smoke test and scan of one
+architecture; push by digest and SBOM only when asked to), `image-scan` (the Grype scan),
+`image-scan-upload` (SARIF to code scanning), `image-publish` (reuse check, combine, tag, read back,
+attest, verify) and the existing `setup`. The permissions come from the calling job: only the
+`build`/`publish` jobs of the two publication workflows have `packages: write`; `id-token: write`
+and `attestations: write` are held by the `publish` jobs alone; `security-events: write` is held
+by the `scan-results` jobs alone (they only handle the SARIF artifacts); `release.yml`'s `publish`
+job additionally has `contents: write` for the tag and release. Publication uses the workflow `GITHUB_TOKEN`; no registry
 secret exists (D-009). `ci.yml` and `policy.yml` gained a `workflow_call` trigger (and a group
 prefix in their `concurrency` so that a caller never shares a group with them); their jobs, check
 names and permissions are unchanged. In a called run `github.event_name` is the caller's (`push`),
@@ -139,21 +141,52 @@ capabilities dropped, `no-new-privileges`), applies its migrations and answers `
 `/health/ready` (`"status":"ready"`, migrations `current`), OCI revision/version labels are present
 (D-010, NFR-DEP-001). A failure of either architecture fails the run before any tag exists.
 
+**Image vulnerability scan (`.github/actions/image-scan`; PRC-CI-010, D-058; TESTING_STRATEGY §12).**
+Each architecture's smoke-tested image is scanned with Grype (`anchore/scan-action`, SHA-pinned,
+Grype version pinned to `v0.122.1`) **in the `build` job, directly after the smoke test**: on pull
+requests the local image, in publication jobs the pushed **untagged** digest. A run that fails the
+scan therefore never reaches `publish`, so no tag (`:dev`, `X.Y.Z`, `latest`, `sha-…`) moves. Two
+scans of the same reference: a *report* (all findings, SARIF, uploaded as artifact `sarif-<arch>`
+even if the gate fails) and the *gate*, which **fails on any fixable critical finding**
+(`only-fixed`, `severity-cutoff: critical`, D-058); unfixed or lower-severity findings never block,
+they are visible in code scanning. The `scan-results` job (`image-scan-upload`) uploads the reports
+to code scanning with categories `image-scan-amd64`/`image-scan-arm64`; it is the only job with
+`security-events: write`, it runs even when the gate failed, and on pull requests it is skipped for
+forks and Dependabot (read-only token; the gate still runs). The vulnerability database is current
+at scan time, so the verdict can change for an unchanged commit (the same property as
+`pnpm audit`); a base-image update (or an accepted risk decided by the owner) clears it.
+
+**Immutable tags on re-runs (`scripts/image-existing.sh`, PRC-CI-008, D-058).** A rebuild of the
+same commit produces new digests, so the publish step first looks at the immutable tags
+(`sha-<short>`; for a release also `X.Y.Z`). None exists: the new build is published. At least one
+exists for this commit: its manifest is **reused** — nothing is re-pointed; the other tags (the
+moving `dev`/`latest`, or an immutable tag a partial earlier run did not reach) are added to that
+same manifest, the readback checks that every tag resolves to it, no new attestations are created,
+and the existing ones are verified (`gh attestation verify`). A tag for another commit, two
+immutable tags that resolve to different manifests, or an unreadable registry fail the run. The
+release notes therefore always record the digests the tags point to. Limit: a manifest whose earlier
+run was interrupted before it was attested fails the verification and needs the owner (delete that
+version in GHCR and re-run); it is never attested with an unrelated build.
+
 **Publication order and guards (`publish-dev.yml`).**
 
 1. Both `build` jobs pushed their image by digest (untagged) and passed the smoke test on exactly the
    pulled-back bytes. An untagged digest is not referenced by any tag; if one architecture fails,
-   the digest of the other is simply orphaned and no tag exists or moves (D-010).
+   the digest of the other is simply orphaned and no tag exists or moves (D-010). Each architecture
+   also passed the vulnerability scan on that same untagged digest (below): a fixable critical
+   finding fails the `build` job and `publish` never starts.
 2. `scripts/image-tag-guard.sh` (`:sha-<short>` may only be free or already belong to this commit,
    PRC-CI-008) and `scripts/branch-head-guard.sh develop <sha>` (this commit is still the head of
    `develop`, PRC-CI-007) run immediately before the manifest is created. Together with the
    per-branch `concurrency` group `publish-dev` (`cancel-in-progress: true`), an older run can never
    overwrite a newer `:dev`.
-3. `docker buildx imagetools create` combines the two tested images into one manifest and tags it
-   `:dev` and `:sha-<short>`; the tags are read back and must list exactly `linux/amd64` and
-   `linux/arm64` with the tested digests.
+3. `scripts/image-existing.sh` decides between publishing the new build and reusing the manifest an
+   earlier run of this commit published (below). `docker buildx imagetools create` combines the two
+   tested images into one manifest and tags it `:dev` and `:sha-<short>`; the tags are read back and
+   must list exactly `linux/amd64` and `linux/arm64` with the tested digests.
 4. `actions/attest-build-provenance` attaches SLSA provenance to the manifest and to each
-   architecture image; `actions/attest-sbom` attaches the SPDX SBOM (generated by
+   architecture image; `actions/attest` (`sbom-path`, the successor of the deprecated
+   `actions/attest-sbom`) attaches the SPDX SBOM (generated by
    `anchore/sbom-action` per architecture) to each architecture image; all with
    `push-to-registry`. `gh attestation verify` reads each attestation back in the same job
    (D-058, PRC-CI-010). The same steps are used by the release.
@@ -218,14 +251,15 @@ decision, release-preparation PR) and the release PR merge are human actions. Lo
 1. **Validate again:** the reusable `ci.yml` and `policy.yml` run on the released commit; nothing
    below starts if either fails (PRC-CI-006).
 2. **Prepare** (`scripts/release-prepare.sh`, also run as the PR check `Release dry run`): the version
-   is read from `package.json` of the checked-out commit (PRC-CI-009), must be plain `X.Y.Z` and not
-   `0.0.0`; the Git tag `vX.Y.Z` (`scripts/git-tag-guard.sh`) and the image tag `X.Y.Z`
+   is read from `package.json` of the checked-out commit (PRC-CI-009), must be plain `X.Y.Z` and at
+   least `0.1.0` (`0.0.x` is rejected); the Git tag `vX.Y.Z` (`scripts/git-tag-guard.sh`) and the image tag `X.Y.Z`
    (`scripts/image-tag-guard.sh`, compares `org.opencontainers.image.revision` of every image in the
    tag with the commit) must be absent or already belong to this commit; the changelog needs a
    section for the version. Any other state, **including a registry or tag listing that cannot be
    read**, fails the run and publishes nothing (PRC-CI-008).
-3. **Build** both architectures natively, push by digest, smoke-test the pulled-back bytes (as for
-   `:dev`, §2.2).
+3. **Build** both architectures natively, push by digest, smoke-test the pulled-back bytes and scan
+   them for vulnerabilities (as for `:dev`, §2.2); a fixable critical finding stops the release
+   before any tag exists.
 4. **Publish** (`publish` job, only if both builds passed and the event is `push` on
    `refs/heads/main`): guards again immediately before (Git tag, `X.Y.Z`, `sha-<short>`, still the
    head of `main`), then one manifest tagged `X.Y.Z`, `latest` and `sha-<short>`, read back,
@@ -233,9 +267,11 @@ decision, release-preparation PR) and the release PR merge are human actions. Lo
    architecture image) and verified with `gh attestation verify`. The Git tag `vX.Y.Z` is created by
    `gh release create --target <commit>` together with the GitHub Release, whose notes are the
    changelog section plus the image digests (D-058). Immutable releases (S-13) then lock tag and assets.
-5. **Re-run:** if the image tags already belong to this commit the guards pass; the manifest is
-   created again from the new build (same commit, same labels), and an existing GitHub Release is
-   only checked against the tag. A push for an already released version with another commit fails in
+5. **Re-run:** if `X.Y.Z` or `sha-<short>` already belong to this commit the guards pass and the
+   **existing manifest is reused** (§2.2, `scripts/image-existing.sh`): `latest` and any missing tag
+   are pointed at it, the existing attestations are verified, and the release notes record the
+   digests the tags point to; the new build is not published. An existing GitHub Release is only
+   checked against the tag. A push for an already released version with another commit fails in
    step 2.
 
 `workflow_dispatch` runs the same workflow as a **dry run on any ref**: steps 1–3 run, `publish` is
@@ -243,8 +279,10 @@ skipped, the builds do not push and nothing is tagged or released, because publi
 event `push` on `refs/heads/main` (decided in the `prepare` job, not by an input).
 
 **Not implemented in this skeleton (unchanged requirements, §5 step 4):** closing the version
-milestone, opening the `main` → `develop` back-merge PR (D-079: created by the agent GitHub App) and
-the blocking image vulnerability scan (D-058). The publication path for `main` itself (tags
+milestone and opening the `main` → `develop` back-merge PR (D-079: created by the agent GitHub App).
+**Base-image updates:** no bot configuration for the digest-pinned base image exists yet (D-058
+says bot PRs); the `Dockerfile` base `FROM` digest and its `org.opencontainers.image.base.*`
+labels must be updated together by hand until it does. The publication path for `main` itself (tags
 `X.Y.Z`/`latest`, GitHub Release creation) can only run for the real release (v0.1.0); everything
 before and including the smoke tests and the `:dev` publication steps it shares was exercised (below).
 
@@ -270,7 +308,7 @@ before and including the smoke tests and the `:dev` publication steps it shares 
 ## 6. Supply chain, provenance and metadata
 
 - **[Approved, D-058; PRC-CI-010, NFR-SEC-007]** Attach GitHub artifact attestations to published images, providing SLSA build provenance and SBOM; no separate signing-key management. Verify with `gh attestation verify`.
-- **[Approved, D-058]** Scan image vulnerabilities with an implementation-selected, SHA-pinned tool; block publication on fixable critical findings and upload scan results to code scanning. Run `pnpm audit`, dependency review on PRs, and the dependency license check.
+- **[Approved, D-058; implemented in card v0.1-4, §2.2]** Scan image vulnerabilities with an implementation-selected, SHA-pinned tool (Grype); block publication on fixable critical findings and upload scan results to code scanning. Run `pnpm audit`, dependency review on PRs, and the dependency license check.
 - **[Approved, D-058]** Use digest-pinned base images, updated by bot PRs; frozen pnpm lockfile; set `SOURCE_DATE_EPOCH` from the commit for reproducible builds.
 - **[Established, PRC-CI-010]** Container metadata uses OCI labels including application version and source commit/revision. Published artifacts and release notes must retain commit/version traceability.
 - **[Approved, D-007/D-045]** Shipped components and served client components use the dependency license policy: permissive licenses and MPL-2.0 are allowed; other listed copyleft/source-available licenses require an approved ADR. `citeproc` is allow-listed under AGPL-3.0-or-later with ADR-0005. Development-only tools not distributed are unrestricted. Contract artifacts in Apache-2.0 `spec/` must not include third-party material preventing permissive licensing. CI enforces the policy.

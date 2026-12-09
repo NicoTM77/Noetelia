@@ -13,6 +13,12 @@
 //       --format '{{json .Image}}'` output)
 //       Prints `same` when every image found carries org.opencontainers.image.revision == <commit>,
 //       `different` when at least one differs or none carries a revision (PRC-CI-008).
+//   node scripts/release-lib.js existing   (stdin: one `docker buildx imagetools inspect --format
+//       '{{json .Manifest}}'` JSON object per line, one per already-published immutable tag)
+//       Prints index-digest, amd64-digest and arm64-digest (key=value) when every given tag resolves
+//       to the SAME two-platform manifest; exits 1 when they disagree or are malformed. This is how a
+//       re-run reuses what an earlier run of the same commit published instead of re-pointing the
+//       immutable tags to a new build (PRC-CI-008, D-058).
 //   node scripts/release-lib.js changelog <version> [file]
 //       Prints the body of the `## [X.Y.Z]` / `## X.Y.Z` section of the changelog (default
 //       CHANGELOG.md); exits 1 when it is missing or empty (D-057: release notes come from it).
@@ -52,6 +58,49 @@ export function compareRevisions(inspectJson, commit) {
   return revisions.length > 0 && revisions.every((revision) => revision === commit)
     ? 'same'
     : 'different';
+}
+
+const DIGEST = /^sha256:[0-9a-f]{64}$/u;
+
+/** The index digest and the linux/amd64 and linux/arm64 digests of one inspected manifest. */
+export function summarizeIndex(manifest) {
+  if (manifest === null || typeof manifest !== 'object' || !DIGEST.test(manifest.digest ?? '')) {
+    throw new Error('Not a manifest with a sha256 digest');
+  }
+  const platforms = {};
+  for (const entry of manifest.manifests ?? []) {
+    const platform = entry?.platform;
+    // Attestation manifests inside an index have the platform unknown/unknown: not an image.
+    if (!platform || platform.os === 'unknown') continue;
+    const key = `${platform.os}/${platform.architecture}`;
+    if (key in platforms) throw new Error(`Duplicate platform ${key} in the manifest`);
+    if (!DIGEST.test(entry.digest ?? '')) throw new Error(`Invalid digest for ${key}`);
+    platforms[key] = entry.digest;
+  }
+  const keys = Object.keys(platforms).sort();
+  if (keys.join(' ') !== 'linux/amd64 linux/arm64') {
+    throw new Error(
+      `Expected exactly linux/amd64 and linux/arm64, found: ${keys.join(', ') || 'none'}`,
+    );
+  }
+  return {
+    index: manifest.digest,
+    amd64: platforms['linux/amd64'],
+    arm64: platforms['linux/arm64'],
+  };
+}
+
+/** All manifests must be the same index; returns its summary (throws on a mismatch or no input). */
+export function agreeingIndex(manifests) {
+  if (manifests.length === 0) throw new Error('No manifest given');
+  const summaries = manifests.map((manifest) => summarizeIndex(manifest));
+  const [first] = summaries;
+  for (const other of summaries) {
+    if (other.index !== first.index || other.amd64 !== first.amd64 || other.arm64 !== first.arm64) {
+      throw new Error(`The immutable tags disagree (${first.index} vs ${other.index})`);
+    }
+  }
+  return first;
 }
 
 export function changelogSection(text, version) {
@@ -100,13 +149,28 @@ function main(argv) {
         throw new Error('usage: release-lib.js revisions <commit> < inspect.json');
       console.log(compareRevisions(readFileSync(0, 'utf8'), args[0]));
       return 0;
+    case 'existing': {
+      const manifests = readFileSync(0, 'utf8')
+        .split(/\r?\n/u)
+        .filter((line) => line.trim() !== '')
+        .map((line) => JSON.parse(line));
+      const found = agreeingIndex(manifests);
+      console.log(
+        [
+          `index-digest=${found.index}`,
+          `amd64-digest=${found.amd64}`,
+          `arm64-digest=${found.arm64}`,
+        ].join('\n'),
+      );
+      return 0;
+    }
     case 'changelog':
       if (args.length < 1) throw new Error('usage: release-lib.js changelog <version> [file]');
       console.log(changelogSection(readFileSync(args[1] ?? 'CHANGELOG.md', 'utf8'), args[0]));
       return 0;
     default:
       throw new Error(
-        'usage: release-lib.js meta | revisions <commit> | changelog <version> [file]',
+        'usage: release-lib.js meta | revisions <commit> | existing | changelog <version> [file]',
       );
   }
 }
