@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 
-import { sql } from 'kysely';
+import { sql, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { AuthConfig } from '../config.ts';
-import type { Db } from '../db/database.ts';
+import type { DatabaseSchema, Db } from '../db/database.ts';
 import type { ValidationItem } from '../http/problem.ts';
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.ts';
 import { checkPasswordPolicy } from './policy.ts';
@@ -77,10 +77,27 @@ export type IssueLinkOutcome =
   | { readonly kind: 'not_set_up' }
   | { readonly kind: 'username_conflict'; readonly existing: string };
 
+/** Test-only seam (never set in production): runs between password verification and commit. */
+export interface AuthServiceHooks {
+  readonly afterPasswordVerified?: (operation: 'login' | 'change_password') => Promise<void>;
+}
+
 export interface AuthServiceDeps {
   readonly db: Db;
   readonly config: AuthConfig;
   readonly clock: Clock;
+  readonly hooks?: AuthServiceHooks;
+}
+
+/** Reads the owner's current password hash under a row lock (serializes against recovery/change). */
+async function lockPasswordHash(trx: Transaction<DatabaseSchema>, userId: string) {
+  const row = await trx
+    .selectFrom('app_user')
+    .select('password_hash')
+    .where('id', '=', userId)
+    .forUpdate()
+    .executeTakeFirst();
+  return row?.password_hash ?? null;
 }
 
 export function normalizeUsername(raw: string): string {
@@ -92,11 +109,13 @@ export class AuthService {
   private readonly db: Db;
   private readonly config: AuthConfig;
   private readonly clock: Clock;
+  private readonly hooks: AuthServiceHooks;
 
   constructor(deps: AuthServiceDeps) {
     this.db = deps.db;
     this.config = deps.config;
     this.clock = deps.clock;
+    this.hooks = deps.hooks ?? {};
     this.throttle = new LoginThrottle(deps.db, deps.config.throttle, deps.clock);
   }
 
@@ -151,16 +170,33 @@ export class AuthService {
       return { kind: 'invalid_credentials' };
     }
 
-    await this.throttle.succeed(decision.charge);
+    await this.hooks.afterPasswordVerified?.('login');
     const upgraded = needsRehash(storedHash) ? await hashPassword(password) : undefined;
     const now = this.clock();
-    return this.db.transaction().execute(async (trx) => {
+    const outcome = await this.db.transaction().execute(async (trx): Promise<LoginOutcome> => {
+      // The password was verified outside this transaction. A recovery or password change may
+      // have committed meanwhile and revoked every session; a session created now would outlive
+      // it. Lock the row and only proceed if the verified hash is still the current one.
+      const current = await lockPasswordHash(trx, user.id);
+      if (current !== storedHash) {
+        await appendAudit(trx, now, {
+          action: 'auth.login.failed',
+          entityType: 'user',
+          entityId: user.id,
+          metadata: {
+            reason: 'credentials_changed',
+            source_address: context.sourceAddress,
+            account_lock_seconds: decision.charge.accountLockSeconds,
+            source_lock_seconds: decision.charge.sourceLockSeconds,
+          },
+        });
+        return { kind: 'invalid_credentials' };
+      }
       if (upgraded !== undefined) {
         await trx
           .updateTable('app_user')
           .set({ password_hash: upgraded })
           .where('id', '=', user.id)
-          .where('password_hash', '=', storedHash)
           .execute();
       }
       const session = await createSession(trx, this.config, now, user, context);
@@ -173,6 +209,9 @@ export class AuthService {
       });
       return { kind: 'ok', session, view: this.view(session.row, session.principal.sessionId) };
     });
+    // A login that lost the race keeps its charge: it counts as a failed attempt.
+    if (outcome.kind === 'ok') await this.throttle.succeed(decision.charge);
+    return outcome;
   }
 
   async logout(principal: SessionPrincipal): Promise<void> {
@@ -240,28 +279,48 @@ export class AuthService {
       });
       return { kind: 'wrong_current_password' };
     }
-    await this.throttle.succeed(decision.charge);
+    await this.hooks.afterPasswordVerified?.('change_password');
 
     const newHash = await hashPassword(input.newPassword);
     const now = this.clock();
-    return this.db.transaction().execute(async (trx) => {
-      await trx
-        .updateTable('app_user')
-        .set({ password_hash: newHash, password_changed_at: now })
-        .where('id', '=', user.id)
-        .execute();
-      const revoked = input.revokeOtherSessions
-        ? await revokeUserSessions(trx, now, user.id, 'password_change', principal.sessionId)
-        : [];
-      await appendAudit(trx, now, {
-        action: 'auth.password.changed',
-        principalId: principal.principalId,
-        entityType: 'user',
-        entityId: user.id,
-        metadata: { revoked_sessions: revoked.length, revoked_session_ids: revoked },
+    const outcome = await this.db
+      .transaction()
+      .execute(async (trx): Promise<PasswordChangeOutcome> => {
+        // Same guard as login: the current password was verified outside this transaction.
+        const current = await lockPasswordHash(trx, user.id);
+        if (current !== user.password_hash) {
+          await appendAudit(trx, now, {
+            action: 'auth.password.change_rejected',
+            principalId: principal.principalId,
+            entityType: 'user',
+            entityId: user.id,
+            metadata: {
+              reason: 'credentials_changed',
+              source_address: context.sourceAddress,
+              account_lock_seconds: decision.charge.accountLockSeconds,
+            },
+          });
+          return { kind: 'wrong_current_password' };
+        }
+        await trx
+          .updateTable('app_user')
+          .set({ password_hash: newHash, password_changed_at: now })
+          .where('id', '=', user.id)
+          .execute();
+        const revoked = input.revokeOtherSessions
+          ? await revokeUserSessions(trx, now, user.id, 'password_change', principal.sessionId)
+          : [];
+        await appendAudit(trx, now, {
+          action: 'auth.password.changed',
+          principalId: principal.principalId,
+          entityType: 'user',
+          entityId: user.id,
+          metadata: { revoked_sessions: revoked.length, revoked_session_ids: revoked },
+        });
+        return { kind: 'ok', revokedSessions: revoked.length };
       });
-      return { kind: 'ok', revokedSessions: revoked.length };
-    });
+    if (outcome.kind === 'ok') await this.throttle.succeed(decision.charge);
+    return outcome;
   }
 
   async listSessions(

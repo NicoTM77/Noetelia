@@ -4,12 +4,7 @@ import { loadCliConfig, type CliConfig, type Env } from './config.ts';
 import { createDatabase, waitForDatabase, type DatabaseHandle } from './db/database.ts';
 import { getMigrationStatus } from './db/migrate.ts';
 import { createLogger } from './logger.ts';
-import {
-  issueLoginLink,
-  DEFAULT_OWNER_USERNAME,
-  LOGIN_LINK_TTL_SECONDS,
-  USERNAME_PATTERN,
-} from './auth/service.ts';
+import { issueLoginLink, LOGIN_LINK_TTL_SECONDS, USERNAME_PATTERN } from './auth/service.ts';
 
 /**
  * Owner-operated host CLI (D-036), run inside the application container:
@@ -119,7 +114,7 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
       database.db,
       deps.clock ?? (() => new Date()),
       parsed.command === 'setup' ? 'setup' : 'recovery',
-      parsed.command === 'setup' ? (parsed.username ?? DEFAULT_OWNER_USERNAME) : undefined,
+      parsed.command === 'setup' ? parsed.username : undefined,
     );
     if (result.kind === 'already_set_up') {
       io.err(
@@ -133,7 +128,7 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
     }
     if (result.kind === 'username_conflict') {
       io.err(
-        `The owner account already exists with the username "${result.existing}". Run setup without --username or with that name.\n`,
+        `The owner account already exists with the username "${result.existing}". Run setup again without --username, or with that exact name.\n`,
       );
       return 1;
     }

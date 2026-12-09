@@ -99,6 +99,19 @@ describe('CLI first-run setup (D-036, AC2)', () => {
     );
   });
 
+  it('a plain setup repeats an earlier setup with --username without naming a user', async () => {
+    expect((await runCliOn(harness, ['auth', 'setup', '--username', 'alice'])).status).toBe(0);
+    const again = await runCliOn(harness, ['auth', 'setup']);
+    expect(again.status).toBe(0);
+    expect(again.err).not.toContain('created');
+    const users = await harness.handle.db.selectFrom('app_user').select('username').execute();
+    expect(users).toEqual([{ username: 'alice' }]);
+    // A conflicting name is still refused, and its advice is something that works.
+    const conflict = await runCliOn(harness, ['auth', 'setup', '--username', 'bob']);
+    expect(conflict.status).toBe(1);
+    expect(conflict.err).toContain('without --username');
+  });
+
   it('exchanges the link for the owner password and a first session', async () => {
     const result = await runCliOn(harness, ['auth', 'setup']);
     const token = tokenFromLink(result.out);
