@@ -41,6 +41,10 @@ Fixtures that pin the rules where two conforming readings could otherwise differ
 `valid/links-normalization`, `invalid/invalid-url` and `invalid/url-scheme-not-allowed` (scheme case,
 allowed URL characters, bracketed destinations, autolinks, §4.5/§4.8), `invalid/invalid-locator` (order
 inside a locator, `provenance-1.md` §2.3), `valid/table-citations` (anchors inside table cells).
+Decision D-081 is pinned by `valid/empty-constructs` (omitted empty constructs, `noetelia-markdown-1.md`
+§6.1), `invalid/citation-after-omitted-sibling` (`provenance-1.md` §3.3), `valid/inline-nesting-limit` and
+`invalid/limit-inline-nesting-depth` (16 valid inline levels, the 17th rejected, §4.9) and
+`valid/empty-math` (`$$` around nothing, §3.5).
 
 The expected values are **hand-maintained references** (`docs/TESTING_STRATEGY.md` §2, D-059): they are never
 produced by running an implementation and accepting its output. Changing one requires reviewing the owning

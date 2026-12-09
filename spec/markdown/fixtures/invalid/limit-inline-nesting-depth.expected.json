@@ -1,0 +1,157 @@
+{
+  "id": "limit-inline-nesting-depth",
+  "title": "The 17th nested inline level is rejected: location per construct, content skipped, recognition errors kept",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "D-081",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 72,
+            "offset": 71
+          },
+          "end": {
+            "line": 1,
+            "column": 73,
+            "offset": 72
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      },
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 72,
+            "offset": 229
+          },
+          "end": {
+            "line": 3,
+            "column": 73,
+            "offset": 230
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 76,
+            "offset": 233
+          },
+          "end": {
+            "line": 3,
+            "column": 93,
+            "offset": 250
+          }
+        },
+        "details": {
+          "scheme": "ftp"
+        }
+      },
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 72,
+            "offset": 395
+          },
+          "end": {
+            "line": 5,
+            "column": 78,
+            "offset": 401
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      },
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 72,
+            "offset": 589
+          },
+          "end": {
+            "line": 7,
+            "column": 74,
+            "offset": 591
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      },
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 9,
+            "column": 72,
+            "offset": 738
+          },
+          "end": {
+            "line": 9,
+            "column": 73,
+            "offset": 739
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      },
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 11,
+            "column": 72,
+            "offset": 903
+          },
+          "end": {
+            "line": 11,
+            "column": 73,
+            "offset": 904
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}
