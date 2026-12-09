@@ -16,7 +16,7 @@ Thank you for your interest in contributing. Noetelia is currently in the planni
 2. Follow the proposed branch and commit conventions in [`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md): branch names use `<type>/<card-id>-<short-slug>` (types include `feat`, `fix`, `docs`, `test`, `ci`, `chore`, `refactor`); commits use Conventional Commits. The workflow document marks these conventions as proposed, pending approval.
 3. Keep the pull request small and focused. Describe the change, reference its task/card and requirement IDs, and include tests and documentation updates required by the change.
 4. Sign off every commit with a DCO `Signed-off-by` line (for example, `git commit -s`). CI checks this sign-off. There is no CLA. By contributing, you agree that the contribution is submitted under the repository's applicable inbound = outbound licence terms (D-063).
-5. Do not merge until all required checks have passed on the exact current, up-to-date PR head and the required reviewer-agent review is complete. Owner code-owner approval applies to the sensitive paths in D-061 (workflows, `CODEOWNERS`, licences, `AGENTS.md`, `spec/**`, authentication/authorization modules); release PRs are merged by the owner. Code-owner review with zero general approvals is verified on `develop` (2026-12-08, issue #5) and still to be verified on `main` at the v0.1.0 release; while the CI skeleton is not yet in place, the check rule is procedural for documentation PRs ([`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md), §5).
+5. Do not merge until all required checks have passed on the exact current, up-to-date PR head and the required reviewer-agent review is complete. Owner code-owner approval applies to the sensitive paths in D-061 (workflows, `CODEOWNERS`, licences, `AGENTS.md`, `spec/**`, authentication/authorization modules); release PRs are merged by the owner. Code-owner review with zero general approvals is verified on `develop` (2026-12-08, issue #5) and still to be verified on `main` at the v0.1.0 release; the CI checks now report on every PR, and until the owner has added them to the rulesets the check rule remains procedural ([`docs/GIT_WORKFLOW.md`](docs/GIT_WORKFLOW.md), §5).
 
 External pull-request CI runs without secrets. Do not include secrets in commits, logs, or pull-request content (D-058; [`AGENTS.md`](AGENTS.md)).
 
@@ -46,6 +46,8 @@ Commands, run from the repository root (verified on a clean clone with Node 26.1
 | `pnpm test`                           | Vitest unit tests in every package (no external services)                                  |
 | `pnpm test:integration`               | Database/queue/health integration tests against a real PostgreSQL 18 (see below)           |
 | `scripts/compose-smoke.sh`            | Compose smoke test: clean `docker compose up`, readiness, restart persistence (needs Docker) |
+| `pnpm test:scripts`                   | Tests of the CI scripts (licence check, DCO check; no external services)                   |
+| `pnpm licenses:check`                 | Production dependency licences against the D-007 allow-list (needs `pnpm install` first)   |
 | `pnpm build`                          | Compile every package (`tsc` to `dist/`; `vite build` for `apps/web`)                      |
 | `pnpm --filter @noetelia/server dev`  | Run the server from source (`PORT`, default 3000; `HOST`, default 127.0.0.1)               |
 | `pnpm --filter @noetelia/server start`| Run the built server (`node dist/main.js`); `GET /health/live` answers `{"status":"ok"}`   |
@@ -60,13 +62,13 @@ pnpm test:integration
 docker rm -fv noetelia-test-pg
 ```
 
-**Running the stack.** `docker compose up -d` builds and starts the application and PostgreSQL 18; see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §3–§6 for configuration, health endpoints and persistence. CI coverage of the integration tests and the Compose smoke test is added to the CI pipeline (issue #4); until then run them locally as above.
+**Running the stack.** `docker compose up -d` builds and starts the application and PostgreSQL 18; see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §3–§6 for configuration, health endpoints and persistence. CI runs the integration tests and the Compose smoke test on every pull request (checks `Integration tests` and `Compose smoke test`, [`docs/CI_CD.md`](docs/CI_CD.md) §2.1); run them locally as above to reproduce a failure.
 
-New dependencies need a licence check against D-007 and an exact pinned version (no ranges); list new runtime dependencies and their licences in the pull request. CI workflows and the container image are delivered by later cards; until then run the commands above locally.
+New dependencies need a licence check against D-007 and an exact pinned version (no ranges); list new runtime dependencies and their licences in the pull request. The image publication and release workflows are delivered by a later card; pull-request validation workflows exist (see below).
 
 ## Tests and CI
 
-Include tests that verify the change's acceptance criteria. The planned quality gates for pull requests include automated tests, linting, formatting, static analysis, type checking, application build, dependency vulnerability checks, and container build (PRC-CI-001/002). A failed validation prevents publication; PRs validate but do not publish (PRC-CI-005/006). [`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md) and [`docs/CI_CD.md`](docs/CI_CD.md) are baseline-review drafts specifying test categories and gates, with detailed allocation/tool choices explicitly proposed. CI workflows and final required-check names are not yet implemented. Run the checks documented by the project when they become available, and do not claim a check passed unless it actually ran successfully.
+Include tests that verify the change's acceptance criteria. The planned quality gates for pull requests include automated tests, linting, formatting, static analysis, type checking, application build, dependency vulnerability checks, and container build (PRC-CI-001/002). A failed validation prevents publication; PRs validate but do not publish (PRC-CI-005/006). [`docs/TESTING_STRATEGY.md`](docs/TESTING_STRATEGY.md) and [`docs/CI_CD.md`](docs/CI_CD.md) are baseline-review drafts specifying test categories and gates, with detailed allocation/tool choices explicitly proposed. Pull-request validation is implemented in `.github/workflows/` (`ci.yml`, `policy.yml`); the required check names are listed in [`docs/CI_CD.md`](docs/CI_CD.md) §2.1, and the commands above reproduce each gate locally. Do not claim a check passed unless it actually ran successfully.
 
 ## Further references
 
