@@ -92,6 +92,17 @@ login() { # $1 = password; body on stdout, response headers in $HDR
     --data-binary "$(login_body "$1")"
 }
 
+step "sign-in pages are served by the image with the approved headers (D-082)"
+CSP="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+for path in /login /auth/link /auth/assets/auth.js /auth/assets/auth.css; do
+  [ "$(curl -sS -o /dev/null -D "$HDR" -w '%{http_code}' "$BASE$path")" = "200" ] || fail "$path was not served"
+  tr -d '\r' <"$HDR" | grep -qixF "content-security-policy: $CSP" || fail "$path: Content-Security-Policy differs from the approved profile"
+  grep -qi '^referrer-policy: no-referrer' "$HDR" || fail "$path: Referrer-Policy"
+  grep -qi '^cache-control: no-store' "$HDR" || fail "$path: Cache-Control"
+  grep -qi '^x-content-type-options: nosniff' "$HDR" || fail "$path: X-Content-Type-Options"
+done
+echo "ok: four URLs, exact CSP and header profile"
+
 step "owner setup through the CLI inside the container"
 link="$(compose exec -T app noetelia auth setup 2>/dev/null)" || fail "noetelia auth setup failed"
 case "$link" in "$ORIGIN"/auth/link#token=*) ;; *) fail "unexpected setup link shape" ;; esac

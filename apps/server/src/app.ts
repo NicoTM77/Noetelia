@@ -10,6 +10,7 @@ import Fastify, {
 } from 'fastify';
 import { pino, type Logger } from 'pino';
 
+import { registerAuthPages } from './auth/pages.ts';
 import { registerAuthRoutes, type AuthRouteDeps } from './auth/routes.ts';
 import { DEFAULT_BODY_LIMIT_BYTES, registerHttpConventions } from './http/conventions.ts';
 import type { ReadinessProbe } from './health.ts';
@@ -26,7 +27,10 @@ export interface AppOptions {
    * (NFR-SEC-010). Default none: forwarded headers from any other source are ignored.
    */
   readonly trustedProxies?: readonly string[];
-  /** Authentication routes (`/api/v1/auth/*`, `/api/v1/sessions`); omitted in health-only tests. */
+  /**
+   * Authentication routes (`/api/v1/auth/*`, `/api/v1/sessions`) and the sign-in pages
+   * (`/login`, `/auth/link`); omitted in health-only tests.
+   */
   readonly auth?: AuthRouteDeps;
 }
 
@@ -102,7 +106,10 @@ export function buildApp(options: AppOptions): App {
     return reply.code(report.status === 'ready' ? 200 : 503).send(report);
   });
 
-  if (options.auth !== undefined) registerAuthRoutes(app, options.auth);
+  if (options.auth !== undefined) {
+    registerAuthRoutes(app, options.auth);
+    registerAuthPages(app);
+  }
 
   return app;
 }

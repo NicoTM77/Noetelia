@@ -136,6 +136,9 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
       `${result.createdOwner ? `Owner account "${result.username}" created.\n` : ''}Open this link within ${String(LOGIN_LINK_TTL_SECONDS / 60)} minutes (expires ${result.expiresAt.toISOString()}) to set the owner password. It can be used once and is not shown again:\n`,
     );
     io.out(`${loginLinkUrl(config.publicOrigin, result.token)}\n`);
+    io.err(
+      `The page removes the token from the address bar as soon as it opens, so a reload needs a new link (run this command again). Afterwards sign in at ${config.publicOrigin}/login.\n`,
+    );
     return 0;
   } catch (error) {
     io.err(`Failed: ${error instanceof Error ? error.message : 'unexpected error'}\n`);

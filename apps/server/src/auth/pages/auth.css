@@ -1,0 +1,68 @@
+/* Minimal styles of the sign-in and link pages (no inline styles: CSP style-src 'self'). */
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: 2rem 1rem;
+}
+
+main {
+  max-width: 26rem;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+button {
+  margin-top: 1.5rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+}
+
+button:disabled {
+  cursor: progress;
+}
+
+:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+
+.error {
+  padding: 0.5rem 0.75rem;
+  border: 2px solid currentcolor;
+  border-left-width: 0.5rem;
+  font-weight: 600;
+}
+
+.hint {
+  font-size: 0.875rem;
+  opacity: 0.85;
+}
+
+[hidden] {
+  display: none !important;
+}
