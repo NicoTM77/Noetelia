@@ -1,0 +1,130 @@
+# Build and natively smoke-test the application image for ONE architecture (D-010;
+# docs/CI_CD.md §3). Run it on a runner of that architecture (matrix in the calling workflow).
+#
+#   push: 'false'  validation only: build into the local daemon, smoke test it; no registry access.
+#   push: 'true'   additionally push the image by digest ONLY (no tag), smoke test exactly the
+#                  pushed bytes pulled back by digest, generate its SBOM, and upload digest + SBOM
+#                  as the artifact `image-<arch>`. The tags are created by the publication job once
+#                  BOTH architectures passed (PRC-CI-005/006, D-010).
+#
+# The calling job decides the token permissions: validation jobs get `contents: read` only; only
+# publication jobs get `packages: write` (D-058). This action never reads a secret itself.
+name: Build and smoke-test one architecture
+description: Native image build, smoke test and (publication jobs only) push by digest with SBOM.
+
+inputs:
+  arch:
+    description: amd64 or arm64 (must match the runner)
+    required: true
+  push:
+    description: "'true' pushes the image by digest (publication jobs only)"
+    required: false
+    default: 'false'
+  image:
+    description: Image name without tag
+    required: false
+    default: ghcr.io/nicotm77/noetelia
+  token:
+    description: Registry token (the workflow GITHUB_TOKEN); only used when push is true
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Build metadata from the commit
+      id: meta
+      shell: bash
+      run: node scripts/release-lib.js meta | tee -a "$GITHUB_OUTPUT"
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+    - name: Log in to GHCR
+      if: inputs.push == 'true'
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ inputs.token }}
+
+    # Validation: local image only.
+    - name: Build image (local, not pushed)
+      if: inputs.push != 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        platforms: linux/${{ inputs.arch }}
+        load: true
+        push: false
+        tags: noetelia-smoke:${{ inputs.arch }}
+        provenance: false
+        sbom: false
+        build-args: |
+          VERSION=${{ steps.meta.outputs.version }}
+          REVISION=${{ steps.meta.outputs.revision }}
+          CREATED=${{ steps.meta.outputs.created }}
+          SOURCE_DATE_EPOCH=${{ steps.meta.outputs.source_date_epoch }}
+
+    # Publication: push by digest, no tag. Attestations are created on the final manifest.
+    - name: Build and push image by digest (untagged)
+      id: push
+      if: inputs.push == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: .
+        platforms: linux/${{ inputs.arch }}
+        outputs: type=image,name=${{ inputs.image }},push-by-digest=true,name-canonical=true,push=true,rewrite-timestamp=true
+        provenance: false
+        sbom: false
+        build-args: |
+          VERSION=${{ steps.meta.outputs.version }}
+          REVISION=${{ steps.meta.outputs.revision }}
+          CREATED=${{ steps.meta.outputs.created }}
+          SOURCE_DATE_EPOCH=${{ steps.meta.outputs.source_date_epoch }}
+
+    - name: Smoke test
+      shell: bash
+      env:
+        ARCH: ${{ inputs.arch }}
+        PUSH: ${{ inputs.push }}
+        IMAGE: ${{ inputs.image }}
+        DIGEST: ${{ steps.push.outputs.digest }}
+      run: |
+        if [ "$PUSH" = "true" ]; then
+          # Test what was published: pull the pushed bytes back by digest.
+          ref="${IMAGE}@${DIGEST}"
+          docker pull "$ref"
+        else
+          ref="noetelia-smoke:${ARCH}"
+        fi
+        bash scripts/image-smoke.sh "$ref" "$ARCH"
+
+    - name: Generate SBOM (SPDX)
+      if: inputs.push == 'true'
+      uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      with:
+        image: ${{ inputs.image }}@${{ steps.push.outputs.digest }}
+        format: spdx-json
+        output-file: out/sbom.spdx.json
+        upload-artifact: false
+        upload-release-assets: false
+
+    - name: Record digest
+      if: inputs.push == 'true'
+      shell: bash
+      env:
+        DIGEST: ${{ steps.push.outputs.digest }}
+      run: |
+        mkdir -p out
+        printf '%s' "$DIGEST" > out/digest
+        echo "digest: $DIGEST"
+
+    - name: Upload digest and SBOM for the publication job
+      if: inputs.push == 'true'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: image-${{ inputs.arch }}
+        path: out/
+        if-no-files-found: error
+        retention-days: 1

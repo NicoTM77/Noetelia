@@ -1,0 +1,70 @@
+# Container image validation for pull requests (docs/CI_CD.md §2.1, §3; PRC-CI-002/005, D-010).
+# Builds the image natively for linux/amd64 and linux/arm64 and smoke-tests each. PUBLISHES NOTHING:
+# no job here has `packages: write`, registry login or any secret (PRC-CI-005, D-058, D-063).
+# Publication runs only from publish-dev.yml (push to develop) and release.yml (push to main).
+#
+# The job `name:` values are check names that the owner may add to the required checks
+# (docs/CI_CD.md §2.1); renaming one is a breaking change for the rulesets.
+name: Image
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions: {}
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: Image build and smoke test (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Native GitHub-hosted runners: no emulation (D-010).
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-arch
+        with:
+          arch: ${{ matrix.arch }}
+          push: 'false'
+
+  release-dry-run:
+    name: Release dry run
+    # Runs the release preparation of release.yml without its publication steps: version from the
+    # commit, tag/image integrity guards against the real registry and git tags, changelog section.
+    # A problem is reported as a warning here; release.yml fails on it (docs/RELEASE_MANAGEMENT.md).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR (read only)
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Release preparation (dry run)
+        env:
+          DRY_RUN: 'true'
+        run: bash scripts/release-prepare.sh

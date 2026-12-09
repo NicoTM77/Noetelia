@@ -11,13 +11,18 @@ on:
     branches: [develop, main]
   push:
     branches: [develop, main]
+  # Called by the publication workflows, which validate the commit again before publishing
+  # (D-057, PRC-CI-006). Jobs behave as for a push there.
+  workflow_call:
 
 # D-058: no permissions by default; every job grants only what it needs. No secrets are used, so
 # runs for outside contributions behave exactly like owner runs (D-063).
 permissions: {}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  # `github.workflow` is the caller's name when called, so each reusable workflow needs its own
+  # prefix to avoid sharing a group with the other one.
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
