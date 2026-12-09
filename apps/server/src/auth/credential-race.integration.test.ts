@@ -18,7 +18,7 @@ import { AuthService, type AuthServiceHooks, type RequestContext } from './servi
 
 /**
  * A login or password change verifies the password outside the transaction that commits it. A
- * recovery or password change that commits in between has revoked every session (D-036, D-081
+ * recovery or password change that commits in between has revoked every session (D-036, D-082
  * item 9); the late operation must not create a session or overwrite the new password. The seam
  * `afterPasswordVerified` pauses the operation at exactly that point, so the interleaving is
  * deterministic (no timing involved).

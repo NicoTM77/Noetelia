@@ -1,0 +1,99 @@
+{
+  "id": "citation-after-omitted-sibling",
+  "title": "A block citation after an omitted sibling has no anchor; after a rejected sibling it adds no error",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "D-014",
+    "D-081",
+    "FR-SRC-004"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 1,
+            "offset": 148
+          },
+          "end": {
+            "line": 7,
+            "column": 7,
+            "offset": 154
+          }
+        }
+      },
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 12,
+            "column": 1,
+            "offset": 299
+          },
+          "end": {
+            "line": 12,
+            "column": 7,
+            "offset": 305
+          }
+        }
+      },
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 16,
+            "column": 1,
+            "offset": 448
+          },
+          "end": {
+            "line": 16,
+            "column": 7,
+            "offset": 454
+          }
+        }
+      },
+      {
+        "code": "citation_missing_anchor",
+        "rule": "NMD-E030",
+        "location": {
+          "start": {
+            "line": 20,
+            "column": 1,
+            "offset": 599
+          },
+          "end": {
+            "line": 20,
+            "column": 7,
+            "offset": 605
+          }
+        }
+      },
+      {
+        "code": "table_column_mismatch",
+        "rule": "NMD-E017",
+        "location": {
+          "start": {
+            "line": 24,
+            "column": 1,
+            "offset": 735
+          },
+          "end": {
+            "line": 24,
+            "column": 10,
+            "offset": 744
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

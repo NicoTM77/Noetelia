@@ -28,7 +28,7 @@ function pagesApp() {
   return app;
 }
 
-describe('sign-in page delivery (D-082)', () => {
+describe('sign-in page delivery (D-083)', () => {
   it('uses exactly the approved header profile', () => {
     expect(AUTH_PAGE_HEADERS).toEqual({
       'content-security-policy': EXPECTED_CSP,

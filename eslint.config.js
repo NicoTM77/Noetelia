@@ -44,7 +44,7 @@ export default tseslint.config(
   },
   { files: ['**/*.js'], ...tseslint.configs.disableTypeChecked },
   { files: ['**/*.js'], languageOptions: { globals: globals.node } },
-  // Served to browsers by the sign-in pages (D-082); it runs in the page, not in Node.
+  // Served to browsers by the sign-in pages (D-083); it runs in the page, not in Node.
   {
     files: ['apps/server/src/auth/pages/*.js'],
     languageOptions: { globals: { ...globals.browser } },

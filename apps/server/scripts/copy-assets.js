@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Copies non-TypeScript runtime assets next to the compiled output (`tsc` does not copy them).
 // Currently: the bundled password blocklist (src/auth/data -> dist/auth/data, D-036) and the
-// sign-in pages (src/auth/pages -> dist/auth/pages, D-082).
+// sign-in pages (src/auth/pages -> dist/auth/pages, D-083).
 import { cpSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

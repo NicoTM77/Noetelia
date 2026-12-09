@@ -1249,7 +1249,33 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   once more (owner approves on GitHub, Axiom merges); D-061 applies to all following PRs.
 - **Affects:** CON-012, D-060, D-061, D-079, `AGENTS.md`, `PROJECT_SCOPE.md`, `README.md`, `docs/README.md`, `BASELINE_REVIEW.md`.
 
-### D-081 · 2026-12-08 · SEC-P1 disposition: session, cookie, CSRF, throttling, password and link parameters
+### D-081 · 2026-12-09 · Noetelia-Markdown parser policies: empty constructs, inline nesting, empty display math
+
+- **Context:** the parser card (v0.1-9, PR #23) met three points where the dialect specification
+  (D-079, `spec/markdown/`) was silent. The owner approved the recommended rules on 2026-12-09
+  (PR #23 comment 7533701684; Kanban card `t_e8e19c46`). Bounded owner authorization for the
+  corresponding post-freeze edits of `spec/` only (v1 is not frozen before v0.5.0, D-068).
+- **(a) Empty constructs are omitted from the normalized AST.** A construct without content after
+  parsing — empty quote, list item, callout, details or claim container, a paragraph, emphasis,
+  strong, `link` or `internal_link` with nothing to show — produces no node and no error. A list
+  whose items are all omitted is omitted. Required-label validation is unchanged (an empty
+  `claim`/`details` label stays `missing_label`), errors inside omitted constructs are still
+  reported, and a block citation never re-anchors across an omitted immediate sibling: it reports
+  `citation_missing_anchor`.
+- **(b) Inline nesting is bounded.** Emphasis, strong, links and text directives nested deeper than
+  16 levels are rejected with `limit_exceeded` (`details.limit` `nesting_depth`, `max` 16). The
+  depth is counted per inline content, separately from the container depth of §2.5.
+- **(c) `$$` around nothing is literal text.** An opening `$$` line and a closing `$$` line with
+  no content (or only blank lines) between them are not a math block; the two delimiter lines
+  become one paragraph of literal text.
+- **Alternatives rejected:** treating empty constructs, over-deep inline nesting or empty display
+  math as new errors (more error codes in a contract not yet released); re-anchoring a citation
+  to the nearest earlier block (it would silently support the wrong content).
+- **Affects:** FR-KB-*, NFR-SEC-005, D-012, D-014, D-079, ADR-0001, `spec/markdown/noetelia-markdown-1.md`
+  (§2.5, §3.5, §4.9, §6.1, §7.2, §7.4), `spec/markdown/provenance-1.md` §3.3, `spec/markdown/fixtures/`,
+  `spec/CHANGELOG.md`, `packages/content/README.md`. **ADR:** none (no architecture change).
+
+### D-082 · 2026-12-08 · SEC-P1 disposition: session, cookie, CSRF, throttling, password and link parameters
 
 - **Decision:** the owner approved, in full and with these exact values, the SEC-P1 proposal made on
   card v0.1-8 (Kanban `t_001fd3b1`, issue #10); the approval is recorded on that card and refers
@@ -1293,7 +1319,7 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   `SECURITY.md` §2, §7, §9, §10, `DEPLOYMENT.md` §4, `DATA_MODEL.md` §2/§9, `API_SPECIFICATION.md`
   §4.2/§4.3.
 
-### D-082 · 2026-12-09 · Sign-in pages in v0.1.0 and their SEC-P4 header profile
+### D-083 · 2026-12-09 · Sign-in pages in v0.1.0 and their SEC-P4 header profile
 
 - **Decision:** on review finding 2 of card v0.1-8 (Kanban `t_001fd3b1`, issue #10) the owner chose
   to deliver the pages in that card rather than defer them (the approval is recorded on the card).
@@ -1313,5 +1339,5 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   embedding, and the proxy header ownership contract: SEC-P4 stays *Proposed* for everything
   except these four URLs. It does not waive independent review, exact-head CI, or the owner's
   GitHub approval of the owner-gated PR.
-- **Affects:** FR-AUTH-002/006, NFR-SEC-004/008, D-036, D-081 (item 9), `SECURITY.md` §2.1, §4.1,
+- **Affects:** FR-AUTH-002/006, NFR-SEC-004/008, D-036, D-082 (item 9), `SECURITY.md` §2.1, §4.1,
   §9.1, `DEPLOYMENT.md` §4.

@@ -12,7 +12,7 @@ import { AUTH_PAGE_HEADERS } from './pages.ts';
 /**
  * The sign-in pages as the real server (start-up path included) delivers them, and the operator
  * journey they complete: the link the CLI prints opens a page that the server actually serves
- * (D-082; docs/SECURITY.md §2.1).
+ * (D-083; docs/SECURITY.md §2.1).
  */
 
 let harness: Harness;

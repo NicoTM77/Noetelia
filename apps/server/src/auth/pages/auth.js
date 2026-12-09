@@ -1,4 +1,4 @@
-// Sign-in and link pages (docs/SECURITY.md §2.1, D-082). One same-origin script, no inline code:
+// Sign-in and link pages (docs/SECURITY.md §2.1, D-083). One same-origin script, no inline code:
 // the pages are served with `script-src 'self'`. It talks to the REST API only; it holds no
 // credential beyond the one-time link token, which it reads from the URL fragment, removes from
 // the address bar before doing anything else, and keeps only in a local variable.

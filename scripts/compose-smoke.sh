@@ -92,7 +92,7 @@ login() { # $1 = password; body on stdout, response headers in $HDR
     --data-binary "$(login_body "$1")"
 }
 
-step "sign-in pages are served by the image with the approved headers (D-082)"
+step "sign-in pages are served by the image with the approved headers (D-083)"
 CSP="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
 for path in /login /auth/link /auth/assets/auth.js /auth/assets/auth.css; do
   [ "$(curl -sS -o /dev/null -D "$HDR" -w '%{http_code}' "$BASE$path")" = "200" ] || fail "$path was not served"

@@ -1,0 +1,441 @@
+{
+  "id": "inline-nesting-limit",
+  "title": "Sixteen nested inline levels are valid (the 17th is rejected, invalid/limit-inline-nesting-depth)",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "D-081",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "w1 "
+                },
+                {
+                  "type": "emphasis",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "w2 "
+                    },
+                    {
+                      "type": "emphasis",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "w3 "
+                        },
+                        {
+                          "type": "emphasis",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "w4 "
+                            },
+                            {
+                              "type": "emphasis",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "value": "w5 "
+                                },
+                                {
+                                  "type": "emphasis",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "w6 "
+                                    },
+                                    {
+                                      "type": "emphasis",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "value": "w7 "
+                                        },
+                                        {
+                                          "type": "emphasis",
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "value": "w8 "
+                                            },
+                                            {
+                                              "type": "emphasis",
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "value": "w9 "
+                                                },
+                                                {
+                                                  "type": "emphasis",
+                                                  "children": [
+                                                    {
+                                                      "type": "text",
+                                                      "value": "w10 "
+                                                    },
+                                                    {
+                                                      "type": "emphasis",
+                                                      "children": [
+                                                        {
+                                                          "type": "text",
+                                                          "value": "w11 "
+                                                        },
+                                                        {
+                                                          "type": "emphasis",
+                                                          "children": [
+                                                            {
+                                                              "type": "text",
+                                                              "value": "w12 "
+                                                            },
+                                                            {
+                                                              "type": "emphasis",
+                                                              "children": [
+                                                                {
+                                                                  "type": "text",
+                                                                  "value": "w13 "
+                                                                },
+                                                                {
+                                                                  "type": "emphasis",
+                                                                  "children": [
+                                                                    {
+                                                                      "type": "text",
+                                                                      "value": "w14 "
+                                                                    },
+                                                                    {
+                                                                      "type": "emphasis",
+                                                                      "children": [
+                                                                        {
+                                                                          "type": "text",
+                                                                          "value": "w15 "
+                                                                        },
+                                                                        {
+                                                                          "type": "emphasis",
+                                                                          "children": [
+                                                                            {
+                                                                              "type": "text",
+                                                                              "value": "w16 deep w16"
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "type": "text",
+                                                                          "value": " w15"
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "type": "text",
+                                                                      "value": " w14"
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "type": "text",
+                                                                  "value": " w13"
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "type": "text",
+                                                              "value": " w12"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "type": "text",
+                                                          "value": " w11"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "value": " w10"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "text",
+                                                  "value": " w9"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": " w8"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "text",
+                                          "value": " w7"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "value": " w6"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "value": " w5"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "value": " w4"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "value": " w3"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "value": " w2"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "value": " w1"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "emphasis",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "w1 "
+                },
+                {
+                  "type": "emphasis",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "w2 "
+                    },
+                    {
+                      "type": "emphasis",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "w3 "
+                        },
+                        {
+                          "type": "emphasis",
+                          "children": [
+                            {
+                              "type": "text",
+                              "value": "w4 "
+                            },
+                            {
+                              "type": "emphasis",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "value": "w5 "
+                                },
+                                {
+                                  "type": "emphasis",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "value": "w6 "
+                                    },
+                                    {
+                                      "type": "emphasis",
+                                      "children": [
+                                        {
+                                          "type": "text",
+                                          "value": "w7 "
+                                        },
+                                        {
+                                          "type": "emphasis",
+                                          "children": [
+                                            {
+                                              "type": "text",
+                                              "value": "w8 "
+                                            },
+                                            {
+                                              "type": "emphasis",
+                                              "children": [
+                                                {
+                                                  "type": "text",
+                                                  "value": "w9 "
+                                                },
+                                                {
+                                                  "type": "emphasis",
+                                                  "children": [
+                                                    {
+                                                      "type": "text",
+                                                      "value": "w10 "
+                                                    },
+                                                    {
+                                                      "type": "emphasis",
+                                                      "children": [
+                                                        {
+                                                          "type": "text",
+                                                          "value": "w11 "
+                                                        },
+                                                        {
+                                                          "type": "emphasis",
+                                                          "children": [
+                                                            {
+                                                              "type": "text",
+                                                              "value": "w12 "
+                                                            },
+                                                            {
+                                                              "type": "emphasis",
+                                                              "children": [
+                                                                {
+                                                                  "type": "text",
+                                                                  "value": "w13 "
+                                                                },
+                                                                {
+                                                                  "type": "emphasis",
+                                                                  "children": [
+                                                                    {
+                                                                      "type": "text",
+                                                                      "value": "w14 "
+                                                                    },
+                                                                    {
+                                                                      "type": "emphasis",
+                                                                      "children": [
+                                                                        {
+                                                                          "type": "text",
+                                                                          "value": "w15 "
+                                                                        },
+                                                                        {
+                                                                          "type": "link",
+                                                                          "url": "https://example.org/deep",
+                                                                          "children": [
+                                                                            {
+                                                                              "type": "text",
+                                                                              "value": "link text"
+                                                                            }
+                                                                          ]
+                                                                        },
+                                                                        {
+                                                                          "type": "text",
+                                                                          "value": " w15"
+                                                                        }
+                                                                      ]
+                                                                    },
+                                                                    {
+                                                                      "type": "text",
+                                                                      "value": " w14"
+                                                                    }
+                                                                  ]
+                                                                },
+                                                                {
+                                                                  "type": "text",
+                                                                  "value": " w13"
+                                                                }
+                                                              ]
+                                                            },
+                                                            {
+                                                              "type": "text",
+                                                              "value": " w12"
+                                                            }
+                                                          ]
+                                                        },
+                                                        {
+                                                          "type": "text",
+                                                          "value": " w11"
+                                                        }
+                                                      ]
+                                                    },
+                                                    {
+                                                      "type": "text",
+                                                      "value": " w10"
+                                                    }
+                                                  ]
+                                                },
+                                                {
+                                                  "type": "text",
+                                                  "value": " w9"
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "type": "text",
+                                              "value": " w8"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "type": "text",
+                                          "value": " w7"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "text",
+                                      "value": " w6"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "value": " w5"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "value": " w4"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "text",
+                          "value": " w3"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "text",
+                      "value": " w2"
+                    }
+                  ]
+                },
+                {
+                  "type": "text",
+                  "value": " w1"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
