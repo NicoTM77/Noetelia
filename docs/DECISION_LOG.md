@@ -1248,3 +1248,47 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Review path:** the PR recording this decision uses the owner-approval path of D-079/BR-26
   once more (owner approves on GitHub, Axiom merges); D-061 applies to all following PRs.
 - **Affects:** CON-012, D-060, D-061, D-079, `AGENTS.md`, `PROJECT_SCOPE.md`, `README.md`, `docs/README.md`, `BASELINE_REVIEW.md`.
+
+### D-081 · 2026-12-08 · SEC-P1 disposition: session, cookie, CSRF, throttling, password and link parameters
+
+- **Decision:** the owner approved, in full and with these exact values, the SEC-P1 proposal made on
+  card v0.1-8 (Kanban `t_001fd3b1`, issue #10); the approval is recorded on that card and refers
+  to all ten items. Single interactive owner user (D-037); values are typed, validated
+  configuration whose defaults are these (bounds in `docs/SECURITY.md` §2.2):
+  1. **Session idle timeout** 24 h of inactivity.
+  2. **Session absolute timeout** 30 days from login, never extended; the session identifier is
+     new at every login and every session is individually revocable.
+  3. **Cookie** `__Host-` prefixed name, `HttpOnly; Secure; Path=/; SameSite=Lax`, no `Domain`.
+     `Lax` lets a link from another site (CLI login link, Hermes link) arrive signed in; request
+     forgery protection rests on item 4, not on `SameSite`.
+  4. **CSRF** per-session synchronizer token (returned by the session endpoints, sent as
+     `X-CSRF-Token` on unsafe methods) plus an `Origin`/`Sec-Fetch-Site` check against the
+     configured public origin; failure is 403 `csrf_failed`. Bearer-authenticated requests are
+     exempt (`API_SPECIFICATION.md` §4.3).
+  5. **Throttling** progressive delay, 429 `rate_limited` with `Retry-After`, applied before
+     credential verification and identical for correct and wrong credentials. Per account: 3
+     free consecutive failures, then a lockout of min(2^(n−3) s, 900 s); reset by a successful
+     login or after 1 h without failures. Per source address: 10 free failures, then the same
+     progression capped at 900 s. The source address is the trusted-proxy-resolved client address.
+  6. **Password** minimum 15 (D-036), maximum 256 characters, no composition rules, no Unicode
+     normalization (the UTF-8 bytes are hashed as given).
+  7. **Argon2id** 19 MiB / t = 2 / p = 1 (D-036 baseline); parameters are stored in the PHC string
+     and a changed target triggers a rehash at the next successful login.
+  8. **Blocklist** bundled offline list generated from the MIT-licensed SecLists common-password
+     lists (entries of at least 15 characters) plus project strings; checked whenever a password
+     is established or changed; licence, source commit and checksums are recorded in the
+     repository (`apps/server/src/auth/data/README.md`).
+  9. **CLI setup/recovery** (D-036) `noetelia auth setup` creates the owner and `noetelia auth
+     recover` re-issues access; each prints a single-use link valid for 15 minutes whose token is
+     stored only as a digest. The token travels in the URL fragment, so it stays out of request
+     logs and `Referer`; the web page posts it to the exchange endpoint. Issuing a link revokes
+     nothing; using it requires setting a policy-conforming password and revokes every earlier
+     session.
+  10. **Trusted proxy** explicit `TRUSTED_PROXIES` (IPs/CIDRs, default none, so forwarded headers
+      are ignored) and `PUBLIC_ORIGIN` (required; `https`, `http` only for localhost).
+- **Does not waive:** independent review, exact-head CI, or the owner's GitHub approval of the
+  owner-gated security PR. Library choice (Node's maintained `node:crypto` Argon2, no new
+  dependency) and the design details not listed here are implementation decisions of card v0.1-8.
+- **Affects:** FR-AUTH-002/006/008, NFR-SEC-001/004/008…010, D-036, D-037, D-079 (SEC-P1 closed),
+  `SECURITY.md` §2, §7, §9, §10, `DEPLOYMENT.md` §4, `DATA_MODEL.md` §2/§9, `API_SPECIFICATION.md`
+  §4.2/§4.3.

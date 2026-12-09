@@ -69,7 +69,7 @@ This is a design baseline, not evidence that an application has passed verificat
 | Recovery and first setup | Owner-operated host CLI inside the container issues a single-use login link, valid for 15 minutes. Test expiry/reuse, concurrency and no-password-yet startup. There is no public first-visitor setup and no e-mail reset. |
 | Session/device management | Interactive web UI lists/revokes sessions and lists/renames/revokes devices. Authentication events are audited. |
 
-The CLI login link is a sensitive credential, not ordinary content. Its issuance/use must not leak into request logs, referrers, screenshots committed to the repository or error messages (D-036/D-048; NFR-SEC-008). The final link-exchange design must be verified with the session library, rather than inventing a CLI command here.
+The CLI login link is a sensitive credential, not ordinary content. Its issuance/use must not leak into request logs, referrers, screenshots committed to the repository or error messages (D-036/D-048; NFR-SEC-008). **Implemented (v0.1.0, D-081).** `docker compose exec app noetelia auth setup` creates the owner account (no password yet) and prints a link of the form `<PUBLIC_ORIGIN>/auth/link#token=…`; `noetelia auth recover` prints a new link for an owner who has a password. The token is 256 random bits, stored only as a SHA-256 digest, valid for 15 minutes and usable once; a newer link supersedes older ones, and issuing a link revokes nothing. Opening it means `POST /api/v1/auth/link/redeem` with the token and the new password (`auth.link.redeem`, unauthenticated, throttled, uniform 401 for an unknown, used, expired or superseded token): the password policy applies, every earlier session is revoked, and the response starts the first session. The token is in the fragment, which browsers send neither to the server nor in `Referer`. The page that reads the fragment and posts it belongs to the web application card; until it exists the endpoint is the contract and `scripts/compose-smoke.sh` exercises it directly.
 
 ### 2.2 Web sessions
 
@@ -77,7 +77,23 @@ The CLI login link is a sensitive credential, not ordinary content. Its issuance
 
 The ASVS Web Frontend Security and Session Management verification includes cookie scope, fixation resistance, logout/revocation, expired-session denial, browser security headers, origin separation and caching of sensitive responses. A valid cookie without a valid CSRF defense must not authorize a state-changing browser request (NFR-SEC-004).
 
-**[Proposed] SEC-P1 — lifecycle parameters:** Owner review must select the session idle/absolute timeout values, exact `SameSite` policy, throttle/backoff limits, maximum password length above the approved minimum capacity, and authorization-server library/configuration. Do not silently use framework defaults. Verification must use an injectable clock and inspect the deployed cookie/header behavior.
+**[Approved, D-081] SEC-P1 — lifecycle parameters.** Defaults of the typed configuration (`apps/server/src/config.ts`; each can be overridden by the environment variable shown, within the stated bounds, and an invalid value stops start-up):
+
+| Parameter | Value | Setting (bounds) |
+|---|---|---|
+| Session idle timeout | 24 h without use | `SESSION_IDLE_TIMEOUT_SECONDS` (60 s – 400 d, not above the absolute timeout) |
+| Session absolute timeout | 30 days from login, not extended by use | `SESSION_ABSOLUTE_TIMEOUT_SECONDS` (60 s – 400 d) |
+| Session token | 256 random bits, stored as SHA-256 digest; a new value at every login; revocable individually | fixed |
+| Cookie | `__Host-noetelia_session; Path=/; Secure; HttpOnly; SameSite=Lax`, no `Domain`; `Max-Age` equals the absolute timeout | fixed |
+| CSRF | Per-session synchronizer token in the session response, `X-CSRF-Token` on unsafe methods, plus `Origin` (or `Sec-Fetch-Site: same-origin`) equal to `PUBLIC_ORIGIN`; missing indicator fails closed; 403 `csrf_failed`; bearer requests exempt | fixed |
+| Account throttle | 3 free consecutive failures, then lockout min(2^(n−3) s, 900 s); reset on success or after 1 h without failure | `LOGIN_ACCOUNT_FREE_FAILURES` (1–10), `LOGIN_MAX_DELAY_SECONDS` (60–86400), `LOGIN_FAILURE_WINDOW_SECONDS` (≥ max delay) |
+| Source throttle | 10 free failures per address, then the same progression and cap | `LOGIN_SOURCE_FREE_FAILURES` (1–50) |
+| Password length | 15 – 256 Unicode code points, no composition rules, no normalization | fixed |
+| Argon2id | 19 MiB, t = 2, p = 1, 16-byte random salt, 32-byte tag, PHC string; rehash on login when the target changes (Node `node:crypto`, OpenSSL; RFC 9106 vector tested) | fixed |
+| Login link | 15 minutes, single use, 256-bit token stored as digest | fixed |
+| Trusted proxy | `TRUSTED_PROXIES` (IPs/CIDRs; default none, forwarded headers ignored); `PUBLIC_ORIGIN` required (`https`, `http` for localhost only) | environment |
+
+Throttling is charged before the credential is verified, in a transaction under a per-key advisory lock, so parallel guesses cannot overtake the counter; a locked key answers 429 with `Retry-After` for correct and wrong credentials alike and a refused attempt does not extend the lock. The throttle key is the digest of the normalized account name and of the resolved client address (IPv4-mapped IPv6 counts as IPv4). Verification uses an injectable clock and inspects the deployed cookie/header behaviour (§9.1).
 
 ### 2.3 Device credentials: backend contract only
 
@@ -182,6 +198,8 @@ The audit log is an append-only database table, separate from operational logs, 
 
 Purge and indefinite audit retention coexist: D-053 removes content/revisions/learning events, while D-048 retains audit history. Audit must not retain removed content excerpts or secrets; exact handling of a revision reference removed by purge requires data-model reconciliation, not silent cascade deletion of audit rows.
 
+**Implemented audit log (v0.1.0).** Table `audit_log(id, occurred_at, principal_id, action, entity_type, entity_id, revision_id, metadata)`; database triggers reject UPDATE, DELETE and TRUNCATE. `principal_id` is empty for failed logins and host-CLI actions. `metadata` is a flat object of identifiers, counts, reasons and the source address, never request bodies, passwords, tokens, cookies or links (the writer accepts only scalar values). The entry is written in the same transaction as the operation. Actions: `auth.owner.created`, `auth.link.issued`, `auth.link.redeemed`, `auth.link.rejected`, `auth.password.set`, `auth.password.changed`, `auth.password.change_rejected`, `auth.login.succeeded`, `auth.login.failed`, `auth.logout`, `auth.session.revoked`, `auth.csrf.rejected`. A request refused because a lockout is already active is not audited (bounded growth); the attempt that causes a lockout is, with the lockout length.
+
 Recovery actions remain within approved capabilities: revoke a suspected credential from the web UI, inspect audit/recent changes, restore/revert/unmerge restorable changes, and use CLI restore for disaster recovery (D-034…D-036/D-051…D-053/D-067). No bulk-revert-by-time API or emergency scope escalation is approved by this document.
 
 ### 7.1 Reporting a vulnerability privately
@@ -234,13 +252,65 @@ Chapter names were checked against OWASP's 5.0.0 release CSV. Durable source loc
 | SEC-C16 | Security Logging and Error Handling | Append-only attributed audit; secret/content-free operational errors; audit cannot be rewritten through interfaces; request correlation | Integration audit/redaction/error-path tests; manual audit/purge-reference review (D-048/D-052/D-053; NFR-SEC-009) |
 | SEC-C17 | WebRTC | Not applicable to approved surface: uploaded audio/video and external embeds are not a Noetelia WebRTC/TURN service | Manual architecture/dependency review; re-evaluate applicability if a new real-time communication surface is proposed (D-016/D-047) |
 
+### 9.1 Implemented authentication controls: ASVS 5.0.0 requirement → test (v0.1.0)
+
+**[Implemented, card v0.1-8; D-081]** Requirement IDs are those of the pinned CSV above (Level 1 and 2 items of V3 Web Frontend Security, V6 Authentication, V7 Session Management, V11 Cryptography, V14 Data Protection and V16 Logging that the local password login touches). Tests are in `apps/server/src/` (`auth/*.test.ts`, `auth/*.integration.test.ts` against PostgreSQL 18, `cli.test.ts`, `config.test.ts`); `scripts/compose-smoke.sh` repeats the main flows against a fresh Compose deployment. This is a test-design index for the implemented slice, not a certification claim; items marked *later* depend on features outside v0.1.0.
+
+| ASVS 5.0.0 | Control | Test (file › test) |
+|---|---|---|
+| V6.1.1, V6.3.1 | Documented anti-automation; brute-force and credential-stuffing defence | §2.2 (this document); `session.integration` › login throttling (3 free failures then 2, 4, 8 … s; cap 900 s; 429 for the correct password too; parallel attempts serialized; per source across accounts; reset after success and after 1 h) |
+| V6.1.2, V6.2.11 | Context-specific words are rejected | `policy.test` › rejects project-specific strings |
+| V6.1.3, V6.3.4 | All authentication pathways documented and consistent | §2.1/§2.2: password login and link exchange only; `session.integration` › evaluates only the Authorization header when one is present |
+| V6.2.1, V6.2.9 | ≥ 15 characters; ≥ 64 accepted | `policy.test` › rejects 14 characters and accepts exactly 15; accepts 64 and 256, rejects 257; `session.integration` › allows 64 and 256 characters |
+| V6.2.2, V6.2.3 | Password change with current and new password | `session.integration` › password change (requires the current password; throttles guesses; changes the password) |
+| V6.2.4, V6.2.12 | Offline common/breached-password list on set and change | `policy.test` › offline blocklist; `setup.integration` › rejects a blocklisted or short password without consuming the link; `session.integration` › applies the password policy to the new password |
+| V6.2.5, V6.2.7 | No composition rules; paste and managers allowed | `policy.test` › imposes no composition rules (no client-side restriction exists) |
+| V6.2.8 | Password verified exactly as received | `password.test` › hashes the string exactly as given; handles non-ASCII and long passwords |
+| V6.2.10 | No periodic rotation | no expiry field in `app_user` (migration `0002_identity`); `password_changed_at` is informational |
+| V6.3.2 | No default account | `setup.integration` › starts without any account and refuses logins until the owner has set a password |
+| V6.3.3 | Single-factor login | documented exception EX-001 (§10) |
+| V6.4.1, V6.5.1, V6.5.3, V6.5.5 | Initial/recovery secret: CSPRNG, short-lived, single use | `setup.integration` › is single use, also under concurrency; expires after 15 minutes; is still valid just before the 15 minutes are over; a newer recovery link supersedes the older one |
+| V6.4.2 | No hints or secret questions | none exist (no such column or endpoint) |
+| V6.4.3 | Recovery does not bypass a second factor | no second factor exists (EX-001); recovery needs host access to the container (`cli.test`, `setup.integration` › CLI recovery) |
+| V6.5.2 | Stored recovery secret is hashed | `setup.integration` › stores only a digest of the token, never the token itself |
+| V6.6.3 | Rate limiting of the code-based exchange | `setup.integration` › throttles token guesses per source address, valid link included |
+| V7.1.1 | Timeouts documented | §2.2 table |
+| V7.1.2 | Concurrent sessions documented | unlimited concurrent sessions of the single owner, each listed and revocable (§2.2, `session.list`) |
+| V7.2.1, V7.2.2 | Server-side session verification with generated reference tokens | `session.integration` › stores only a digest of the session value; gives every invalid credential the same answer |
+| V7.2.3 | ≥ 128 bits from a CSPRNG | 256 bits from `crypto.randomBytes` (§2.2); `session.integration` › creates a session with a hardened cookie and hands out the CSRF token (value length) |
+| V7.2.4 | New token at login | `session.integration` › issues a new session value at every login (no session fixation) |
+| V7.3.1, V7.3.2 | Idle and absolute timeout enforced | `session.integration` › expires an idle session after 24 hours without use, without redirect; expires a session absolutely after 30 days, however active it is; reports the idle expiry shortened by the absolute limit (clock-controlled) |
+| V7.4.1 | Logout and expiry end the session server-side | `session.integration` › logs out: 204, cookie cleared, session unusable, audited; rejects a revoked session immediately |
+| V7.4.2 | Disabled/deleted account ends sessions | not applicable in v0.1.0 (the single owner cannot be disabled or deleted); recovery revokes all sessions (`setup.integration` › revokes nothing when the link is issued, and every session when it is used) |
+| V7.4.3 | Option to end other sessions after a password change | `session.integration` › changes the password and, by default, ends every other session; keeps the other sessions when asked to |
+| V7.4.4 | Logout reachable from every authenticated page | *later*: web application card (the endpoint exists) |
+| V7.4.5, V7.5.2 | View and end sessions | `session.integration` › session administration (list, revoke, pagination, 404/400 handling) |
+| V7.5.1 | Re-authentication before changing authentication data | `session.integration` › requires the current password and never reveals which part was wrong beyond the field |
+| V7.6.2 | A session is created only by an explicit action | `session.integration` › login; `setup.integration` › link exchange; no implicit session creation on any other route |
+| V3.3.1, V3.3.3, V3.3.4 | `Secure`, `__Host-` prefix, `HttpOnly` | `http.test` › session cookie attributes (SEC-P1); `scripts/compose-smoke.sh` checks the attributes on the deployed response |
+| V3.3.2 | `SameSite` set by purpose | `http.test` (SameSite=Lax); rationale in D-081 item 3 |
+| V3.5.1, V3.5.3 | Cross-origin request defence; unsafe operations use unsafe methods | `session.integration` › CSRF protection (wrong, foreign or empty token; foreign origin with a valid token; `Sec-Fetch-Site`; safe methods exempt; no token accepted from the body); `http.test` › origin check of the CSRF defence |
+| V4.1.3, NFR-SEC-010 | Forwarded headers cannot be overridden by the end user | `session.integration` › ignores spoofed forwarding headers from untrusted peers; trusted proxy configuration › honours X-Forwarded-For only from a configured trusted proxy |
+| V3.4.4 | `X-Content-Type-Options: nosniff` | `session.integration` › answers every authentication response with no-store and nosniff; `conventions.test` › sets X-Content-Type-Options: nosniff on every response |
+| V14.2.1 | No sensitive data in URL or query string | `setup.integration` (link token in the fragment); `cli.test` › builds a link whose token is in the URL fragment, never in the query; `session.integration` › keeps passwords, cookies and tokens out of operational logs (query canary) |
+| V14.3.2 | `Cache-Control: no-store` for sensitive responses | `session.integration` › answers every authentication response with no-store and nosniff |
+| V11.4.2 | Password hashing function and parameters | `password.test` › reproduces the RFC 9106 Argon2id vector; uses the approved parameters; stores an Argon2id PHC string; flags hashes made with different parameters; `session.integration` › upgrades a hash made with weaker parameters on a successful login |
+| V11.5.1 | Non-guessable values from a CSPRNG with ≥ 128 bits | `node:crypto` `randomBytes(32)` for session, CSRF and link tokens; salt 128 bits (`password.test`) |
+| V11.2.1 | Industry-validated implementations | Node `node:crypto` (OpenSSL) for Argon2id, SHA-256 and randomness; no custom cryptography |
+| V16.2.1, V16.3.1 | Authentication events logged with who/what/when | `session.integration` › audits every security-relevant operation with the acting principal and no secrets (`auth.login.succeeded`/`failed`, `auth.logout`, `auth.session.revoked`, `auth.password.changed`/`change_rejected`, `auth.csrf.rejected`, `auth.link.issued`/`redeemed`/`rejected`, `auth.owner.created`, `auth.password.set`); `setup.integration` › audit entries for setup and recovery |
+| V16.2.5 | No credentials in logs | `session.integration` › keeps passwords, cookies and tokens out of operational logs on success, failure and error paths; `setup.integration` › never leaks the link or the password into operational logs or the audit log |
+| V16.4.2 | Audit cannot be modified | `setup.integration` › is append-only: UPDATE, DELETE and TRUNCATE are rejected by the database (migration `0003_audit_log`) |
+| V16.5.1 | Generic error answers | `conventions.test` › hides internal error detail; `problem.test` › answers every credential failure identically (no oracle) |
+
+Negative and abuse cases required by the card: wrong password and unknown account (identical answer), blocklisted and short passwords, throttling per account and per source, CSRF (token, origin), expired, revoked and malformed sessions, expired, used, superseded and unknown links, concurrent link use and concurrent setup, oversized and malformed bodies.
+
 ## 10. Documented exception register
 
 **[Approved, D-039]** Exceptions require explicit owner approval and documented scope; an open verification gap is not an accepted exception. The register lists the approved exceptions below.
 
 | ID | Baseline area / deviation | Approval / rationale | Compensating controls | Revisit condition | Evidence status |
 |---|---|---|---|---|---|
-| EX-001 | Authentication: single-factor password login rather than a second-factor-capable initial interactive login | D-036/D-039; R-017; owner-approved for private-network deployment; OIDC deferred after initial release | ≥15-character passwords, offline blocklist, Argon2id, throttling, secure/expiring/revocable sessions, audit, owner CLI setup/recovery | Before exposure beyond the private network, add a second factor or OIDC as advised by D-036/R-017; reassess when OIDC ships | Design approval only; implementation and deployment evidence pending |
+| EX-001 | Authentication: single-factor password login rather than a second-factor-capable initial interactive login | D-036/D-039; R-017; owner-approved for private-network deployment; OIDC deferred after initial release | ≥15-character passwords, offline blocklist, Argon2id, throttling, secure/expiring/revocable sessions, audit, owner CLI setup/recovery | Before exposure beyond the private network, add a second factor or OIDC as advised by D-036/R-017; reassess when OIDC ships | Compensating controls implemented and tested in v0.1.0 (§9.1); deployment evidence on the final exposure model pending |
 
 | EX-002 | File Handling: no malware scan of uploads when the optional scanner sidecar is disabled (default) | D-077; ClamAV memory footprint exceeds the D-066 reference hardware budget | Raster re-encoding; SVG sanitization; PDF download-only; media-element playback with validated type; `nosniff` and sandboxing CSP; authenticated, write-scoped uploads; optional ClamAV sidecar with quarantine-until-scanned | When hardware baseline changes or a lightweight offline scanner becomes viable | Design approval only; implementation evidence pending |
 
@@ -277,7 +347,7 @@ Absolute refresh-token expiry is resolved by D-072 (no exception needed). No exc
 
 ## Open points for owner review
 
-- **[Proposed] SEC-P1:** Approve the exact session idle/absolute expiry, cookie `SameSite`, throttle/backoff, maximum password-length capacity and authorization-server library/configuration. Approved minimums remain unchanged.
+- **[Approved, D-081] SEC-P1:** resolved by the owner's disposition recorded in §2.2; the authorization-server library question belongs to SEC-P2 (device tokens, v0.5.0).
 - **[Proposed] SEC-P2:** Select token format/validation/key-rotation and access-token revocation semantics; define absolute refresh-token lifetime to close the ASVS-versus-idle-only D-034 gap.
 - **SEC-P3:** REST v0.1.0–v0.2.0 operations (including restore and revert) are specified in `API_SPECIFICATION.md` §4.2 and await owner approval of the spec PR; still to be specified with their milestones: unmerge, export, feedback and all MCP operations. No implicit scope hierarchy or `admin` wildcard is specified.
 - **[Proposed] SEC-P4:** Approve the browser security-header/CSP and proxy ownership profile plus safe outbound link-check destinations/redirect/timeout policy.

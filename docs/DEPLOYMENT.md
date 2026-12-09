@@ -72,8 +72,21 @@ The final variable names and full schema are **[Proposed]** for the implementati
 | `DATABASE_PASSWORD` / `DATABASE_PASSWORD_FILE` | required (discrete form) | Password, preferably as a secret file. |
 | `DATABASE_POOL_MAX` | `10` | Pool size (2–100), shared with the job queue. |
 | `DATABASE_STARTUP_TIMEOUT_MS` | `60000` | How long start-up waits for the database before exiting with an error. |
+| `PUBLIC_ORIGIN` | **required** (Compose: `NOETELIA_PUBLIC_ORIGIN`, default `http://localhost:<port>`) | External origin users open, `scheme://host[:port]` without path. `https` is required; `http` only for `localhost`/`127.0.0.1`/`[::1]`. Anchors the CSRF origin check and the owner login link; never derived from request headers. **[Approved, D-081]** |
+| `TRUSTED_PROXIES` | empty (Compose: `NOETELIA_TRUSTED_PROXIES`) | Comma-separated IPs/CIDRs of the reverse proxies whose `X-Forwarded-*` headers are honoured for the client address (login throttling, audit). Empty: forwarded headers are ignored. **[Approved, NFR-SEC-010]** |
+| `SESSION_IDLE_TIMEOUT_SECONDS`, `SESSION_ABSOLUTE_TIMEOUT_SECONDS` | `86400`, `2592000` | Session idle and absolute lifetime (60 s – 400 d; idle not above absolute). **[Approved, D-081]** |
+| `LOGIN_ACCOUNT_FREE_FAILURES`, `LOGIN_SOURCE_FREE_FAILURES`, `LOGIN_MAX_DELAY_SECONDS`, `LOGIN_FAILURE_WINDOW_SECONDS` | `3`, `10`, `900`, `3600` | Progressive login delay (SECURITY.md §2.2); the window must not be shorter than the maximum delay. **[Approved, D-081]** |
 
-Public origin/trusted proxy, session, media, backup and metrics settings are added by the features that use them.
+Media, backup and metrics settings are added by the features that use them. Compose does not pass the session and throttle settings through; set them in a Compose override only with a reason (the defaults are the owner-approved values).
+
+**Owner CLI (v0.1.0).** The image contains the command `noetelia`; run it inside the running `app` container (it reads the same `DATABASE_*` and `PUBLIC_ORIGIN` settings and needs a migrated database, so start the stack first):
+
+```sh
+docker compose exec app noetelia auth setup [--username NAME]   # first run: creates the owner (default name "owner"), prints the one-time link
+docker compose exec app noetelia auth recover                    # forgotten password: prints a new one-time link
+```
+
+The link goes to stdout (messages to stderr), is valid for 15 minutes, works once and appears nowhere else; the database keeps only a digest. `setup` is refused once the owner has a password; `recover` is refused before. A newer link supersedes older unused ones. Using the link sets the password and ends every earlier session; merely issuing it changes nothing. See `SECURITY.md` §2.1 for the exchange and for what is delivered by the web application card.
 
 The initial release uses local password login only; OIDC/Authentik follows after initial release. The app does not send password-reset e-mail. First-run setup and forgotten-password recovery use an owner-operated CLI command inside the app container to generate a single-use login link valid for 15 minutes. There is no “first visitor sets password” flow. **[Approved, D-036]**
 
