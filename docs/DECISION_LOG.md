@@ -1292,3 +1292,26 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Affects:** FR-AUTH-002/006/008, NFR-SEC-001/004/008…010, D-036, D-037, D-079 (SEC-P1 closed),
   `SECURITY.md` §2, §7, §9, §10, `DEPLOYMENT.md` §4, `DATA_MODEL.md` §2/§9, `API_SPECIFICATION.md`
   §4.2/§4.3.
+
+### D-082 · 2026-12-09 · Sign-in pages in v0.1.0 and their SEC-P4 header profile
+
+- **Decision:** on review finding 2 of card v0.1-8 (Kanban `t_001fd3b1`, issue #10) the owner chose
+  to deliver the pages in that card rather than defer them (the approval is recorded on the card).
+  The server serves two minimal static pages, `/login` and `/auth/link` (the target of the CLI
+  setup/recovery link), plus one same-origin script (`/auth/assets/auth.js`) and one style sheet
+  (`/auth/assets/auth.css`). They add no framework or dependency and no application UI; the web
+  application card brings the application UI and its own, wider browser-hardening profile.
+- **SEC-P4, scoped to these four URLs (approved):**
+  `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`,
+  `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` (already sent on every
+  response) and `Cache-Control: no-store`. No inline script or style; no external origin.
+- **Behaviour (approved):** the pages submit through the existing REST API (`auth.login`,
+  `auth.link.redeem`, `auth.session.get`, `auth.logout`); the setup/recovery token is read from the
+  URL fragment and removed from the address bar before anything else happens, and is kept only in
+  memory. The pages add no new credential, cookie or storage.
+- **Does not decide:** the CSP/header profile of the application UI, KaTeX, media or video
+  embedding, and the proxy header ownership contract: SEC-P4 stays *Proposed* for everything
+  except these four URLs. It does not waive independent review, exact-head CI, or the owner's
+  GitHub approval of the owner-gated PR.
+- **Affects:** FR-AUTH-002/006, NFR-SEC-004/008, D-036, D-081 (item 9), `SECURITY.md` §2.1, §4.1,
+  §9.1, `DEPLOYMENT.md` §4.
