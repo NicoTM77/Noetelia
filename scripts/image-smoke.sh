@@ -52,11 +52,14 @@ docker network create "$network" >/dev/null
 docker run -d --name "$db" --network "$network" --network-alias db \
   -e POSTGRES_DB=noetelia -e POSTGRES_USER=noetelia -e POSTGRES_PASSWORD="$password" \
   "$postgres_image" >/dev/null
-for _ in $(seq 1 60); do
-  docker exec "$db" pg_isready -U noetelia -d noetelia >/dev/null 2>&1 && break
+# Probe over TCP: the temporary server of the image's first-start initialization listens on the
+# Unix socket only, so a socket-based check can succeed just before that server is shut down.
+db_ready() { docker exec "$db" pg_isready -h 127.0.0.1 -U noetelia -d noetelia >/dev/null 2>&1; }
+for _ in $(seq 1 90); do
+  db_ready && break
   sleep 1
 done
-docker exec "$db" pg_isready -U noetelia -d noetelia >/dev/null 2>&1 || fail "PostgreSQL did not become ready"
+db_ready || fail "PostgreSQL did not become ready"
 
 step "start the application (hardened like compose.yaml)"
 docker run -d --name "$app" --network "$network" \
