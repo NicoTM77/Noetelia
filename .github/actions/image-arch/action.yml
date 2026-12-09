@@ -100,7 +100,12 @@ runs:
         fi
         bash scripts/image-smoke.sh "$ref" "$ARCH"
 
-    - name: Generate SBOM (SPDX)
+    - name: Prepare output directory (the SBOM action does not create it)
+      if: inputs.push == 'true'
+      shell: bash
+      run: mkdir -p out
+
+    - name: Generate SBOM (SPDX) with Syft
       if: inputs.push == 'true'
       uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       with:
@@ -116,7 +121,6 @@ runs:
       env:
         DIGEST: ${{ steps.push.outputs.digest }}
       run: |
-        mkdir -p out
         printf '%s' "$DIGEST" > out/digest
         echo "digest: $DIGEST"
 
