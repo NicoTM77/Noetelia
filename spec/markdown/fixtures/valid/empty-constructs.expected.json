@@ -1,0 +1,129 @@
+{
+  "id": "empty-constructs",
+  "title": "Constructs without content are omitted (empty quote, list items, containers, textless links, empty emphasis)",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "D-081",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Before."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "start": null,
+          "tight": true,
+          "children": [
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "first"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "list_item",
+              "children": [
+                {
+                  "type": "paragraph",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "third"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "Text  and  and  removed."
+            }
+          ]
+        },
+        {
+          "type": "callout",
+          "kind": "tip",
+          "title": [],
+          "children": [
+            {
+              "type": "paragraph",
+              "children": [
+                {
+                  "type": "text",
+                  "value": "Body of a callout whose title was omitted."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "table",
+          "align": [
+            null,
+            null
+          ],
+          "children": [
+            {
+              "type": "table_row",
+              "header": true,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": []
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Cell"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "children": [
+            {
+              "type": "text",
+              "value": "After."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

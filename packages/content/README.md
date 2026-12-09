@@ -48,10 +48,10 @@ Decoded text, code and math are plain strings: consumers must escape them when r
 
 ## Notes on the AST
 
-- The schema requires non-empty `children` in containers (`paragraph`, `blockquote`, `list_item`,
-  `emphasis`, `link`, `callout`, …). Constructs that have no content after parsing — `*[](u)*`, a
-  link with an empty label, an empty quote or an empty directive container — are therefore omitted
-  from the AST; an empty `claim`/`details` label is reported as `missing_label`.
+- Constructs that have no content after parsing — `*[](u)*`, a link with an empty label, an empty
+  quote or an empty directive container — are omitted from the AST without an error; an empty
+  `claim`/`details` label is still `missing_label` (decision D-081 (a),
+  `noetelia-markdown-1.md` §6.1).
 - Source text of rejected constructs is skipped, not guessed at: errors inside one construct follow
   the total order of §7.2, which the `directive-precedence` fixture pins.
 - A block citation supports its immediately preceding _source_ sibling (provenance §3.3). If that
@@ -60,16 +60,17 @@ Decoded text, code and math are plain strings: consumers must escape them when r
 - An autolink inside link text deactivates the enclosing `[` openers (CommonMark's inner-most-link
   rule), so the output never nests links (§4.5, §6).
 
-## Interpretations awaiting the owner's decision
+## Owner-approved parser policies (D-081)
 
-The specification is silent on these; the parser implements the following and they are listed as
-deviations in the PR (AGENTS.md §2):
+Three rules the dialect specification was silent on were approved by the owner on 2026-12-09 and are
+recorded in `docs/DECISION_LOG.md` (D-081), in the specification and in fixtures:
 
-1. **Empty constructs are omitted** (see above) instead of being an error or a spec change.
-2. **Inline nesting bound:** more than 16 levels of emphasis/strong/link/label nesting is rejected
-   with `limit_exceeded` (`limit: nesting_depth`); §2.5/§7.2 define that limit for containers only.
-3. **`$$` around nothing** (`$$\n$$`, `$$\n\n$$`) is not a math block: the delimiters stay literal
-   text in a paragraph.
+1. **Empty constructs are omitted** — `noetelia-markdown-1.md` §6.1, `provenance-1.md` §3.3;
+   fixtures `valid/empty-constructs`, `invalid/citation-after-omitted-sibling`.
+2. **Inline nesting is bounded at 16 levels** (`limit_exceeded`, `nesting_depth`; counted per inline
+   content, separately from the container depth) — §2.5, §4.9, §7.2, §7.4; fixtures
+   `valid/inline-nesting-limit`, `invalid/limit-inline-nesting-depth`.
+3. **`$$` around nothing is literal paragraph text** — §3.5; fixture `valid/empty-math`.
 
 ## Tests
 

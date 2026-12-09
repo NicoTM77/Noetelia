@@ -107,6 +107,17 @@ a `claim` or a table cell it is `citation_missing_anchor`.
 citations share that block. A block citation that is the first block of its container is
 `citation_missing_anchor`. To cite a whole callout or quote, place the citation after the container.
 
+The supported block is the immediately preceding sibling **in the source**, and the anchor indexes are
+those of the AST (`noetelia-markdown-1.md` §6.1, decision D-081):
+
+* If that sibling was **omitted** because it has no content (an empty quote, an empty
+  callout, details or claim container, a list whose items are all empty, or a paragraph that is only a
+  textless link), the citation has
+  nothing to support and is `citation_missing_anchor`. It never re-anchors to an earlier block and never
+  shares the anchor of a citation that stands before the omitted block.
+* If that sibling was **rejected because of an error** (it is then in no AST), the citation reports no
+  error of its own: the sibling's error is already reported (one defect, one error).
+
 ### 3.4 Target
 
 The **target** of a citation is the nearest enclosing `claim_span`/`claim_block`

@@ -585,6 +585,152 @@ describe('block citations anchor to the immediately preceding sibling (provenanc
   });
 });
 
+describe('owner-approved policies (D-081)', () => {
+  const U = 'https://a.org';
+  const nest = (levels: number, inner: string): string => {
+    let open = '';
+    let close = '';
+    for (let i = 1; i <= levels; i += 1) {
+      const d = i % 2 === 1 ? '*' : '_';
+      open += `${d}w${String(i)} `;
+      close = ` w${String(i)}${d}${close}`;
+    }
+    return `${open}${inner}${close}`;
+  };
+
+  describe('(a) empty constructs are omitted (spec §6.1)', () => {
+    it('keeps the start and tightness decided by the source when items are omitted', () => {
+      expect(blocks('3.\n4. x\n5.')).toMatchObject([
+        { type: 'list', ordered: true, start: 3, tight: true, children: [{ type: 'list_item' }] },
+      ]);
+      expect(blocks('-\n-')).toEqual([]);
+      expect(blocks('Before.\n\n>\n\n>>\n\nAfter.')).toHaveLength(2);
+    });
+
+    it('judges required labels after omission and never turns them into silence', () => {
+      expect(codes(`:::details[[](${U})]\nx\n:::`)).toEqual(['missing_label']);
+      expect(codes(`:claim[[](${U})]{id=${ID.claim}}`)).toEqual(['missing_label']);
+      expect(codes(':::details\nx\n:::')).toEqual(['missing_label']);
+    });
+
+    it('treats a cite label that was all omitted as an empty label', () => {
+      const [first] = blocks(`Text :cite[[](${U})]{id=${ID.cite} kind=paraphrase ${SRC}}`);
+      expect(first).toMatchObject({
+        children: [{ type: 'text' }, { type: 'citation', anchor: { start: 0, end: 1 } }],
+      });
+      expect(codes(`[](${U}):cite{id=${ID.cite} kind=paraphrase ${SRC}}`)).toEqual([
+        'citation_missing_anchor',
+      ]);
+    });
+
+    it('still reports the errors inside omitted constructs', () => {
+      expect(codes('*[](ftp://a.org)*')).toEqual(['url_scheme_not_allowed']);
+      expect(codes('>\n\n[](javascript:x)')).toEqual(['url_scheme_not_allowed']);
+    });
+
+    it('keeps an empty table cell and an empty callout title', () => {
+      const [table, callout] = blocks(
+        `| [](${U}) |\n|---|\n\n:::callout[[](${U})]{kind=tip}\nBody\n:::`,
+      );
+      expect(table).toMatchObject({
+        children: [{ children: [{ type: 'table_cell', children: [] }] }],
+      });
+      expect(callout).toMatchObject({ type: 'callout', title: [] });
+    });
+  });
+
+  describe('(b) inline nesting is bounded at 16 levels (spec §4.9)', () => {
+    // the 17th level starts where the openers of the first 16 levels end
+    const level17 = nest(16, 'X').indexOf('X');
+    const limits = (source: string): [number, number][] =>
+      failure(source)
+        .errors.filter((e) => e.code === 'limit_exceeded')
+        .map((e) => [e.location.start.offset, e.location.end.offset]);
+
+    it('accepts 16 and rejects the 17th level, once, at its first token', () => {
+      expect(parse(nest(16, 'x')).ok).toBe(true);
+      expect(limits(nest(17, 'x'))).toEqual([[level17, level17 + 1]]);
+      expect(limits(nest(18, 'x'))).toEqual([[level17, level17 + 1]]);
+      expect(failure(nest(17, 'x')).errors[0]).toMatchObject({
+        rule: 'NMD-E002',
+        details: { limit: 'nesting_depth', max: 16 },
+      });
+    });
+
+    it('counts each kind of construct and locates it at its first token', () => {
+      const claim = `:claim[x]{id=${ID.claim}}`;
+      const link = `[x](${U})`;
+      const internal = `[x](noetelia:section/${ID.section})`;
+      // a link, internal link, autolink or text directive is the 16th level inside 15 emphases ...
+      for (const inner of [link, internal, `<${U}>`, claim]) {
+        expect(parse(nest(15, inner)).ok, inner).toBe(true);
+      }
+      // ... and the 17th inside 16
+      const at = (length: number): [number, number][] => [[level17, level17 + length]];
+      expect(limits(nest(16, link))).toEqual(at(1));
+      expect(limits(nest(16, internal))).toEqual(at(1));
+      expect(limits(nest(16, `<${U}>`))).toEqual(at(1));
+      expect(limits(nest(16, claim))).toEqual(at(':claim'.length));
+      expect(limits(nest(16, '**x**'))).toEqual(at(2));
+      expect(limits(nest(16, '_x_'))).toEqual(at(1));
+    });
+
+    it('counts the depth per inline content, separately from the container depth', () => {
+      const quotes = `${'> '.repeat(16)}${nest(16, 'x')}`;
+      expect(parse(quotes).ok).toBe(true);
+      expect(codes(`${'> '.repeat(17)}x`)).toEqual(['limit_exceeded']);
+      expect(parse(`:::callout[${nest(16, 'x')}]{kind=note}\nBody\n:::`).ok).toBe(true);
+      expect(codes(`:::callout[${nest(17, 'x')}]{kind=note}\nBody\n:::`)).toEqual([
+        'limit_exceeded',
+      ]);
+      expect(codes(`| ${nest(17, 'x')} |\n|---|`)).toEqual(['limit_exceeded']);
+    });
+
+    it('keeps recognition errors, also inside a rejected construct, and skips structural checks', () => {
+      expect(codes(nest(16, '[x](ftp://a.org)'))).toEqual([
+        'limit_exceeded',
+        'url_scheme_not_allowed',
+      ]);
+      expect(codes(nest(16, '*[x](ftp://a.org)*'))).toEqual([
+        'limit_exceeded',
+        'url_scheme_not_allowed',
+      ]);
+      expect(codes(nest(16, '*<b>*'))).toEqual(['limit_exceeded', 'raw_html']);
+      // directive checks need the finished structure: not run inside the rejected construct
+      expect(codes(nest(16, '*:bogus[x]*'))).toEqual(['limit_exceeded']);
+      expect(codes(nest(16, ':bogus[x]'))).toEqual(['limit_exceeded']);
+    });
+  });
+
+  describe('(c) `$$` around nothing is literal paragraph text (spec §3.5)', () => {
+    const pair = {
+      type: 'paragraph',
+      children: [
+        { type: 'text', value: '$$' },
+        { type: 'softbreak' },
+        { type: 'text', value: '$$' },
+      ],
+    };
+
+    it('yields one paragraph for adjacent and for blank-separated delimiters', () => {
+      expect(blocks('$$\n$$')).toEqual([pair]);
+      expect(blocks('$$\n\n$$')).toEqual([pair]);
+      expect(blocks('$$\n\n  \n$$\n\nx')).toHaveLength(2);
+      expect(blocks('A\n$$\n$$\nB')).toHaveLength(3);
+      expect(blocks('> $$\n> $$')).toEqual([{ type: 'blockquote', children: [pair] }]);
+    });
+
+    it('is still recognised by its opening line', () => {
+      expect(codes('$$\n$$\n$$')).toEqual(['unterminated_math_block']);
+      expect(codes('$$\n$$', { profile: 'summary' })).toEqual(['profile_violation']);
+      expect(blocks('$$\nx\n$$')).toEqual([{ type: 'math_block', tex: 'x' }]);
+      expect(blocks('$$$$')).toEqual([
+        { type: 'paragraph', children: [{ type: 'text', value: '$$$$' }] },
+      ]);
+    });
+  });
+});
+
 describe('positions and normalization', () => {
   it('counts code points, not UTF-16 units', () => {
     const [e] = failure('😀😀 <b>').errors;

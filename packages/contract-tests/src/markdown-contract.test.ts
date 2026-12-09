@@ -33,11 +33,14 @@ function readJson(path: string): unknown {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+// `allErrors` stays off: with it, Ajv evaluates every `oneOf` branch of the AST schema at every
+// level, which is exponential in the nesting depth of the AST (6 nested inline levels take seconds,
+// the 16 levels of `valid/inline-nesting-limit` do not finish). A failure still reports the first error.
 const ajv = new Ajv2020({
   strict: true,
   strictRequired: false,
   allowUnionTypes: true,
-  allErrors: true,
+  allErrors: false,
 });
 const schemaFiles = readdirSync(schemaDir)
   .filter((n) => n.endsWith('.schema.json'))

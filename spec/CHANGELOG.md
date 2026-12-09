@@ -31,6 +31,22 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
   `markdown-reference.ts`), as `docs/ARCHITECTURE.md` §3 states; the fixtures and vectors stay in
   `markdown/` (documented in `README.md`); new fixture `invalid/invalid-character-in-url` and a CRLF/CR
   normalization check for every fixture input (§2.2).
+- Parser policies of the Markdown card v0.1-9 (still unreleased; owner-approved 2026-12-09, D-081):
+  (a) empty constructs — a paragraph, emphasis, strong, link or internal link without content, an
+  empty quote, list item, callout, details or claim container, a list whose items are all omitted —
+  are omitted from the AST without an error (`noetelia-markdown-1.md` §6.1); required labels are
+  judged after omission (`missing_label` unchanged), and a block citation whose immediately preceding
+  source sibling was omitted is `citation_missing_anchor`, never re-anchored to an earlier block
+  (`provenance-1.md` §3.3, which also states that a citation after a sibling rejected by an error adds
+  no error); (b) inline nesting is bounded: emphasis, strong, link, internal link and text directive
+  nest at most 16 levels, counted per inline content and independently of the container depth, and
+  the 17th is `limit_exceeded` (`nesting_depth`) at its first token and is skipped (§2.5, §4.9, §7.2,
+  §7.4); (c) an opening `$$` line and a closing `$$` line with no content between them (or only blank
+  lines) are literal paragraph text, not a math block (§3.5). New fixtures `valid/empty-constructs`,
+  `valid/empty-math`, `valid/inline-nesting-limit`, `invalid/citation-after-omitted-sibling` and
+  `invalid/limit-inline-nesting-depth`. Clarifications of contract text that was silent; no existing
+  fixture result changes. Not breaking: nothing has been released and v1 is not frozen before v0.5.0
+  (D-068).
 - REST wire conventions (BR-19, REST part; spec card v0.1-5), pending owner approval: error body and
   code registry shared with the MCP categories, `ETag`/`If-Match`, `Idempotency-Key`, cursor
   pagination, request limits, authentication-error behaviour, versioning/deprecation policy,

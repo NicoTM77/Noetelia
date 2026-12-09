@@ -68,7 +68,9 @@ contains data from layer 2.
    code-point offset in the normalized source; ranges are half-open.
 5. **Limits** (v1 defaults, `limit_exceeded` with `details.limit`): container nesting depth ≤ 16
    (`nesting_depth`; blockquote, list item, callout, details and claim container each add one level),
-   table columns ≤ 32 (`table_columns`), TeX source of one math node ≤ 4096 code points
+   inline nesting depth ≤ 16 (also `nesting_depth`; emphasis, strong, link, internal link and text
+   directive each add one level; counted per inline content and separately from the container depth,
+   §4.9), table columns ≤ 32 (`table_columns`), TeX source of one math node ≤ 4096 code points
    (`math_length`). The request-size limit of a whole body belongs to the API contract
    (`API_SPECIFICATION.md` §8); the error cap is §7.2.
 
@@ -121,6 +123,16 @@ is `$$ tex $$` (single-line form: starts and ends with `$$`, non-empty content b
 exactly `$$` and the block ends at the next line that is exactly `$$` (`unterminated_math_block` when
 there is none). `math_block.tex` is the trimmed content, lines joined by `LF`; it is TeX source and is
 never interpreted by the parser. `$$` anywhere else is not a math delimiter (§4.4).
+
+**`$$` around nothing is not a math block.** If the trimmed content between an opening `$$` line and
+its closing `$$` line is empty — the two lines are adjacent, or only blank lines lie between them
+(`$$` + `$$`, or `$$` + blank line + `$$`) — the pair is not display math (a `math_block` never has an empty
+`tex`). Both delimiter lines stay literal text: the pair yields one `paragraph` whose children are
+`text` `"$$"`, `softbreak`, `text` `"$$"`; the blank lines between them are not part of it. No error is
+reported, and the paragraph does not merge with the neighbouring blocks. The pair is still recognised
+by its opening line: an opening line without a closing line is `unterminated_math_block` as before,
+and in the summary profile the pair is `profile_violation` (`construct` `math_block`, §7.2). The
+single-line form `$$$$` or `$$ $$` has no content either and is ordinary paragraph text (§4.4).
 
 ### 3.6 Tables
 
@@ -261,6 +273,36 @@ link consumes its destination before anything in it is examined, so such a `<` (
 which decodes to `<`) is at most `malformed` under §4.5 and is never `raw_html`.
 Write `\<` or `&lt;` (or use math/code) for a literal less-than sign. A `<` followed by anything else
 (space, digit, `=`) is plain text. No HTML is ever allowed through, no sanitizer is involved.
+
+### 4.9 Inline nesting depth
+
+Inline constructs nest only through `emphasis`, `strong`, `link` (an autolink is a `link`),
+`internal_link` and text directives (§5; the label of a directive is nested one level inside it). Each of
+these constructs adds one level, and **at most 16 levels** may be nested (decision D-081; the same
+`limit_exceeded` limit `nesting_depth` as the containers of §2.5, `max` 16).
+
+* **Counting.** The depth is counted per *inline content* — one paragraph, one table cell, one block
+  directive label (callout title, details summary, caption) — starting at 0 for its outermost
+  construct. The container depth of §2.5 (blocks) and the inline depth are independent: a paragraph
+  inside 16 nested containers may itself hold 16 nested inline levels. A construct is at level *n*
+  when it is nested inside *n − 1* of the constructs above; so 16 nested levels are valid and the
+  17th is the first to be rejected. `text`, `code`, `math_inline` and breaks are leaves and add no
+  level.
+* **Error.** The construct at level 17 is rejected with `limit_exceeded` (`details.limit`
+  `nesting_depth`, `max` 16), located at its first token: the delimiter characters of the opening of an
+  `emphasis` or `strong` (one or two), the `[` of a link or internal link, the `<` of an autolink, the
+  head of a text directive (§7.4). One error is reported per rejected construct; it is not repeated
+  for the constructs it would have contained.
+* **Recovery.** The rejected construct is skipped as a whole, to its end, and the text after it is
+  examined as usual (§7.2). The checks that need the finished inline structure are not run inside it:
+  the directive checks of §7.2 (check 5.2 onward: unknown directive, placement, attributes, anchoring),
+  the depth errors of constructs it would have contained, and the node itself. The errors found while
+  the text is *recognised* do not depend on the depth and are reported as usual, also for the rejected
+  construct and inside it: `invalid_character`, `raw_html`, `markdown_image_not_allowed`,
+  `malformed_directive` (§5.1), `link_title_not_allowed` and the URL errors of §4.5. So a link at
+  level 17 whose destination is `ftp://example.org` yields `limit_exceeded` and
+  `url_scheme_not_allowed`, and a `<b>` inside a rejected emphasis is still `raw_html`, while an
+  unknown directive inside it is not reported.
 
 ## 5. Directives
 
@@ -406,6 +448,40 @@ boundary; captions, titles and summaries free of directives; no `softbreak`/`har
 rules of §2.3 on every string (no `Cc` character except `TAB` and, where allowed, `LF`) and the
 single-line rule of §5.2 (`alt`, `note`, `title`, `attribution`, `licence`).
 
+### 6.1 Empty constructs are omitted
+
+The schema requires non-empty `children` wherever a node has them; only `table_cell`, the `title` of a
+`callout` and the root `document` may be empty (§3.6, §6). A construct that has **no content** after parsing
+therefore produces **no node** (decision D-081). Nothing is reported and nothing is emitted in its place.
+The omitted constructs, each when no child remains after the omissions inside it (innermost first):
+
+| Construct | Omitted when |
+|---|---|
+| `paragraph` | all its inline content was omitted (e.g. a paragraph that is only `[](https://example.org)`) |
+| `emphasis`, `strong` | no inline child remains (`*[](https://example.org)*`) |
+| `link`, `internal_link` | the link text is empty or all its content was omitted (`[](https://example.org)`; a text of spaces is `text`, not empty) |
+| `blockquote`, `list_item`, `callout`, `details`, `claim_block` | no child block remains (`>` alone; an empty `:::callout{kind=note}` … `:::`) |
+| `list` | every item was omitted; otherwise the remaining items stay in source order |
+
+Further rules:
+
+* **Validation is not affected.** Omission happens after all checks: every error inside an omitted
+  construct is still reported with its normal location (`[](ftp://example.org)` is
+  `url_scheme_not_allowed`), and only constructs without errors vanish. `list.start` and `list.tight`
+  are decided by the source (the first item's number, the CommonMark rule), also when items are omitted.
+* **Required labels.** A label that must carry content is judged *after* omission: an empty
+  `details` label, an empty `:claim[…]` label or one whose content was all omitted
+  (`:::details[[](https://example.org)]`) is `missing_label` (§5.2, §7.2) — omission never replaces that
+  error. An empty `:cite[…]` label is the same as no label (`provenance-1.md` §3.1), also when its
+  content was all omitted.
+* **Not omitted.** A `table_cell` and the `title` of a `callout` may be empty; a cell whose content was
+  all omitted stays (`children: []`) and so does the title (`[]`). A body whose blocks were all omitted
+  gives the empty document (`children: []`).
+* **Indexes and citations.** `anchor` indexes are positions in the `children` array of the AST, so
+  omitted siblings do not occupy an index. A block citation whose immediately preceding sibling in the
+  source was omitted has nothing to support and is `citation_missing_anchor`; it is never moved to an
+  earlier block (`provenance-1.md` §3.3).
+
 ## 7. Validation
 
 ### 7.1 Result
@@ -472,7 +548,9 @@ recovery decides only *which later constructs are examined*, never which nodes e
 **Document-level checks.** `unsupported_dialect_version` is raised before anything else and is the only
 error: the source is not parsed. `invalid_character` is found by its own pass (§2.3) and never
 suppresses or causes another error. `limit_exceeded` (`nesting_depth`) is raised at the first token of
-the container that would be one level too deep. In the summary profile `profile_violation` is checked on
+the container that would be one level too deep and, for inline content, at the first token of the
+inline construct that would be at level 17 (§4.9: the opening delimiter, `[`, `<` or directive head);
+the two depths are counted independently. In the summary profile `profile_violation` is checked on
 the top-level blocks of the document only (every top-level block other than the first paragraph); a
 top-level block directive is `directive_context`/`not_allowed_in_profile` instead (check 5.4).
 
@@ -482,7 +560,10 @@ matched as usual). A construct rejected by `invalid_code_info`, `unterminated_fe
 as a whole**: to its closing line, or — when it has none — to the end of the enclosing container or the
 document. A `malformed_directive` construct extends to the end of its line: nothing after the point of
 failure on that line is examined (a label that was closed before the failure is still examined). An
-inline construct in error does not stop the examination of the text around it.
+inline construct in error does not stop the examination of the text around it. An inline construct
+rejected by `limit_exceeded` (`nesting_depth`, §4.9) is skipped as a whole, to its end: the checks
+that need the finished inline structure are not run inside it, errors found while recognising the text
+(§4.9) still are, and the examination resumes with the text after it.
 
 **Cap.** The whole source is examined; the first **100** errors of the sorted list are returned and
 `errors_truncated` is `true` if more were found (the cap of the REST conventions). Layer 2 (§7.3) has the
@@ -514,7 +595,7 @@ first heading-text character to the last underline character.
 | Code | Rule | Layer | Span | `details` | Raised when |
 |---|---|---|---|---|---|
 | `invalid_character` | NMD-E001 | 1 | char | — | forbidden control character or reference to one (§2.3) |
-| `limit_exceeded` | NMD-E002 | 1 | first token of the construct (`table_columns`: header row line; `math_length`: the math line/construct) | `limit`, `max` | §2.5 |
+| `limit_exceeded` | NMD-E002 | 1 | first token of the construct (`table_columns`: header row line; `math_length`: the math line/construct; inline `nesting_depth`: the opening delimiter of an `emphasis`/`strong`, the `[` of a link, the `<` of an autolink or the *head* of a text directive, §4.9) | `limit`, `max` | §2.5, §4.9 |
 | `unsupported_dialect_version` | NMD-E003 | 1 | empty range at 1:1 | `requested` | version outside §1 |
 | `profile_violation` | NMD-E004 | 1 | line of each offending top-level block | `construct` | summary profile: a top-level block other than the first paragraph (a block directive is `directive_context` instead, §7.2) |
 | `raw_html` | NMD-E005 | 1 | char (`<`) | — | §4.8 |
