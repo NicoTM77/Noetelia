@@ -87,6 +87,12 @@ class Block {
   hadError = false;
   /** Summary profile: this paragraph holds the "first paragraph" slot (§7.2). */
   claimedFirst = false;
+  /**
+   * Summary profile: a non-first top-level paragraph whose violation is decided once its type
+   * is final (it may still become a table, a setext heading or definitions). The block is
+   * `skipped` meanwhile, so nothing inside it is reported.
+   */
+  pendingProfile: [number, number] | null = null;
   /** Source index of the first character of the line that opened the block. */
   start = 0;
   // finished leaf node
@@ -378,8 +384,17 @@ export class BlockParser {
       block.claimedFirst = true;
       return;
     }
-    this.report(false, 'profile_violation', span[0], span[1], { construct });
+    if (block.type === 'paragraph') {
+      block.pendingProfile = span;
+    } else {
+      this.report(false, 'profile_violation', span[0], span[1], { construct });
+    }
     block.skipped = true;
+  }
+
+  /** `skipped` for errors about the block's own type (not those hidden by a pending violation). */
+  private ownSkipped(block: Block): boolean {
+    return block.skipped && block.pendingProfile === null;
   }
 
   /** The paragraph turned out to be no paragraph (table, setext heading, only definitions). */
@@ -621,11 +636,12 @@ export class BlockParser {
       this.closeUnmatchedBlocks();
       const start = container.lines[0]?.start ?? at;
       this.report(
-        container.skipped,
+        this.ownSkipped(container),
         'heading_not_allowed',
         start,
         this.lineSpan(this.nextNonspace)[1],
       );
+      container.pendingProfile = null;
       container.type = 'skip';
       this.releaseFirstParagraph(container);
       container.lines = [];
@@ -662,9 +678,10 @@ export class BlockParser {
     if (header !== undefined && this.profile === 'summary' && block.parent === this.doc) {
       let z = header.text.length;
       while (z > 0 && isSpaceOrTab(header.text[z - 1])) z -= 1;
-      this.report(block.skipped, 'profile_violation', header.start, header.start + z, {
+      this.report(this.ownSkipped(block), 'profile_violation', header.start, header.start + z, {
         construct: 'table',
       });
+      block.pendingProfile = null;
       block.skipped = true;
     }
     block.lines.push({ text: rest, start: at });
@@ -1040,6 +1057,7 @@ export class BlockParser {
   private finishParagraph(block: Block): void {
     let t = this.paragraphText(block.lines);
     const skipped = block.skipped;
+    const ownSkipped = this.ownSkipped(block);
     // link reference definitions are rejected, one error each (§3.9)
     const budget: Budget = { n: 4 * t.text.length + 4096 };
     let pos = 0;
@@ -1048,7 +1066,12 @@ export class BlockParser {
       if (def === null) break;
       let last = def.last;
       while (last > pos && (t.text[last - 1] === ' ' || t.text[last - 1] === '\t')) last -= 1;
-      this.report(skipped, 'reference_definition_not_allowed', srcStart(t, pos), srcEnd(t, last));
+      this.report(
+        ownSkipped,
+        'reference_definition_not_allowed',
+        srcStart(t, pos),
+        srcEnd(t, last),
+      );
       pos = def.end;
     }
     if (pos > 0) t = sliceText(t, Math.min(pos, t.text.length), t.text.length);
@@ -1056,7 +1079,19 @@ export class BlockParser {
       block.type = 'skip';
       // a paragraph of nothing but (rejected) definitions is not the first paragraph
       if (pos > 0) this.releaseFirstParagraph(block);
+      block.pendingProfile = null;
       return;
+    }
+    if (block.pendingProfile !== null) {
+      // after leading definitions the violation is the first line of the remaining text
+      let span = block.pendingProfile;
+      if (pos > 0) {
+        let z = t.text.indexOf('\n');
+        if (z < 0) z = t.text.length;
+        span = [srcStart(t, 0), srcEnd(t, z)];
+      }
+      this.report(false, 'profile_violation', span[0], span[1], { construct: 'paragraph' });
+      block.pendingProfile = null;
     }
     const nodes = parseInlines(t, this.run, skipped, {
       claim: claimOf(block.parent),

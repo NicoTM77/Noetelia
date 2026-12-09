@@ -121,7 +121,8 @@ interface Bracket {
   /** Source index of `[` (or `!` of an image opener). */
   start: number;
   image: boolean;
-  active: boolean;
+  /** Creation order; a non-image opener is inactive once `seq <= Scanner.inactiveUpTo`. */
+  seq: number;
   errMark: number;
 }
 
@@ -242,6 +243,14 @@ class Scanner {
   private readonly root = new INode('root');
   private delims: Delim | null = null;
   private brackets: Bracket | null = null;
+  private bracketSeq = 0;
+  /**
+   * Links may not contain links (§4.5): finishing a link deactivates every enclosing `[`
+   * opener. A watermark on the openers' creation order does that in O(1) (a loop over the
+   * bracket stack would be quadratic on hostile input).
+   */
+  private inactiveUpTo = 0;
+  private delimHead: Delim | null = null;
   private backticks: Map<number, number[]> | null = null;
   private readonly backtickPtr = new Map<number, number>();
   private mathDeadUntil = -1;
@@ -502,7 +511,7 @@ class Scanner {
       this.root.appendChild(link);
       // links may not contain links (§4.5): an autolink deactivates the enclosing `[` openers,
       // exactly as a finished inline link does (CommonMark's inner-most-link rule)
-      for (let b = this.brackets; b !== null; b = b.prev) if (!b.image) b.active = false;
+      this.inactiveUpTo = this.bracketSeq;
       this.pos = destEnd + 1;
       return;
     }
@@ -569,20 +578,22 @@ class Scanner {
         canClose,
       };
       if (this.delims !== null) this.delims.next = d;
+      else this.delimHead = d;
       this.delims = d;
     }
   }
 
   private removeDelimiter(d: Delim): void {
     if (d.prev !== null) d.prev.next = d.next;
+    else this.delimHead = d.next;
     if (d.next === null) this.delims = d.prev;
     else d.next.prev = d.prev;
   }
 
   private processEmphasis(stackBottom: Delim | null): void {
     const bottoms = new Map<string, Delim | null>();
-    let closer = this.delims;
-    while (closer !== null && closer.prev !== stackBottom) closer = closer.prev;
+    // the first delimiter above `stackBottom` (a walk down from the top would be O(stack))
+    let closer = stackBottom === null ? this.delimHead : stackBottom.next;
     while (closer !== null) {
       if (!closer.canClose) {
         closer = closer.next;
@@ -648,13 +659,14 @@ class Scanner {
   // ------------------------------------------------------------ links
 
   private pushBracket(node: INode, image: boolean, start: number): void {
+    this.bracketSeq += 1;
     this.brackets = {
       node,
       prev: this.brackets,
       prevDelim: this.delims,
       start,
       image,
-      active: true,
+      seq: this.bracketSeq,
       errMark: this.env.rep.mark,
     };
   }
@@ -671,7 +683,7 @@ class Scanner {
       literal();
       return;
     }
-    if (!opener.active) {
+    if (!opener.image && opener.seq <= this.inactiveUpTo) {
       this.brackets = opener.prev;
       literal();
       return;
@@ -741,7 +753,7 @@ class Scanner {
       const errEnd = tail.dest.end > tail.dest.start ? srcEnd(this.t, tail.dest.end) : errStart;
       this.finishLink(link, decoded, errStart, errEnd);
     }
-    for (let b = this.brackets; b !== null; b = b.prev) if (!b.image) b.active = false;
+    this.inactiveUpTo = this.bracketSeq;
   }
 
   // ------------------------------------------------------------ text directives

@@ -415,6 +415,54 @@ describe('directives and provenance', () => {
       'profile_violation',
     ]);
   });
+
+  it('judges a non-first block by its final type, as in first position', () => {
+    const summary: ParseOptions = { profile: 'summary' };
+    const found = (source: string): { code: string; construct?: unknown; at: number[] }[] => {
+      const result = parse(source, summary);
+      if (result.ok) return [];
+      return result.errors.map((e) => ({
+        code: e.code,
+        construct: e.details?.['construct'],
+        at: [e.location.start.offset, e.location.end.offset],
+      }));
+    };
+    expect(found('Text\n\n| a |\n|---|')).toEqual([
+      { code: 'profile_violation', construct: 'table', at: [6, 11] },
+    ]);
+    expect(found('Text\n\nMore\n\n| a |\n|---|')).toEqual([
+      { code: 'profile_violation', construct: 'paragraph', at: [6, 10] },
+      { code: 'profile_violation', construct: 'table', at: [12, 17] },
+    ]);
+    expect(found('Text\n\nH\n===')).toEqual([
+      { code: 'heading_not_allowed', construct: undefined, at: [6, 11] },
+    ]);
+    expect(found('Text\n\nH\n---')).toEqual([
+      { code: 'heading_not_allowed', construct: undefined, at: [6, 11] },
+    ]);
+    expect(found('Text\n\n[r]: https://a.org')).toEqual([
+      { code: 'reference_definition_not_allowed', construct: undefined, at: [6, 24] },
+    ]);
+    // definitions in front of a real non-first paragraph: both defects, once each
+    expect(found('Text\n\n[r]: https://a.org\nMore')).toEqual([
+      { code: 'reference_definition_not_allowed', construct: undefined, at: [6, 24] },
+      { code: 'profile_violation', construct: 'paragraph', at: [25, 29] },
+    ]);
+    // a plain non-first paragraph and an emptied one keep their single error
+    expect(found('Text\n\nMore')).toEqual([
+      { code: 'profile_violation', construct: 'paragraph', at: [6, 10] },
+    ]);
+    expect(found('Text\n\n[](https://a.org)')).toEqual([
+      { code: 'profile_violation', construct: 'paragraph', at: [6, 23] },
+    ]);
+    // the same blocks in first position and in the body profile give the same codes
+    expect(found('| a |\n|---|')).toEqual([
+      { code: 'profile_violation', construct: 'table', at: [0, 5] },
+    ]);
+    expect(
+      codes('Text\n\n| a |\n|---|\n\nH\n===\n\n[r]: https://a.org', { profile: 'body' }),
+    ).toEqual(['heading_not_allowed', 'reference_definition_not_allowed']);
+  });
 });
 
 describe('links never contain links (§4.5, §6)', () => {
@@ -456,6 +504,38 @@ describe('links never contain links (§4.5, §6)', () => {
       { type: 'link', url: 'https://x.org' },
       { type: 'text', value: '] ' },
       { type: 'link', url: 'https://y.org' },
+    ]);
+  });
+
+  it('deactivates only the openers that are open when a link or autolink finishes', () => {
+    // openers pushed after the link are active again (the deactivation is a watermark)
+    expect(paragraph('[a [b](https://x.org) [c](https://y.org)](https://z.org)')).toMatchObject([
+      { type: 'text', value: '[a ' },
+      { type: 'link', url: 'https://x.org' },
+      { type: 'text', value: ' ' },
+      { type: 'link', url: 'https://y.org' },
+      { type: 'text', value: '](https://z.org)' },
+    ]);
+    expect(paragraph('[a <https://x.org> [c](https://y.org)')).toMatchObject([
+      { type: 'text', value: '[a ' },
+      { type: 'link', url: 'https://x.org' },
+      { type: 'text', value: ' ' },
+      { type: 'link', url: 'https://y.org' },
+    ]);
+    // an image opener stays active: the image is still rejected, once
+    expect(codes('![alt [b](https://x.org)](https://y.org)')).toEqual([
+      'markdown_image_not_allowed',
+    ]);
+    // emphasis around and inside a finished link still pairs up
+    expect(paragraph('*a [b *c* d](https://x.org) e*')).toMatchObject([
+      {
+        type: 'emphasis',
+        children: [
+          { type: 'text', value: 'a ' },
+          { type: 'link', children: [{ type: 'text' }, { type: 'emphasis' }, { type: 'text' }] },
+          { type: 'text', value: ' e' },
+        ],
+      },
     ]);
   });
 });

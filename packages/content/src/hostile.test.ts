@@ -134,6 +134,34 @@ describe('huge input', () => {
     }
   });
 
+  it('parses many openers followed by many finished links in bounded time', () => {
+    // link and autolink deactivation of the enclosing openers and the emphasis pass at each
+    // link must not walk the whole bracket or delimiter stack (quadratic otherwise)
+    const max = DEFAULT_MAX_SOURCE_LENGTH;
+    const link = '[a](https://a.org)';
+    const auto = '<https://a.org>';
+    const mix = (head: string, tail: string, headShare: number): string => {
+      const first = head.repeat(Math.floor((max * headShare) / head.length));
+      return first + tail.repeat(Math.floor((max - first.length) / tail.length));
+    };
+    const sources: Record<string, string> = {
+      emphasisThenLinks: mix('*a', link, 0.5),
+      emphasisThenAutolinks: mix('*a', auto, 0.5),
+      bracketAutolinks: '[<https://a.org>'.repeat(Math.floor(max / 16)),
+      openersThenAutolinks: mix('[', auto, 0.5),
+      imageOpenersThenAutolinks: mix('![', auto, 0.5),
+      openersThenLinks: mix('[', link, 0.5),
+      openersThenLinksLong: mix('[', link, 0.1),
+      emphasisBracketsLinks: mix('*[a', link, 0.5),
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      expect(source.length, name).toBeLessThanOrEqual(max);
+      const { result, ms } = timed(source);
+      expect(typeof result.ok, name).toBe('boolean');
+      expect(ms, name).toBeLessThan(TIME_LIMIT_MS);
+    }
+  });
+
   it('caps the error list at 100 entries and reports the truncation', () => {
     const result = parse('<b '.repeat(200_000));
     expect(result.ok).toBe(false);

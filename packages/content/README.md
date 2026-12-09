@@ -40,7 +40,7 @@ The parser never executes or interprets input beyond the grammar, and bounds its
 | -------------------------------------- | ------------------------------------------------------------------------------ |
 | Source larger than `maxSourceLength`   | `SourceTooLargeError` is thrown before any parsing                             |
 | Deep nesting (quotes, lists, emphasis) | at most 16 levels (§2.5), then one `limit_exceeded` error; no recursion blow-up |
-| Quadratic-time constructs              | link, bracket, emphasis and math scans are indexed or budgeted: linear in size |
+| Quadratic-time constructs              | link, bracket, emphasis and math scans are indexed, budgeted or amortized (link deactivation is a watermark; the emphasis pass starts at the opener's delimiter): linear in size |
 | Many errors                            | the list is cut at 100 and flagged with `errors_truncated`                     |
 | HTML, scripts, `javascript:` and `data:` URLs, images, titles | rejected with located errors; entities decode to text only |
 
