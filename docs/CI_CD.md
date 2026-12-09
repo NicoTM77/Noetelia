@@ -100,11 +100,80 @@ accept commits of an open PR (fix their sign-off instead). Verified with
 fails on an unusable commit range, and the licence check fails on unparsable or missing licence
 data. Evidence that each gate actually blocks is recorded in the PR of card v0.1-2.
 
-**Not yet implemented (later cards, unchanged requirements):** image build for both
-architectures, image vulnerability scan, attestations and every publication job (§3–§6);
+**Not yet implemented (later cards, unchanged requirements):** image vulnerability scan with
+upload to code scanning and the milestone and back-merge automation of §5;
 accessibility automation with axe (D-067; no UI yet); contract breaking-change diff (D-059; the
 contract and vector tests already run in `Unit tests`). Keep the check names above stable when
 adding them; new gates get new names and are added to the rulesets explicitly.
+
+### 2.2 Container image workflows
+
+**[Implemented, card v0.1-4 / issue #6]** The image is built from the root `Dockerfile` (multi-stage,
+unprivileged `node` user, base image pinned by digest, OCI labels `…image.version`, `…revision`,
+`…created`, `…source`, `…licenses`, `…base.*`; no configuration or secrets). Three workflows and
+three composite actions implement §3–§6; each architecture is built on its **own native
+GitHub-hosted runner** (`ubuntu-24.04` for `linux/amd64`, `ubuntu-24.04-arm` for `linux/arm64`),
+never emulated (D-010).
+
+| Workflow | Trigger | Does | Publishes |
+|---|---|---|---|
+| `image.yml` (`Image`) | `pull_request` to `develop`/`main` | Per architecture: build the image into the local daemon and smoke-test it. `Release dry run`: runs `scripts/release-prepare.sh` with `DRY_RUN=true` | **Nothing.** No job has `packages: write`, no registry login for writing, no secret (PRC-CI-005) |
+| `publish-dev.yml` (`Publish dev image`) | `push` to `develop` | `validate-ci` and `validate-policy` (the reusable `ci.yml`/`policy.yml` again) → `build` (per architecture: push **by digest, untagged**, pull the pushed bytes back, smoke-test them, SBOM) → `publish` (guards, manifest, tags, attestations, readback) | `:dev` and `:sha-<12 hex>`, only after both architectures passed |
+| `release.yml` (`Release`) | `push` to `main`; `workflow_dispatch` = dry run | `validate-*` → `prepare` (version from the commit, tag/image/changelog guards) → `build` (as above) → `publish` (guards, manifest `X.Y.Z` + `latest` + `sha-…`, attestations, Git tag and GitHub Release with digests) | Only for the event `push` on `refs/heads/main` (RELEASE_MANAGEMENT.md §2) |
+
+Composite actions (`.github/actions/`): `image-arch` (build + smoke test of one architecture, push by
+digest and SBOM only when asked to), `image-publish` (combine, tag, read back, attest, verify) and
+the existing `setup`. The permissions come from the calling job: only the `build`/`publish` jobs of
+the two publication workflows have `packages: write`; `id-token: write` and `attestations: write`
+are held by the `publish` jobs alone; `release.yml`'s `publish` job additionally has
+`contents: write` for the tag and release. Publication uses the workflow `GITHUB_TOKEN`; no registry
+secret exists (D-009). `ci.yml` and `policy.yml` gained a `workflow_call` trigger (and a group
+prefix in their `concurrency` so that a caller never shares a group with them); their jobs, check
+names and permissions are unchanged. In a called run `github.event_name` is the caller's (`push`),
+so the PR-only jobs are skipped.
+
+**Smoke test (`scripts/image-smoke.sh`).** On the native runner: the image architecture equals the
+runner's, the image does not run as root, a throw-away digest-pinned PostgreSQL 18 database is
+empty, the application starts with the hardening of `compose.yaml` (read-only root filesystem, all
+capabilities dropped, `no-new-privileges`), applies its migrations and answers `/health/live` and
+`/health/ready` (`"status":"ready"`, migrations `current`), OCI revision/version labels are present
+(D-010, NFR-DEP-001). A failure of either architecture fails the run before any tag exists.
+
+**Publication order and guards (`publish-dev.yml`).**
+
+1. Both `build` jobs pushed their image by digest (untagged) and passed the smoke test on exactly the
+   pulled-back bytes. An untagged digest is not referenced by any tag; if one architecture fails,
+   the digest of the other is simply orphaned and no tag exists or moves (D-010).
+2. `scripts/image-tag-guard.sh` (`:sha-<short>` may only be free or already belong to this commit,
+   PRC-CI-008) and `scripts/branch-head-guard.sh develop <sha>` (this commit is still the head of
+   `develop`, PRC-CI-007) run immediately before the manifest is created. Together with the
+   per-branch `concurrency` group `publish-dev` (`cancel-in-progress: true`), an older run can never
+   overwrite a newer `:dev`.
+3. `docker buildx imagetools create` combines the two tested images into one manifest and tags it
+   `:dev` and `:sha-<short>`; the tags are read back and must list exactly `linux/amd64` and
+   `linux/arm64` with the tested digests.
+4. `actions/attest-build-provenance` attaches SLSA provenance to the manifest and to each
+   architecture image; `actions/attest-sbom` attaches the SPDX SBOM (generated by
+   `anchore/sbom-action` per architecture) to each architecture image; all with
+   `push-to-registry`. `gh attestation verify` reads each attestation back in the same job
+   (D-058, PRC-CI-010). The same steps are used by the release.
+
+**Build inputs and metadata.** `scripts/release-lib.js meta` derives everything from the commit:
+`version` (root `package.json`, plain `X.Y.Z`, PRC-CI-009/D-057), `revision` (full SHA),
+`created` and `SOURCE_DATE_EPOCH` (commit time) and the build tag `sha-<12 hex>`. Build arguments
+`VERSION`, `REVISION`, `CREATED` and `SOURCE_DATE_EPOCH` feed the OCI labels and the reproducible
+timestamps; the lockfile is frozen and the base image is digest-pinned (D-058).
+
+**Recommended additional required checks (owner action, D-005).** `image.yml` reports
+`Image build and smoke test (amd64)`, `Image build and smoke test (arm64)` and `Release dry run`
+on every PR. They are not in the thirteen required checks above and are **not** configured in the
+rulesets by this change; the owner may add them once they have reported (§2, D-008). A PR that
+changes the `Dockerfile` or the image workflows is only covered by them if they are required.
+
+**Owner follow-ups after the first publication:** make the GHCR package public (S-12, D-009; new
+packages start private, and the first publication creates it); the repository must allow the
+workflow `GITHUB_TOKEN` to write packages for this workflow (the default workflow permission is
+read-only, the jobs request `packages: write` explicitly).
 
 ## 3. Event and publication matrix
 
@@ -140,6 +209,63 @@ Release authorization and version policy are owned by `RELEASE_MANAGEMENT.md`; t
 4. After publication, close the matching version milestone; move any unfinished issues explicitly to the next milestone, rather than treating closure as completion (D-062). Open the automated back-merge PR from `main` to `develop` after release/hotfix so `develop` remains up to date under rulesets. Hotfixes use `hotfix/X.Y.Z` from `main`, patch version bump and PR to `main`; their publication uses the same pipeline and is back-merged.
 
 **[Approved, D-057]** SemVer begins at `0.1.0`; pre-1.0 minor versions may break and this is stated in the changelog. Post-1.0, major means operator-incompatible change, minor a feature, patch a fix. Git tags are `vX.Y.Z`; image tags are `X.Y.Z` and `latest`; no floating `X.Y` or `X` tags. REST API and sync protocol have independent versioning. Task PRs to `develop` use squash; release, hotfix and back-merge PRs use merge commits. Detailed policy belongs to `RELEASE_MANAGEMENT.md`.
+
+### 5.1 Release workflow skeleton (implemented, card v0.1-4)
+
+`.github/workflows/release.yml` implements steps 2–3 above for a push to `main`; step 1 (owner
+decision, release-preparation PR) and the release PR merge are human actions. Logic, in order:
+
+1. **Validate again:** the reusable `ci.yml` and `policy.yml` run on the released commit; nothing
+   below starts if either fails (PRC-CI-006).
+2. **Prepare** (`scripts/release-prepare.sh`, also run as the PR check `Release dry run`): the version
+   is read from `package.json` of the checked-out commit (PRC-CI-009), must be plain `X.Y.Z` and not
+   `0.0.0`; the Git tag `vX.Y.Z` (`scripts/git-tag-guard.sh`) and the image tag `X.Y.Z`
+   (`scripts/image-tag-guard.sh`, compares `org.opencontainers.image.revision` of every image in the
+   tag with the commit) must be absent or already belong to this commit; the changelog needs a
+   section for the version. Any other state, **including a registry or tag listing that cannot be
+   read**, fails the run and publishes nothing (PRC-CI-008).
+3. **Build** both architectures natively, push by digest, smoke-test the pulled-back bytes (as for
+   `:dev`, §2.2).
+4. **Publish** (`publish` job, only if both builds passed and the event is `push` on
+   `refs/heads/main`): guards again immediately before (Git tag, `X.Y.Z`, `sha-<short>`, still the
+   head of `main`), then one manifest tagged `X.Y.Z`, `latest` and `sha-<short>`, read back,
+   attested (SLSA provenance on the manifest and each architecture image, SPDX SBOM on each
+   architecture image) and verified with `gh attestation verify`. The Git tag `vX.Y.Z` is created by
+   `gh release create --target <commit>` together with the GitHub Release, whose notes are the
+   changelog section plus the image digests (D-058). Immutable releases (S-13) then lock tag and assets.
+5. **Re-run:** if the image tags already belong to this commit the guards pass; the manifest is
+   created again from the new build (same commit, same labels), and an existing GitHub Release is
+   only checked against the tag. A push for an already released version with another commit fails in
+   step 2.
+
+`workflow_dispatch` runs the same workflow as a **dry run on any ref**: steps 1–3 run, `publish` is
+skipped, the builds do not push and nothing is tagged or released, because publication requires the
+event `push` on `refs/heads/main` (decided in the `prepare` job, not by an input).
+
+**Not implemented in this skeleton (unchanged requirements, §5 step 4):** closing the version
+milestone, opening the `main` → `develop` back-merge PR (D-079: created by the agent GitHub App) and
+the blocking image vulnerability scan (D-058). The publication path for `main` itself (tags
+`X.Y.Z`/`latest`, GitHub Release creation) can only run for the real release (v0.1.0); everything
+before and including the smoke tests and the `:dev` publication steps it shares was exercised (below).
+
+**Verification evidence (PR #26, head before the probe reverts `ab20ff0`).**
+
+- `Image build and smoke test (amd64)` and `(arm64)` and `Release dry run` passed on the PR
+  (`Image` run 48209780399); both architectures smoke-tested natively: architecture, non-root user,
+  `live: ok`, `ready: {"status":"ready","checks":{"database":"ok","migrations":"current"}}`.
+- Publication path probed on the task branch with a temporary copy of `publish-dev.yml` that
+  published to the **throw-away package** `ghcr.io/nicotm77/noetelia-probe-t-c45eab31` (tag
+  `probe`; run 48210888386, all jobs green): reusable validation, both builds pushed by digest,
+  tag guards `absent`, branch-head guard, manifest readback
+  (`linux/amd64=sha256:30f0a61d…`, `linux/arm64=sha256:32b92d60…`, manifest `sha256:47eb72ae…`),
+  provenance on the manifest and both architecture images, SPDX SBOM on both architecture images,
+  and `gh attestation verify` for all five (exit 0). The probe was reverted before merge.
+- `release.yml` dry run exercised on the task branch the same way (run 48211578522): `Prepare release`
+  reported the expected problems as warnings (`0.0.0`, no changelog), both native builds and smoke
+  tests passed, `Publish release` was skipped. The probe was reverted before merge.
+- Unit/script tests: `scripts/release-lib.test.js`, `scripts/release-prepare.test.js` (version,
+  revision comparison, changelog extraction, tag guards against a local bare repository and fake
+  `docker`/`gh`, fail-closed on an unreadable registry, dry-run vs real run, idempotent retry).
 
 ## 6. Supply chain, provenance and metadata
 

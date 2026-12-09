@@ -28,6 +28,8 @@
 
 A rerun for the same released commit is idempotent: an existing image for that commit is accepted and processing continues with tagging. A push to `main` whose version is already released for another commit must fail, not move the tag or replace the stable image (D-057/D-058). Repository release-tag and asset immutability is an owner-applied setting (S-13 in `GIT_WORKFLOW.md`).
 
+**Implementation status.** Step 4 is implemented as `.github/workflows/release.yml` (skeleton, `CI_CD.md` §5.1): validation, version from the commit, tag/image/changelog guards, native builds and smoke tests, publication of `X.Y.Z`/`latest`/`sha-<short>` with attestations, Git tag and GitHub Release with image digests. A `workflow_dispatch` run and the pull-request check `Release dry run` execute everything except publication. A release needs a root `package.json` version of at least `0.1.0` and a `CHANGELOG.md` section `## [X.Y.Z]` (or `## X.Y.Z`), both prepared in the release-preparation PR; the workflow fails closed without them. Milestone closing, the back-merge PR (step 5) and the image vulnerability scan are not automated yet.
+
 ## 3. Readiness and validation
 
 - **[Requirement, PRC-REL-001/002; PRC-CI-003/006]** Release only after explicit owner readiness/version approval, required validation passes on the exact release commit, and version/tag/image/release-note traceability is established.
