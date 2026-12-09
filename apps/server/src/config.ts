@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { isIP } from 'node:net';
 
 /** Environment source; `process.env` in production, a plain object in tests. */
 export type Env = Record<string, string | undefined>;
@@ -26,11 +27,39 @@ export interface DatabaseConfig {
 export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
+/**
+ * Authentication settings. Values and bounds are the SEC-P1 disposition recorded in
+ * docs/SECURITY.md §2.2 (owner-approved, D-036).
+ */
+export interface AuthConfig {
+  /** Canonical external origin (`scheme://host[:port]`, no trailing slash). */
+  readonly publicOrigin: string;
+  /** Peers (IPs/CIDRs) whose forwarded headers are honoured; empty = none (NFR-SEC-010). */
+  readonly trustedProxies: readonly string[];
+  /** A session expires after this long without use. */
+  readonly sessionIdleTimeoutSeconds: number;
+  /** A session expires this long after login, however active it is. */
+  readonly sessionAbsoluteTimeoutSeconds: number;
+  readonly throttle: ThrottleConfig;
+}
+
+export interface ThrottleConfig {
+  /** Consecutive failures per account before a lockout begins (3 = the 4th failure locks). */
+  readonly accountFreeFailures: number;
+  /** Failures per source address before a lockout begins. */
+  readonly sourceFreeFailures: number;
+  /** Upper bound of one lockout. */
+  readonly maxDelaySeconds: number;
+  /** Failures are forgotten after this long without a new failure. */
+  readonly windowSeconds: number;
+}
+
 export interface ServerConfig {
   readonly host: string;
   readonly port: number;
   readonly logLevel: LogLevel;
   readonly database: DatabaseConfig;
+  readonly auth: AuthConfig;
 }
 
 const DEFAULT_HOST = '127.0.0.1';
@@ -147,6 +176,168 @@ export function describeConnection(connection: DatabaseConnection): string {
   return `${connection.host}:${String(connection.port)}/${connection.database}`;
 }
 
+/** SEC-P1 defaults (docs/SECURITY.md §2.2). */
+export const DEFAULT_THROTTLE: ThrottleConfig = {
+  accountFreeFailures: 3,
+  sourceFreeFailures: 10,
+  maxDelaySeconds: 900,
+  windowSeconds: 3600,
+};
+export const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS = 24 * 3600;
+export const DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECONDS = 30 * 24 * 3600;
+
+/** Authentication settings with the SEC-P1 defaults for the given origin; used by tests. */
+export function defaultAuthConfig(publicOrigin: string): AuthConfig {
+  return {
+    publicOrigin,
+    trustedProxies: [],
+    sessionIdleTimeoutSeconds: DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
+    sessionAbsoluteTimeoutSeconds: DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECONDS,
+    throttle: DEFAULT_THROTTLE,
+  };
+}
+
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * `PUBLIC_ORIGIN`: the external origin users reach the application on (docs/DEPLOYMENT.md §4).
+ * It anchors the CSRF origin check and the CLI login link, so it must be explicit. `https` is
+ * required; `http` is accepted only for a loopback host (local evaluation), where browsers still
+ * honour `Secure` cookies.
+ */
+export function parsePublicOrigin(raw: string | undefined): string {
+  const value = nonEmpty(raw);
+  if (value === undefined) {
+    throw new Error(
+      'PUBLIC_ORIGIN is required (external origin, for example https://noetelia.example)',
+    );
+  }
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error('Invalid PUBLIC_ORIGIN: not a URL');
+  }
+  const bare = url.pathname === '/' && url.search === '' && url.hash === '';
+  if (!bare || url.username !== '' || url.password !== '' || url.origin === 'null') {
+    throw new Error(
+      'Invalid PUBLIC_ORIGIN: expected scheme://host[:port] without path or credentials',
+    );
+  }
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+  ) {
+    throw new Error('Invalid PUBLIC_ORIGIN: https is required (http only for localhost)');
+  }
+  return url.origin;
+}
+
+/**
+ * `TRUSTED_PROXIES`: comma-separated IP addresses or CIDR ranges of the reverse proxies whose
+ * `X-Forwarded-*` headers are honoured. Default empty: forwarded headers are ignored.
+ */
+export function parseTrustedProxies(raw: string | undefined): string[] {
+  const value = nonEmpty(raw);
+  if (value === undefined) return [];
+  return value.split(',').map((part) => {
+    const entry = part.trim();
+    const [address = '', prefix, ...rest] = entry.split('/');
+    const family = isIP(address);
+    const maxPrefix = family === 4 ? 32 : 128;
+    const prefixOk =
+      prefix === undefined || (/^\d{1,3}$/u.test(prefix) && Number(prefix) <= maxPrefix);
+    if (family === 0 || !prefixOk || rest.length > 0) {
+      throw new Error(`Invalid TRUSTED_PROXIES entry: ${entry}`);
+    }
+    return entry;
+  });
+}
+
+/** Authentication settings (docs/SECURITY.md §2.1/§2.2, docs/DEPLOYMENT.md §4). */
+export function loadAuthConfig(env: Env): AuthConfig {
+  const idle = parseInteger(
+    env,
+    'SESSION_IDLE_TIMEOUT_SECONDS',
+    DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
+    60,
+    400 * 24 * 3600,
+  );
+  const absolute = parseInteger(
+    env,
+    'SESSION_ABSOLUTE_TIMEOUT_SECONDS',
+    DEFAULT_SESSION_ABSOLUTE_TIMEOUT_SECONDS,
+    60,
+    400 * 24 * 3600,
+  );
+  if (idle > absolute) {
+    throw new Error(
+      'SESSION_IDLE_TIMEOUT_SECONDS must not exceed SESSION_ABSOLUTE_TIMEOUT_SECONDS',
+    );
+  }
+  const throttle = loadThrottleConfig(env);
+  return {
+    publicOrigin: parsePublicOrigin(env['PUBLIC_ORIGIN']),
+    trustedProxies: parseTrustedProxies(env['TRUSTED_PROXIES']),
+    sessionIdleTimeoutSeconds: idle,
+    sessionAbsoluteTimeoutSeconds: absolute,
+    throttle,
+  };
+}
+
+function loadThrottleConfig(env: Env): ThrottleConfig {
+  const throttle: ThrottleConfig = {
+    accountFreeFailures: parseInteger(
+      env,
+      'LOGIN_ACCOUNT_FREE_FAILURES',
+      DEFAULT_THROTTLE.accountFreeFailures,
+      1,
+      10,
+    ),
+    sourceFreeFailures: parseInteger(
+      env,
+      'LOGIN_SOURCE_FREE_FAILURES',
+      DEFAULT_THROTTLE.sourceFreeFailures,
+      1,
+      50,
+    ),
+    maxDelaySeconds: parseInteger(
+      env,
+      'LOGIN_MAX_DELAY_SECONDS',
+      DEFAULT_THROTTLE.maxDelaySeconds,
+      60,
+      86_400,
+    ),
+    windowSeconds: parseInteger(
+      env,
+      'LOGIN_FAILURE_WINDOW_SECONDS',
+      DEFAULT_THROTTLE.windowSeconds,
+      60,
+      7 * 86_400,
+    ),
+  };
+  // A lockout must never outlive the failure record that justifies it.
+  if (throttle.windowSeconds < throttle.maxDelaySeconds) {
+    throw new Error(
+      'LOGIN_FAILURE_WINDOW_SECONDS must not be shorter than LOGIN_MAX_DELAY_SECONDS',
+    );
+  }
+  return throttle;
+}
+
+/** Settings of the host CLI (`noetelia …`): the database and the public origin only. */
+export interface CliConfig {
+  readonly database: DatabaseConfig;
+  readonly publicOrigin: string;
+}
+
+export function loadCliConfig(env: Env = process.env, readFile?: ReadTextFile): CliConfig {
+  return {
+    database: loadDatabaseConfig(env, readFile),
+    publicOrigin: parsePublicOrigin(env['PUBLIC_ORIGIN']),
+  };
+}
+
 /** Reads the whole server configuration; invalid or missing required values fail fast. */
 export function loadConfig(env: Env = process.env, readFile?: ReadTextFile): ServerConfig {
   const rawPort = env['PORT'];
@@ -160,5 +351,11 @@ export function loadConfig(env: Env = process.env, readFile?: ReadTextFile): Ser
   const logLevel = LOG_LEVELS.find((level) => level === rawLevel);
   if (logLevel === undefined) throw new Error(`Invalid LOG_LEVEL: ${rawLevel}`);
 
-  return { host, port, logLevel, database: loadDatabaseConfig(env, readFile) };
+  return {
+    host,
+    port,
+    logLevel,
+    database: loadDatabaseConfig(env, readFile),
+    auth: loadAuthConfig(env),
+  };
 }

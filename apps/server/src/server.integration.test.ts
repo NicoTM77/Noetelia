@@ -4,7 +4,7 @@ import { sql, type Kysely } from 'kysely';
 import type { Migration, MigrationProvider } from 'kysely/migration';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { ServerConfig } from './config.ts';
+import { defaultAuthConfig, type ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { migrations } from './db/migrate.ts';
 import { createLogger } from './logger.ts';
@@ -26,7 +26,14 @@ afterEach(async () => {
 });
 
 function configFor(overrides: Partial<ServerConfig> = {}): ServerConfig {
-  return { host: '127.0.0.1', port: 0, logLevel: 'silent', database: testDb.config, ...overrides };
+  return {
+    host: '127.0.0.1',
+    port: 0,
+    logLevel: 'silent',
+    database: testDb.config,
+    auth: defaultAuthConfig('http://localhost:3000'),
+    ...overrides,
+  };
 }
 
 async function start(

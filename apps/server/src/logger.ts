@@ -27,6 +27,14 @@ const SENSITIVE_KEYS = [
   'excerpt',
   'bodyMarkdown',
   'body_markdown',
+  // Authentication (D-036): login, password change, CLI link exchange, session and CSRF material.
+  'current_password',
+  'new_password',
+  'csrf_token',
+  'csrfToken',
+  'sessionToken',
+  'session_token',
+  'x-csrf-token',
 ] as const;
 
 export const REDACT_PATHS: readonly string[] = [

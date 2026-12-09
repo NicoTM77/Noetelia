@@ -2,6 +2,8 @@ import type { MigrationProvider } from 'kysely/migration';
 import type { Logger } from 'pino';
 
 import { buildApp, type App } from './app.ts';
+import { AuthService } from './auth/service.ts';
+import type { Clock } from './auth/throttle.ts';
 import { describeConnection, type ServerConfig } from './config.ts';
 import { createDatabase, waitForDatabase } from './db/database.ts';
 import { migrationProvider, runMigrations } from './db/migrate.ts';
@@ -18,6 +20,8 @@ export interface RunningServer {
 export interface StartOptions {
   /** Overrides the migration list; used by tests to simulate a failing migration. */
   readonly migrations?: MigrationProvider;
+  /** Time source of the authentication module; tests inject a controllable clock (SEC-P1). */
+  readonly clock?: Clock;
 }
 
 /**
@@ -49,6 +53,15 @@ export async function startServer(
     const app = buildApp({
       logger,
       readiness: createReadinessProbe(database.db, logger, { provider }),
+      trustedProxies: config.auth.trustedProxies,
+      auth: {
+        service: new AuthService({
+          db: database.db,
+          config: config.auth,
+          clock: options.clock ?? (() => new Date()),
+        }),
+        config: config.auth,
+      },
     });
     const startedQueue = queue;
     app.addHook('onClose', async () => {
