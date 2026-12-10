@@ -4,6 +4,9 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- REST scope matrix: new operation `auth.link.redeem` (unauthenticated, throttled): exchanges the
+  single-use CLI setup/recovery link for the owner password and a first session (D-036, FR-AUTH-006;
+  card v0.1-8). Pending owner approval; not breaking, v1 is not frozen before v0.5.0 (D-068).
 - Directory layout per `spec/README.md` (D-059).
 - Noetelia Markdown dialect 1.0, normalized AST and provenance (BR-24, D-079; spec card v0.1-6), pending
   owner approval: grammar, directive registry (`claim`, `cite`, `image`, `audio`, `video`, `callout`,

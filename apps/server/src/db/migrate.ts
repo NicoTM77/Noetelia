@@ -4,6 +4,8 @@ import type { Logger } from 'pino';
 
 import type { Db } from './database.ts';
 import * as baseline from './migrations/0001_baseline.ts';
+import * as identity from './migrations/0002_identity.ts';
+import * as auditLog from './migrations/0003_audit_log.ts';
 
 /**
  * The versioned, forward-only migration list (docs/DATA_MODEL.md §11). Names are `NNNN_slug`; they
@@ -12,6 +14,8 @@ import * as baseline from './migrations/0001_baseline.ts';
  */
 export const migrations: Readonly<Record<string, Migration>> = {
   '0001_baseline': baseline,
+  '0002_identity': identity,
+  '0003_audit_log': auditLog,
 };
 
 export const migrationProvider: MigrationProvider = {

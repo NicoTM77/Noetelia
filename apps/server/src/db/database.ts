@@ -1,4 +1,4 @@
-import type { ColumnType } from 'kysely';
+import type { ColumnType, Generated } from 'kysely';
 import { Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { Logger } from 'pino';
@@ -15,8 +15,86 @@ export interface SystemMetadataTable {
   created_at: ColumnType<Date, never, never>;
 }
 
+/** Flat, content-free audit metadata (D-076): scalars and arrays of scalars only. */
+export type AuditMetadata = Record<string, string | number | boolean | null | readonly string[]>;
+
+/** `0002_identity` (D-036, D-037). */
+export interface AppUserTable {
+  id: Generated<string>;
+  username: string;
+  password_hash: string | null;
+  password_changed_at: Date | null;
+  created_at: Generated<Date>;
+}
+
+export type PrincipalKind = 'session' | 'device' | 'agent';
+
+export interface PrincipalTable {
+  id: Generated<string>;
+  user_id: string;
+  kind: PrincipalKind;
+  display_name: string | null;
+  created_at: Generated<Date>;
+  revoked_at: Date | null;
+}
+
+export type SessionRevocationReason = 'logout' | 'owner' | 'password_change' | 'recovery' | 'setup';
+
+export interface SessionTable {
+  id: Generated<string>;
+  principal_id: string;
+  token_hash: Buffer;
+  csrf_token: string;
+  created_at: Date;
+  last_seen_at: Date;
+  expires_at: Date;
+  revoked_at: Date | null;
+  revoked_reason: SessionRevocationReason | null;
+  source_address: string | null;
+  user_agent: string | null;
+}
+
+export type LoginLinkPurpose = 'setup' | 'recovery';
+
+export interface LoginLinkTable {
+  id: Generated<string>;
+  user_id: string;
+  purpose: LoginLinkPurpose;
+  token_hash: Buffer;
+  created_at: Date;
+  expires_at: Date;
+  used_at: Date | null;
+  superseded_at: Date | null;
+}
+
+export interface LoginThrottleTable {
+  scope: 'account' | 'source';
+  key_hash: string;
+  failures: number;
+  locked_until: Date | null;
+  last_failure_at: Date;
+}
+
+/** `0003_audit_log` (D-048, D-076): append-only; the database rejects UPDATE and DELETE. */
+export interface AuditLogTable {
+  id: Generated<string>;
+  occurred_at: Date;
+  principal_id: string | null;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  revision_id: string | null;
+  metadata: ColumnType<AuditMetadata, string, never>;
+}
+
 export interface DatabaseSchema {
   system_metadata: SystemMetadataTable;
+  app_user: AppUserTable;
+  principal: PrincipalTable;
+  session: SessionTable;
+  login_link: LoginLinkTable;
+  login_throttle: LoginThrottleTable;
+  audit_log: AuditLogTable;
 }
 
 export type Db = Kysely<DatabaseSchema>;

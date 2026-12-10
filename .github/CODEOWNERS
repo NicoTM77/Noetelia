@@ -19,5 +19,9 @@
 # Contract specifications, schemas and test vectors
 /spec/                  @NicoTM77
 
-# Authentication/authorization modules: D-061 requires these to be covered, but their
-# exact paths do not exist yet. Add them in the PR that introduces each module.
+# Authentication/authorization modules: D-061 requires these to be covered. Paths are added in
+# the PR that introduces each module; later authorization modules append their own entries.
+/apps/server/src/auth/  @NicoTM77
+/apps/server/src/audit/ @NicoTM77
+/apps/server/src/db/migrations/0002_identity.ts  @NicoTM77
+/apps/server/src/db/migrations/0003_audit_log.ts @NicoTM77
