@@ -138,7 +138,9 @@ so the PR-only jobs are skipped.
 runner's, the image does not run as root, a throw-away digest-pinned PostgreSQL 18 database is
 empty, the application starts with the hardening of `compose.yaml` (read-only root filesystem, all
 capabilities dropped, `no-new-privileges`), applies its migrations and answers `/health/live` and
-`/health/ready` (`"status":"ready"`, migrations `current`), OCI revision/version labels are present
+`/health/ready` (`"status":"ready"`, migrations `current`) with a loopback `PUBLIC_ORIGIN`
+(mandatory since D-082; fixture value only, production validation is unchanged), the owner CLI
+wrapper (`noetelia --help`) runs, OCI revision/version labels are present
 (D-010, NFR-DEP-001). A failure of either architecture fails the run before any tag exists.
 
 **Image vulnerability scan (`.github/actions/image-scan`; PRC-CI-010, D-058; TESTING_STRATEGY §12).**

@@ -365,3 +365,9 @@ test('image-smoke and the guards are shell-syntax valid', () => {
     ),
   );
 });
+
+test('image-smoke passes the mandatory PUBLIC_ORIGIN (loopback) and runs the CLI wrapper', () => {
+  const smoke = readFileSync(resolve(import.meta.dirname, 'image-smoke.sh'), 'utf8');
+  assert.match(smoke, /-e PUBLIC_ORIGIN="http:\/\/localhost:3000"/u);
+  assert.match(smoke, /docker exec "\$app" noetelia --help/u);
+});

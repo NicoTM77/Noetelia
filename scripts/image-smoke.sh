@@ -67,6 +67,7 @@ docker run -d --name "$app" --network "$network" \
   -p 127.0.0.1::3000 \
   -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_NAME=noetelia -e DATABASE_USER=noetelia \
   -e DATABASE_PASSWORD="$password" \
+  -e PUBLIC_ORIGIN="http://localhost:3000" \
   "$image" >/dev/null
 [ "$(docker exec "$app" id -u)" != "0" ] || fail "the container process runs as root"
 port="$(docker port "$app" 3000/tcp | head -n 1 | sed 's/.*://')"
@@ -90,5 +91,9 @@ for _ in $(seq 1 60); do
 done
 case "$ready" in *'"status":"ready"'*) ;; *) fail "/health/ready is not green (last answer: '$ready')" ;; esac
 echo "ready: $ready"
+
+step "owner CLI wrapper (D-036)"
+docker exec "$app" noetelia --help >/dev/null || fail "the noetelia CLI wrapper does not run"
+echo "noetelia --help: ok"
 
 printf '\nSMOKE OK (%s, %s)\n' "$arch" "$image"
