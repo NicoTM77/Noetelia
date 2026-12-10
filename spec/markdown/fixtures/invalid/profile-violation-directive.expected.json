@@ -1,0 +1,57 @@
+{
+  "id": "profile-violation-directive",
+  "title": "Directives are not allowed in the summary profile",
+  "refs": [
+    "ADR-0001",
+    "D-013",
+    "FR-KB-007"
+  ],
+  "profile": "summary",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "directive_context",
+        "rule": "NMD-E020",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 7,
+            "offset": 6
+          },
+          "end": {
+            "line": 1,
+            "column": 12,
+            "offset": 11
+          }
+        },
+        "details": {
+          "directive": "cite",
+          "reason": "not_allowed_in_profile"
+        }
+      },
+      {
+        "code": "directive_context",
+        "rule": "NMD-E020",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 129
+          },
+          "end": {
+            "line": 3,
+            "column": 8,
+            "offset": 136
+          }
+        },
+        "details": {
+          "directive": "image",
+          "reason": "not_allowed_in_profile"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

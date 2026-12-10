@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "content/v1/validation-context.schema.json",
+  "title": "Referential validation context (dialect 1.x, layer 2)",
+  "description": "Snapshot of the application data a referential validation needs (spec/markdown/noetelia-markdown-1.md §7.3). It is an input of layer 2 only; the AST never contains these data.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "section_id": {
+      "$ref": "citation.schema.json#/$defs/uuid7"
+    },
+    "known": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/uuid7"
+          },
+          "uniqueItems": true
+        },
+        "section": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/uuid7"
+          },
+          "uniqueItems": true
+        },
+        "objective": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/uuid7"
+          },
+          "uniqueItems": true
+        },
+        "source": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/uuid7"
+          },
+          "uniqueItems": true
+        },
+        "path": {
+          "type": "array",
+          "items": {
+            "$ref": "citation.schema.json#/$defs/uuid7"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "article",
+        "section",
+        "objective",
+        "source",
+        "path"
+      ]
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$": {
+          "enum": [
+            "image",
+            "video",
+            "audio"
+          ]
+        }
+      }
+    },
+    "claims": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        }
+      }
+    },
+    "citations": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$": {
+          "$ref": "citation.schema.json#/$defs/uuid7"
+        }
+      }
+    },
+    "video_hosts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9.-]+$"
+      },
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "section_id",
+    "known",
+    "media",
+    "claims",
+    "citations",
+    "video_hosts"
+  ]
+}

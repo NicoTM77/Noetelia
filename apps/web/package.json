@@ -1,0 +1,27 @@
+{
+  "name": "@noetelia/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Noetelia web SPA: React 19 + Vite (docs/ARCHITECTURE.md §3, D-041).",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.json && vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "typescript": "catalog:",
+    "vite": "8.4.1",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "id": "profile-violation-blocks",
+  "title": "Summary profile allows one paragraph only",
+  "refs": [
+    "ADR-0001",
+    "D-013",
+    "FR-KB-007"
+  ],
+  "profile": "summary",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "profile_violation",
+        "rule": "NMD-E004",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 8
+          },
+          "end": {
+            "line": 3,
+            "column": 8,
+            "offset": 15
+          }
+        },
+        "details": {
+          "construct": "paragraph"
+        }
+      },
+      {
+        "code": "profile_violation",
+        "rule": "NMD-E004",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 1,
+            "offset": 17
+          },
+          "end": {
+            "line": 5,
+            "column": 7,
+            "offset": 23
+          }
+        },
+        "details": {
+          "construct": "list"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

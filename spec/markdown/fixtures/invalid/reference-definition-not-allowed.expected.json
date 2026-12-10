@@ -1,0 +1,33 @@
+{
+  "id": "reference-definition-not-allowed",
+  "title": "Link reference definitions are disabled",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "reference_definition_not_allowed",
+        "rule": "NMD-E009",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 7
+          },
+          "end": {
+            "line": 3,
+            "column": 27,
+            "offset": 33
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

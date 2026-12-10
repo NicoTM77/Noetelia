@@ -1,0 +1,36 @@
+{
+  "id": "unsupported-dialect-version",
+  "title": "A dialect major/minor the parser does not support",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-EXT-002"
+  ],
+  "profile": "body",
+  "dialect_version": "2.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unsupported_dialect_version",
+        "rule": "NMD-E003",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          },
+          "end": {
+            "line": 1,
+            "column": 1,
+            "offset": 0
+          }
+        },
+        "details": {
+          "requested": "2.0"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

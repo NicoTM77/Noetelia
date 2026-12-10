@@ -1,0 +1,33 @@
+{
+  "id": "unterminated-fence",
+  "title": "A code fence that is never closed",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "unterminated_fence",
+        "rule": "NMD-E014",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 7
+          },
+          "end": {
+            "line": 3,
+            "column": 6,
+            "offset": 12
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

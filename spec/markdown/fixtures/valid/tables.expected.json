@@ -1,0 +1,159 @@
+{
+  "id": "tables",
+  "title": "GFM table with alignment, inline content, escaped pipe and empty cells",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "FR-KB-003"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": true,
+    "ast": {
+      "type": "document",
+      "dialect_version": "1.0",
+      "profile": "body",
+      "children": [
+        {
+          "type": "table",
+          "align": [
+            "left",
+            "center",
+            "right",
+            null
+          ],
+          "children": [
+            {
+              "type": "table_row",
+              "header": true,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Left"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Center"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Right"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "Plain"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "a"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "strong",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "b"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "code",
+                      "value": "c"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "text",
+                      "value": "x | y"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "table_row",
+              "header": false,
+              "children": [
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "math_inline",
+                      "tex": "e"
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": [
+                    {
+                      "type": "link",
+                      "url": "https://example.org/f",
+                      "children": [
+                        {
+                          "type": "text",
+                          "value": "f"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "table_cell",
+                  "children": []
+                },
+                {
+                  "type": "table_cell",
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

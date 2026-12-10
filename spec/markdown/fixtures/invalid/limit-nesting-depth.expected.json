@@ -1,0 +1,37 @@
+{
+  "id": "limit-nesting-depth",
+  "title": "More than 16 nested containers",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "limit_exceeded",
+        "rule": "NMD-E002",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 17,
+            "offset": 16
+          },
+          "end": {
+            "line": 1,
+            "column": 18,
+            "offset": 17
+          }
+        },
+        "details": {
+          "limit": "nesting_depth",
+          "max": 16
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

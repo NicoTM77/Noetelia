@@ -1,0 +1,78 @@
+{
+  "id": "citation-sources-count",
+  "title": "quote and paraphrase cite exactly one source; synthesis at most ten",
+  "refs": [
+    "D-014",
+    "D-015",
+    "FR-SRC-004",
+    "FR-SRC-009"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "citation_sources_count",
+        "rule": "NMD-E031",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 3,
+            "offset": 2
+          },
+          "end": {
+            "line": 1,
+            "column": 190,
+            "offset": 189
+          }
+        },
+        "details": {
+          "kind": "quote",
+          "count": 2
+        }
+      },
+      {
+        "code": "citation_sources_count",
+        "rule": "NMD-E031",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 3,
+            "offset": 193
+          },
+          "end": {
+            "line": 3,
+            "column": 183,
+            "offset": 373
+          }
+        },
+        "details": {
+          "kind": "paraphrase",
+          "count": 2
+        }
+      },
+      {
+        "code": "citation_sources_count",
+        "rule": "NMD-E031",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 3,
+            "offset": 377
+          },
+          "end": {
+            "line": 5,
+            "column": 713,
+            "offset": 1087
+          }
+        },
+        "details": {
+          "kind": "synthesis",
+          "count": 11
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

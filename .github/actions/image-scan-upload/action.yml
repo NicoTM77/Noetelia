@@ -1,0 +1,35 @@
+# Upload the image scan reports of both architectures to code scanning (D-058, PRC-CI-010;
+# docs/CI_CD.md §6). The reports come from the `sarif-<arch>` artifacts that the `image-scan`
+# action of the build jobs produced; this is the ONLY place that needs `security-events: write`, so
+# the calling job (and no build or publication job) is granted it:
+#
+#   permissions: { contents: read, security-events: write }
+#
+# Run it in its own job that `needs` the build job with `if: ${{ !cancelled() }}`, so the findings
+# are visible even when the blocking scan failed. A missing report (the build failed before the
+# scan) is skipped, not an error.
+name: Upload image scan reports
+description: Upload the per-architecture SARIF reports to GitHub code scanning.
+
+runs:
+  using: composite
+  steps:
+    - name: Download the reports
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        path: sarif
+        pattern: sarif-*
+
+    - name: Upload linux/amd64 report
+      if: hashFiles('sarif/sarif-amd64/amd64.sarif') != ''
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      with:
+        sarif_file: sarif/sarif-amd64/amd64.sarif
+        category: image-scan-amd64
+
+    - name: Upload linux/arm64 report
+      if: hashFiles('sarif/sarif-arm64/arm64.sarif') != ''
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      with:
+        sarif_file: sarif/sarif-arm64/arm64.sarif
+        category: image-scan-arm64

@@ -1,0 +1,33 @@
+{
+  "name": "noetelia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Noetelia monorepo (apps/server, apps/web, packages/*). See docs/ARCHITECTURE.md.",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=26.12.1 <27",
+    "pnpm": ">=12.26.0 <13"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm -r --workspace-concurrency=1 run typecheck",
+    "test": "pnpm -r --workspace-concurrency=1 run test",
+    "test:scripts": "node --test \"scripts/*.test.js\"",
+    "licenses:check": "node scripts/check-licenses.js",
+    "test:integration": "pnpm --filter @noetelia/server run test:integration",
+    "build": "pnpm -r --workspace-concurrency=1 run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

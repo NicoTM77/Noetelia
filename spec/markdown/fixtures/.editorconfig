@@ -1,0 +1,5 @@
+# Fixture inputs are byte-exact test data: significant trailing spaces (hard breaks) and a missing
+# final newline must survive editors.
+[*.md]
+trim_trailing_whitespace = false
+insert_final_newline = unset

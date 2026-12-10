@@ -1,0 +1,271 @@
+{
+  "family": "preconditions",
+  "vector_format": "1",
+  "spec_refs": ["docs/API_SPECIFICATION.md §8.3", "docs/API_SPECIFICATION.md §4.2", "NFR-INT-003", "D-054"],
+  "cases": [
+    {
+      "id": "update-matching-revision",
+      "refs": ["NFR-INT-003"],
+      "description": "Matching strong ETag: the update proceeds.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "update-stale-revision",
+      "refs": ["NFR-INT-003"],
+      "description": "Stale ETag: 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "update-missing-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "No If-Match: 428 precondition_required, distinct from stale.",
+      "evaluation": "reference",
+      "input": { "operation": "folder.update", "method": "PUT", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "delete-malformed-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "Soft delete with a weak validator is 400 invalid_if_match.",
+      "evaluation": "reference",
+      "input": { "operation": "tag.delete", "method": "DELETE", "if_match": "W/\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "delete-stale-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "Soft delete of an entity changed since it was read is 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "operation": "tag.delete", "method": "DELETE", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "delete-matching-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "Soft delete with the current revision proceeds (to the R7 safeguards).",
+      "evaluation": "reference",
+      "input": { "operation": "tag.delete", "method": "DELETE", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "delete-missing-if-match",
+      "refs": ["NFR-INT-003"],
+      "description": "Soft delete is conditional as well.",
+      "evaluation": "reference",
+      "input": { "operation": "article.delete", "method": "DELETE", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "update-wildcard-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "If-Match: * would defeat the purpose and is rejected.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "*", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-weak-etag-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "Weak validators are not accepted for writes (RFC 9110 §13.1.1 requires strong comparison).",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "W/\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-multiple-etags-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "A list of ETags is rejected: one entity, one revision.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "\"r6\", \"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-unquoted-etag-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "The entity-tag must be quoted.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "r7", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-empty-header-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "An empty If-Match header is malformed, not missing.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-illegal-token-characters-rejected",
+      "refs": ["NFR-INT-003"],
+      "description": "Revision tokens are [A-Za-z0-9_-]{1,64}; anything else is malformed.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "\"r 7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "update-nonexistent-target",
+      "refs": ["NFR-INT-003"],
+      "description": "Well-formed precondition against a missing entity: 404.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": "\"r7\"", "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "error", "status": 404, "code": "not_found" }
+    },
+    {
+      "id": "update-nonexistent-target-missing-header",
+      "refs": ["NFR-INT-003"],
+      "description": "Header validation precedes target resolution: a missing If-Match on a non-existent entity is 428.",
+      "evaluation": "reference",
+      "input": { "operation": "article.update", "method": "PATCH", "if_match": null, "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "get-if-none-match-hit",
+      "refs": ["FR-API-001"],
+      "description": "Conditional GET with the current ETag: 304, no body.",
+      "evaluation": "reference",
+      "input": { "operation": "article.get", "method": "GET", "if_none_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "not_modified", "status": 304 }
+    },
+    {
+      "id": "get-if-none-match-miss",
+      "refs": ["FR-API-001"],
+      "description": "Conditional GET with an older ETag: normal 200.",
+      "evaluation": "reference",
+      "input": { "operation": "article.get", "method": "GET", "if_none_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "get-without-conditions",
+      "refs": ["FR-API-001"],
+      "description": "GET needs no precondition.",
+      "evaluation": "reference",
+      "input": { "operation": "article.get", "method": "GET", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "create-needs-no-precondition",
+      "refs": ["NFR-INT-003"],
+      "description": "Creating POSTs carry no If-Match (idempotency keys address retries, not ETags).",
+      "evaluation": "reference",
+      "input": { "operation": "article.create", "method": "POST", "if_match": null, "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "revert-missing-if-match",
+      "refs": ["D-051", "NFR-INT-003"],
+      "description": "revision.revert is a conditional write (matrix precondition if-match): no If-Match is 428, not a silent proceed.",
+      "evaluation": "reference",
+      "input": { "operation": "revision.revert", "method": "POST", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "revert-malformed-if-match",
+      "refs": ["D-051", "NFR-INT-003"],
+      "description": "revision.revert with a malformed If-Match (wildcard) is 400 invalid_if_match.",
+      "evaluation": "reference",
+      "input": { "operation": "revision.revert", "method": "POST", "if_match": "*", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "revert-stale-if-match",
+      "refs": ["D-051", "NFR-INT-003"],
+      "description": "revision.revert with a well-formed but stale If-Match is 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "operation": "revision.revert", "method": "POST", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "revert-matching-if-match",
+      "refs": ["D-051", "NFR-INT-003"],
+      "description": "revision.revert with the current revision proceeds.",
+      "evaluation": "reference",
+      "input": { "operation": "revision.revert", "method": "POST", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "restore-missing-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.restore is a conditional write (matrix precondition if-match): no If-Match is 428, not a silent proceed.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.restore", "method": "POST", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "restore-malformed-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.restore with a malformed If-Match (wildcard) is 400 invalid_if_match.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.restore", "method": "POST", "if_match": "*", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "restore-stale-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.restore with a well-formed but stale If-Match is 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.restore", "method": "POST", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "restore-matching-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.restore with the current revision proceeds.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.restore", "method": "POST", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "purge-missing-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.purge is a conditional write (matrix precondition if-match): no If-Match is 428, not a silent proceed.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.purge", "method": "DELETE", "if_match": null, "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 428, "code": "precondition_required" }
+    },
+    {
+      "id": "purge-malformed-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.purge with a malformed If-Match (wildcard) is 400 invalid_if_match.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.purge", "method": "DELETE", "if_match": "*", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 400, "code": "invalid_request", "item_code": "invalid_if_match" }
+    },
+    {
+      "id": "purge-stale-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.purge with a well-formed but stale If-Match is 412 stale_revision.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.purge", "method": "DELETE", "if_match": "\"r6\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "error", "status": 412, "code": "stale_revision" }
+    },
+    {
+      "id": "purge-matching-if-match",
+      "refs": ["D-053", "NFR-INT-003"],
+      "description": "trash.purge with the current revision proceeds.",
+      "evaluation": "reference",
+      "input": { "operation": "trash.purge", "method": "DELETE", "if_match": "\"r7\"", "target": { "exists": true, "revision": "r7" } },
+      "expected": { "outcome": "proceed" }
+    },
+    {
+      "id": "revert-nonexistent-target",
+      "refs": ["D-051", "NFR-INT-003"],
+      "description": "A well-formed precondition on a revert whose target does not exist is 404 (header checks precede target resolution).",
+      "evaluation": "reference",
+      "input": { "operation": "revision.revert", "method": "POST", "if_match": "\"r7\"", "target": { "exists": false, "revision": null } },
+      "expected": { "outcome": "error", "status": 404, "code": "not_found" }
+    },
+    {
+      "id": "media-read-if-none-match-hit",
+      "refs": ["D-016", "D-077"],
+      "description": "media.read is a conditional GET: the strong tag of the served bytes (a SHA-256 hex digest) matches, 304.",
+      "evaluation": "reference",
+      "input": { "operation": "media.read", "method": "GET", "if_none_match": "\"4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6\"", "target": { "exists": true, "revision": "4c4b6a3be1314ab86138bef4314dde022e600960d8689a2c8f8631802d20dab6" } },
+      "expected": { "outcome": "not_modified", "status": 304 }
+    }
+  ]
+}

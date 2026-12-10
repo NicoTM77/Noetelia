@@ -1,0 +1,11 @@
+# Hermes Kanban task worktrees
+/.worktrees/
+
+# Node / build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local environment
+.env

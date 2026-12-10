@@ -1,0 +1,131 @@
+{
+  "id": "url-scheme-not-allowed",
+  "title": "Only http, https, mailto and noetelia schemes",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 5,
+            "offset": 4
+          },
+          "end": {
+            "line": 1,
+            "column": 24,
+            "offset": 23
+          }
+        },
+        "details": {
+          "scheme": "javascript"
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 5,
+            "offset": 30
+          },
+          "end": {
+            "line": 3,
+            "column": 22,
+            "offset": 47
+          }
+        },
+        "details": {
+          "scheme": "data"
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 5,
+            "offset": 54
+          },
+          "end": {
+            "line": 5,
+            "column": 24,
+            "offset": 73
+          }
+        },
+        "details": {
+          "scheme": "ftp"
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 5,
+            "offset": 80
+          },
+          "end": {
+            "line": 7,
+            "column": 17,
+            "offset": 92
+          }
+        },
+        "details": {
+          "scheme": "javascript"
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 9,
+            "column": 14,
+            "offset": 108
+          },
+          "end": {
+            "line": 9,
+            "column": 33,
+            "offset": 127
+          }
+        },
+        "details": {
+          "scheme": "javascript"
+        }
+      },
+      {
+        "code": "url_scheme_not_allowed",
+        "rule": "NMD-E011",
+        "location": {
+          "start": {
+            "line": 11,
+            "column": 6,
+            "offset": 152
+          },
+          "end": {
+            "line": 11,
+            "column": 16,
+            "offset": 162
+          }
+        },
+        "details": {
+          "scheme": "vbscript"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

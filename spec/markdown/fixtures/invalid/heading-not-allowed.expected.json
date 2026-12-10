@@ -1,0 +1,64 @@
+{
+  "id": "heading-not-allowed",
+  "title": "ATX and setext headings are not part of a section body",
+  "refs": [
+    "ADR-0001",
+    "D-013"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "heading_not_allowed",
+        "rule": "NMD-E006",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 1,
+            "offset": 8
+          },
+          "end": {
+            "line": 3,
+            "column": 14,
+            "offset": 21
+          }
+        }
+      },
+      {
+        "code": "heading_not_allowed",
+        "rule": "NMD-E006",
+        "location": {
+          "start": {
+            "line": 7,
+            "column": 1,
+            "offset": 30
+          },
+          "end": {
+            "line": 8,
+            "column": 6,
+            "offset": 41
+          }
+        }
+      },
+      {
+        "code": "heading_not_allowed",
+        "rule": "NMD-E006",
+        "location": {
+          "start": {
+            "line": 10,
+            "column": 1,
+            "offset": 43
+          },
+          "end": {
+            "line": 11,
+            "column": 4,
+            "offset": 52
+          }
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

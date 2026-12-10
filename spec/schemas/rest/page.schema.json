@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rest/v1/page.schema.json",
+  "title": "Collection page envelope and pagination query parameters",
+  "description": "docs/API_SPECIFICATION.md §7 owns the prose. Operations refine items with their resource schema.",
+  "$defs": {
+    "Page": {
+      "description": "Envelope of every cursor-paginated collection.",
+      "type": "object",
+      "required": ["items", "next_cursor"],
+      "properties": {
+        "items": { "type": "array", "maxItems": 200 },
+        "next_cursor": {
+          "description": "null on the last page. A non-null cursor means the server saw at least one further item when the page was built (look-ahead).",
+          "oneOf": [{ "$ref": "common.schema.json#/$defs/Cursor" }, { "type": "null" }]
+        },
+        "total": {
+          "description": "Only where an operation explicitly documents a total.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "PageQuery": {
+      "description": "Raw query-string values as received (all strings).",
+      "type": "object",
+      "properties": {
+        "limit": { "type": "string", "pattern": "^[1-9][0-9]{0,2}$" },
+        "cursor": { "$ref": "common.schema.json#/$defs/Cursor" }
+      }
+    }
+  }
+}

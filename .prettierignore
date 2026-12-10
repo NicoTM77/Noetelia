@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+pnpm-lock.yaml
+.worktrees
+# Planning documents and the Apache-2.0 contract tree are not reformatted by tooling.
+**/*.md
+docs
+spec

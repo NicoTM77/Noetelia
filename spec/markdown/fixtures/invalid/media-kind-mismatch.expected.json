@@ -1,0 +1,101 @@
+{
+  "id": "media-kind-mismatch",
+  "title": "Layer 2: the media object is not of the kind the directive needs",
+  "refs": [
+    "ADR-0001",
+    "D-012",
+    "NFR-SEC-005",
+    "D-016"
+  ],
+  "profile": "body",
+  "dialect_version": "1.0",
+  "context": {
+    "section_id": "0190a8c4-5e2b-7c3d-8a1f-5ec000000001",
+    "known": {
+      "article": [],
+      "section": [],
+      "objective": [],
+      "source": [],
+      "path": []
+    },
+    "media": {
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000001": "video",
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000002": "image",
+      "0190a8c4-5e2b-7c3d-8a1f-ed1000000003": "audio"
+    },
+    "claims": {},
+    "citations": {},
+    "video_hosts": [
+      "www.youtube-nocookie.com"
+    ]
+  },
+  "result": {
+    "ok": false,
+    "errors": [
+      {
+        "code": "media_kind_mismatch",
+        "rule": "NMD-E036",
+        "location": {
+          "start": {
+            "line": 1,
+            "column": 9,
+            "offset": 8
+          },
+          "end": {
+            "line": 1,
+            "column": 51,
+            "offset": 50
+          }
+        },
+        "details": {
+          "id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000001",
+          "expected": "image",
+          "actual": "video"
+        }
+      },
+      {
+        "code": "media_kind_mismatch",
+        "rule": "NMD-E036",
+        "location": {
+          "start": {
+            "line": 3,
+            "column": 9,
+            "offset": 69
+          },
+          "end": {
+            "line": 3,
+            "column": 51,
+            "offset": 111
+          }
+        },
+        "details": {
+          "id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000002",
+          "expected": "audio",
+          "actual": "image"
+        }
+      },
+      {
+        "code": "media_kind_mismatch",
+        "rule": "NMD-E036",
+        "location": {
+          "start": {
+            "line": 5,
+            "column": 9,
+            "offset": 132
+          },
+          "end": {
+            "line": 5,
+            "column": 51,
+            "offset": 174
+          }
+        },
+        "details": {
+          "id": "0190a8c4-5e2b-7c3d-8a1f-ed1000000003",
+          "expected": "video",
+          "actual": "audio"
+        }
+      }
+    ],
+    "errors_truncated": false
+  }
+}

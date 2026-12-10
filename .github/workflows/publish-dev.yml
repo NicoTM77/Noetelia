@@ -1,0 +1,145 @@
+# Publication of the development image (docs/CI_CD.md §3–§4, §6; PRC-CI-005/006/007/010; D-009,
+# D-010, D-057, D-058): on a push to `develop`, validate the commit again, build and natively
+# smoke-test both architectures, and only then publish `:dev` and the immutable `:sha-<short>` tag
+# as one multi-architecture manifest with provenance and SBOM attestations.
+#
+#   validate  ->  build + smoke test + vulnerability scan (amd64, arm64; image pushed by digest, no
+#                 tag; a fixable critical finding fails the job)
+#             ->  publish (both passed; branch-head guard; tags; attestations; readback)
+#             (in parallel with publish: scan-results uploads the SARIF reports to code scanning)
+#
+# Pull requests never reach this workflow (PRC-CI-005). Publication uses the workflow GITHUB_TOKEN
+# with the narrowly scoped permissions below; no registry secret exists (D-009).
+name: Publish dev image
+
+on:
+  push:
+    branches: [develop]
+
+permissions: {}
+
+# Per-branch serialization with cancellation of older runs (PRC-CI-007). The branch-head guard in
+# the publish job is the second, authoritative protection.
+concurrency:
+  group: publish-dev
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/nicotm77/noetelia
+
+jobs:
+  validate-ci:
+    name: Validate (CI)
+    permissions:
+      contents: read
+    uses: $/.github/workflows/ci.yml
+
+  validate-policy:
+    name: Validate (Policy)
+    permissions:
+      contents: read
+    uses: $/.github/workflows/policy.yml
+
+  build:
+    name: Build and smoke test (${{ matrix.arch }})
+    needs: [validate-ci, validate-policy]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-arch
+        with:
+          arch: ${{ matrix.arch }}
+          push: 'true'
+          image: ${{ env.IMAGE }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  scan-results:
+    name: Image scan results (code scanning)
+    # Uploads the SARIF reports of the blocking scans in `build` (PRC-CI-010, D-058). The only job
+    # here with `security-events: write`; it runs even when a scan failed so the findings are visible.
+    needs: [build]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/image-scan-upload
+
+  publish:
+    name: Publish :dev
+    # Runs only if both architecture jobs passed (D-010).
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download digests and SBOMs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+          pattern: image-*
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build metadata from the commit
+        id: meta
+        run: node scripts/release-lib.js meta | tee -a "$GITHUB_OUTPUT"
+
+      # Guards immediately before the tags move (PRC-CI-007/008).
+      - name: Guards (build tag integrity, still the head of develop)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHORT: ${{ steps.meta.outputs.short }}
+          REVISION: ${{ steps.meta.outputs.revision }}
+        run: |
+          set -euo pipefail
+          bash scripts/image-tag-guard.sh "${IMAGE}:${SHORT}" "$REVISION"
+          bash scripts/branch-head-guard.sh develop "$REVISION"
+
+      - name: Publish manifest, attestations and readback
+        uses: $/.github/actions/image-publish
+        with:
+          image: ${{ env.IMAGE }}
+          tags: dev ${{ steps.meta.outputs.short }}
+          # `dev` moves with every push; the sha tag is immutable (a retry reuses its manifest).
+          immutable-tags: ${{ steps.meta.outputs.short }}
+          revision: ${{ steps.meta.outputs.revision }}
+          token: ${{ github.token }}
