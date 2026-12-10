@@ -77,6 +77,21 @@
       ]
     },
     {
+      "key": "auth.link.redeem",
+      "group": "authentication",
+      "milestone": "v0.1.0",
+      "summary": "Exchange a single-use CLI setup/recovery link for the owner password and a first session (D-036, SECURITY.md §2.1).",
+      "authentication": "none",
+      "scopes": [],
+      "principals": [],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-036",
+        "FR-AUTH-006"
+      ]
+    },
+    {
       "key": "auth.logout",
       "group": "authentication",
       "milestone": "v0.1.0",

@@ -8,6 +8,8 @@ import { createDatabase, type DatabaseHandle } from './database.ts';
 import { getMigrationStatus, MigrationError, migrations, runMigrations } from './migrate.ts';
 
 const logger = createLogger('silent');
+/** Every shipped migration, in order; these tests must not depend on how many there are. */
+const applied = Object.keys(migrations).sort();
 
 function providerOf(extra: Record<string, Migration> = {}): MigrationProvider {
   return { getMigrations: () => Promise.resolve({ ...migrations, ...extra }) };
@@ -54,7 +56,7 @@ describe('migrations on an empty PostgreSQL 18 database', () => {
     }>`select current_setting('server_version_num') as v`.execute(handle.db);
     expect(Math.floor(Number(version.rows[0]?.v) / 10_000)).toBe(18);
 
-    expect(await runMigrations(handle.db, logger)).toEqual(['0001_baseline']);
+    expect(await runMigrations(handle.db, logger)).toEqual(applied);
 
     expect(await tableExists('system_metadata')).toBe(true);
     const extension = await sql`select 1 from pg_extension where extname = 'pg_trgm'`.execute(
@@ -80,7 +82,7 @@ describe('migrations on an empty PostgreSQL 18 database', () => {
     const recorded = await sql<{
       name: string;
     }>`select name from kysely_migration order by name`.execute(handle.db);
-    expect(recorded.rows.map((row) => row.name)).toEqual(['0001_baseline']);
+    expect(recorded.rows.map((row) => row.name)).toEqual(applied);
   });
 
   it('upgrades an existing schema with data forward without losing it', async () => {
@@ -89,8 +91,8 @@ describe('migrations on an empty PostgreSQL 18 database', () => {
       value: string;
     }>`select value from system_metadata where key = 'instance_id'`.execute(handle.db);
     expect(
-      await runMigrations(handle.db, logger, providerOf({ '0002_add_note': addNote })),
-    ).toEqual(['0002_add_note']);
+      await runMigrations(handle.db, logger, providerOf({ '0099_add_note': addNote })),
+    ).toEqual(['0099_add_note']);
     const after = await sql<{
       value: string;
       note: string;
@@ -105,7 +107,7 @@ describe('migrations on an empty PostgreSQL 18 database', () => {
         runMigrations(handle.db, logger),
         runMigrations(second.db, logger),
       ]);
-      expect(results.flat()).toEqual(['0001_baseline']);
+      expect(results.flat()).toEqual(applied);
       const count = await sql<{
         n: string;
       }>`select count(*) as n from system_metadata where key = 'instance_id'`.execute(handle.db);
@@ -118,47 +120,47 @@ describe('migrations on an empty PostgreSQL 18 database', () => {
 
 describe('failing migrations', () => {
   it('roll back everything of the run and report a MigrationError', async () => {
-    const provider = providerOf({ '0002_broken': broken });
+    const provider = providerOf({ '0099_broken': broken });
     await expect(runMigrations(handle.db, logger, provider)).rejects.toThrow(MigrationError);
-    await expect(runMigrations(handle.db, logger, provider)).rejects.toThrow('0002_broken failed');
+    await expect(runMigrations(handle.db, logger, provider)).rejects.toThrow('0099_broken failed');
 
     // The baseline of the same run was rolled back too (single transaction), nothing is half-applied.
     expect(await tableExists('half_done')).toBe(false);
     expect(await tableExists('system_metadata')).toBe(false);
     const status = await getMigrationStatus(handle.db, provider);
     expect(status.executed).toEqual([]);
-    expect(status.pending).toEqual(['0001_baseline', '0002_broken']);
+    expect(status.pending).toEqual([...applied, '0099_broken']);
   });
 
   it('keep earlier releases intact when a later migration fails', async () => {
     await runMigrations(handle.db, logger);
     await expect(
-      runMigrations(handle.db, logger, providerOf({ '0002_broken': broken })),
+      runMigrations(handle.db, logger, providerOf({ '0099_broken': broken })),
     ).rejects.toThrow(MigrationError);
     expect(await tableExists('half_done')).toBe(false);
     const status = await getMigrationStatus(handle.db);
-    expect(status).toEqual({ executed: ['0001_baseline'], pending: [], unknown: [] });
+    expect(status).toEqual({ executed: applied, pending: [], unknown: [] });
   });
 
   it('refuse to run when the database is newer than the code', async () => {
-    await runMigrations(handle.db, logger, providerOf({ '0002_add_note': addNote }));
+    await runMigrations(handle.db, logger, providerOf({ '0099_add_note': addNote }));
     await expect(runMigrations(handle.db, logger)).rejects.toThrow(MigrationError);
     const status = await getMigrationStatus(handle.db);
-    expect(status.unknown).toEqual(['0002_add_note']);
+    expect(status.unknown).toEqual(['0099_add_note']);
   });
 });
 
 describe('getMigrationStatus', () => {
   it('is read-only: an empty database stays empty', async () => {
     const status = await getMigrationStatus(handle.db);
-    expect(status).toEqual({ executed: [], pending: ['0001_baseline'], unknown: [] });
+    expect(status).toEqual({ executed: [], pending: applied, unknown: [] });
     expect(await tableExists('kysely_migration')).toBe(false);
   });
 
   it('reports everything applied after migrating', async () => {
     await runMigrations(handle.db, logger);
     expect(await getMigrationStatus(handle.db)).toEqual({
-      executed: ['0001_baseline'],
+      executed: applied,
       pending: [],
       unknown: [],
     });

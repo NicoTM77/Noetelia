@@ -46,6 +46,9 @@ COPY --from=build --chown=root:root /out/dist ./dist
 # Mount points of the declared volumes (docs/DEPLOYMENT.md §3), owned by the runtime user so that
 # fresh named volumes inherit writable ownership.
 RUN mkdir -p /data/media /data/backups && chown node:node /data/media /data/backups
+# Owner CLI (D-036): `docker compose exec app noetelia auth setup|recover`.
+RUN printf '#!/bin/sh\nexec node /app/dist/cli.js "$@"\n' > /usr/local/bin/noetelia \
+ && chmod 0755 /usr/local/bin/noetelia
 
 # Build metadata is declared last so that a new commit does not invalidate the layers above.
 # The defaults mark a local build; CI passes the real values.

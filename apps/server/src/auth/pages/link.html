@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Set owner password – Noetelia</title>
+    <link rel="stylesheet" href="/auth/assets/auth.css" />
+    <script src="/auth/assets/auth.js" defer></script>
+  </head>
+  <body data-page="link">
+    <main>
+      <h1>Noetelia</h1>
+
+      <p id="status" role="status" tabindex="-1" hidden></p>
+      <p id="error" class="error" role="alert" tabindex="-1" hidden></p>
+
+      <form id="link-form" hidden>
+        <h2>Set the owner password</h2>
+        <p class="hint">
+          Use at least 15 characters. Common and breached passwords are refused. Setting the
+          password signs out every earlier session.
+        </p>
+        <label for="new-password">New password</label>
+        <input
+          id="new-password"
+          name="new-password"
+          type="password"
+          autocomplete="new-password"
+          minlength="15"
+          maxlength="1024"
+          required
+        />
+        <label for="confirm-password">Repeat the password</label>
+        <input
+          id="confirm-password"
+          name="confirm-password"
+          type="password"
+          autocomplete="new-password"
+          minlength="15"
+          maxlength="1024"
+          required
+        />
+        <button id="link-submit" type="submit">Set password and sign in</button>
+      </form>
+
+      <noscript>
+        <p class="error">This page needs JavaScript to set the password.</p>
+      </noscript>
+    </main>
+  </body>
+</html>
