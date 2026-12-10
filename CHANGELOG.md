@@ -21,7 +21,7 @@ no knowledge-base, learning, MCP or sync functionality (planned for `0.2.0` and 
   incompatible with.
 - **Upgrade path:** none. There is no supported upgrade from an earlier version. Install it fresh.
   Upgrade and rollback rules for later releases are in
-  [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) §8 (migrations are forward-only; back up before every
+  `docs/DEPLOYMENT.md` §8 (migrations are forward-only; back up before every
   upgrade).
 - **API and contracts:** REST lives under `/api/v1` and the API and sync protocol are versioned
   independently of the application (D-057, D-059). Version 1 of the contracts is not frozen before
@@ -33,11 +33,17 @@ no knowledge-base, learning, MCP or sync functionality (planned for `0.2.0` and 
 
 - Image: `ghcr.io/nicotm77/noetelia:0.1.0` (also `:latest`), a multi-architecture manifest for
   `linux/amd64` and `linux/arm64`, pulled anonymously. Pin the version tag in production; `:dev` is
-  for development only (`docs/DEPLOYMENT.md` §2). The image digests, provenance and SBOM
-  attestations are listed in the GitHub Release.
-- Deployment: Docker Compose with `app` and PostgreSQL 18 (`compose.yaml`). On a clean machine
-  `docker compose up -d` is the only step; the database password is generated once into a volume and
-  nothing needs to be configured for a local evaluation (`docs/DEPLOYMENT.md` §3).
+  for development only (`docs/DEPLOYMENT.md` §2). This GitHub Release lists the image digests and the
+  `gh attestation verify` command for checking the provenance and SBOM attestations.
+- Deployment: Docker Compose with `app` and PostgreSQL 18 (`compose.yaml`). The database password is
+  generated once into a volume and nothing else needs to be configured for a local evaluation
+  (`docs/DEPLOYMENT.md` §3).
+- **Select the 0.1.0 image.** Compose defaults to the `:dev` image (`NOETELIA_IMAGE` defaults to
+  `ghcr.io/nicotm77/noetelia:dev`) and builds it from the checkout when it is absent, so a plain
+  `docker compose up -d` does not run this release. To run 0.1.0, set
+  `NOETELIA_IMAGE=ghcr.io/nicotm77/noetelia:0.1.0` (for example in `.env`; see `.env.example` and
+  `docs/DEPLOYMENT.md` §3) and pull it before starting: `docker compose pull app` followed by
+  `docker compose up -d`.
 - Configuration: set `NOETELIA_PUBLIC_ORIGIN` to the `https://` origin users open (and
   `NOETELIA_TRUSTED_PROXIES` to your reverse proxy) before exposing the application. The variables are
   listed in `docs/DEPLOYMENT.md` §4 and `.env.example`.
