@@ -1,6 +1,6 @@
 {
   "name": "noetelia",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Noetelia monorepo (apps/server, apps/web, packages/*). See docs/ARCHITECTURE.md.",
   "license": "AGPL-3.0-or-later",
