@@ -9,3 +9,7 @@ coverage/
 
 # Local environment
 .env
+
+# Browser-security evidence output
+test-results/
+playwright-report/

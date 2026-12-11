@@ -1,0 +1,155 @@
+/* Shared theme tokens (docs/SECURITY.md §4.3). The editor reads the same variables, so a theme
+   change needs no style injection at all. System = no data-theme attribute: the media query
+   decides and follows live operating-system changes. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1b1b1f;
+  --muted: #55555f;
+  --border: #c4c4cc;
+  --editor-bg: #fbfbfd;
+  --editor-fg: #1b1b1f;
+  --editor-gutter-bg: #eeeef3;
+  --editor-gutter-fg: #4a4a55;
+  --editor-active-line: #e6edf9;
+  --editor-selection: #b9d3f7;
+  --editor-caret: #1b1b1f;
+  --editor-match: #ffe08a;
+  --editor-match-selected: #ffb347;
+  --editor-panel-bg: #e9e9ef;
+  --tok-heading: #0b4a8f;
+  --tok-emphasis: #7a2e8f;
+  --tok-link: #0a5a3a;
+  --tok-code: #8a3b00;
+  --tooltip-bg: #ffffff;
+  --tooltip-selected-bg: #0b4a8f;
+  --tooltip-selected-fg: #ffffff;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #15151a;
+  --fg: #ececf1;
+  --muted: #a8a8b4;
+  --border: #44444f;
+  --editor-bg: #1b1b22;
+  --editor-fg: #ececf1;
+  --editor-gutter-bg: #26262f;
+  --editor-gutter-fg: #b4b4c0;
+  --editor-active-line: #262b3a;
+  --editor-selection: #34507f;
+  --editor-caret: #ececf1;
+  --editor-match: #6b5a1e;
+  --editor-match-selected: #8c5a14;
+  --editor-panel-bg: #2b2b35;
+  --tok-heading: #7db7ff;
+  --tok-emphasis: #d9a0ee;
+  --tok-link: #7fd8ac;
+  --tok-code: #f0b27a;
+  --tooltip-bg: #26262f;
+  --tooltip-selected-bg: #7db7ff;
+  --tooltip-selected-fg: #15151a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: #15151a;
+    --fg: #ececf1;
+    --muted: #a8a8b4;
+    --border: #44444f;
+    --editor-bg: #1b1b22;
+    --editor-fg: #ececf1;
+    --editor-gutter-bg: #26262f;
+    --editor-gutter-fg: #b4b4c0;
+    --editor-active-line: #262b3a;
+    --editor-selection: #34507f;
+    --editor-caret: #ececf1;
+    --editor-match: #6b5a1e;
+    --editor-match-selected: #8c5a14;
+    --editor-panel-bg: #2b2b35;
+    --tok-heading: #7db7ff;
+    --tok-emphasis: #d9a0ee;
+    --tok-link: #7fd8ac;
+    --tok-code: #f0b27a;
+    --tooltip-bg: #26262f;
+    --tooltip-selected-bg: #7db7ff;
+    --tooltip-selected-fg: #15151a;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+}
+.bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+.bar h1 {
+  font-size: 1rem;
+  margin: 0 auto 0 0;
+}
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding: 1rem;
+}
+.pane {
+  min-height: 24rem;
+  height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+#preview {
+  padding: 0 1rem;
+}
+.callout {
+  border-left: 4px solid var(--border);
+  padding: 0 0.75rem;
+}
+.callout-warning {
+  border-left-color: #b45309;
+}
+.align-left {
+  text-align: left;
+}
+.align-center {
+  text-align: center;
+}
+.align-right {
+  text-align: right;
+}
+.video-facade {
+  border: 1px solid var(--border);
+  background: var(--editor-panel-bg);
+  color: var(--fg);
+  padding: 0.5rem 1rem;
+  font: inherit;
+}
+.video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+}
+.math-fallback {
+  font-family: monospace;
+  color: var(--tok-code);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
