@@ -1404,8 +1404,21 @@ dialog.drawer--start {
   background: var(--nt-editor-selection);
 }
 
+/* Matched text always uses editor.fg, whatever its syntax colour (README §7.4, rule M-1): the
+   match backgrounds are only guaranteed 4.5:1 against editor.fg. The wavy lint underline keeps
+   its own colour (checked at 3:1 on both match backgrounds). */
+.cm .t-match,
+.cm .t-match * {
+  color: var(--nt-editor-fg);
+}
+
 .cm .t-match {
   background: var(--nt-editor-match-bg);
+}
+
+.cm .t-match-active,
+.cm .t-match-active * {
+  color: var(--nt-editor-fg);
 }
 
 .cm .t-match-active {

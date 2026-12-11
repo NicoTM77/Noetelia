@@ -26,7 +26,7 @@
    The UI only needs to know *what to show*.
 
 Legend — **R** read, **W** write; **UN** = UI need; **GAP** = not defined by the baseline
-(see §14 for the consolidated gap list); **OK** = already covered by `rest-conventions.json`,
+(see §9 for the consolidated gap list); **OK** = already covered by `rest-conventions.json`,
 the scope matrix or an approved spec, so card 14 only has to carry it through.
 
 ---
@@ -39,7 +39,7 @@ the scope matrix or an approved spec, so card 14 only has to carry it through.
 | UN-X-02 | Every list response is `{items, next_cursor}`; the end of the list is `next_cursor` absent/null. The UI never needs a total count; where it shows "N results"/"N items" it needs an explicit optional `total` or says "50+" (see UN-SEARCH-06). | OK |
 | UN-X-03 | Error body is `application/problem+json` with `code`, `retryable`, `retry_after_seconds`, `request_id`, `errors[]` (JSON Pointer `path`), `current` on `stale_revision`, `required_scopes` on `insufficient_scope`. The UI branches on `code`/`retryable`, never on `title`/`detail` text, and shows `request_id` in a "Details" disclosure. | OK |
 | UN-X-04 | `412 stale_revision`: the UI must **not retry automatically**. It needs `current.revision` to offer "Reload latest" and (in the editor) "Keep my edits and compare". | OK (`current` required) |
-| UN-X-05 | `428 precondition_required` and `403 csrf_failed` are treated as client bugs / expired session: the UI shows the generic "Couldn't save — sign in again or reload" state. Needs `401 unauthenticated` vs `403` distinction on every operation. | OK |
+| UN-X-05 | `428 precondition_required` and `403 csrf_failed` are treated as client bugs / expired session: the UI shows the generic "Couldn't save. Reload the page and try again." state (README §5; a lost session is `401 unauthenticated`, handled separately). Needs `401 unauthenticated` vs `403` distinction on every operation. | OK |
 | UN-X-06 | Every entity representation carries its `revision`/`ETag` token, `created_at`, `updated_at` (RFC 3339), so lists can show "Updated 3 days ago" and every write can send `If-Match` without a second GET. | **GAP** (field names) |
 | UN-X-07 | Every list that can be filtered returns a defined **empty page** (`items: []`, no `next_cursor`) for "no data" and for "filters match nothing"; the UI differentiates the two from its own request (filters present or not). No special empty-state payload requested. | OK |
 | UN-X-08 | Language: each article has a content language (`de`/`en`); the UI needs it on list/get/search results to set `lang` on rendered content (WCAG 3.1.2) and hyphenation. Section-level override where present. | **GAP** (field on list/search items) |

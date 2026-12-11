@@ -23,7 +23,7 @@ section IDs), D-016 (media), D-083 (the enforced sign-in-page CSP profile).
 | [`DATA_NEEDS.md`](DATA_NEEDS.md) | Per-screen UI data needs (`UN-*`) published early for card 14; consolidated gap list in its §9. |
 | [`tokens.json`](tokens.json) | Source of truth for the semantic design tokens (Light and Dark) and for the contrast pairings. |
 | `prototype/` | A static, framework-free prototype of the shell and every screen and state, served under the enforced CSP profile. `tokens.css` is generated from `tokens.json`. |
-| `scripts/ui-tokens.js`, `ui-tokens.test.js`, `ui-prototype.test.js` | Contrast check of 186 real pairings (93 per theme), token structure and generated-CSS checks, theme-bootstrap and CSP-cleanliness checks of the prototype. Run by `pnpm test:scripts` in CI. |
+| `scripts/ui-tokens.js`, `ui-tokens.test.js`, `ui-prototype.test.js` | Contrast check of 192 real pairings (96 per theme), token structure and generated-CSS checks, theme-bootstrap and CSP-cleanliness checks of the prototype. Run by `pnpm test:scripts` in CI. |
 
 Run the prototype: `node docs/design/knowledge-ui/prototype/serve.mjs` and open
 `http://127.0.0.1:4177/`. The server sends the sign-in pages' CSP (`default-src 'none'; script-src
@@ -193,7 +193,7 @@ summary then detail, citations as numbered buttons that open the source, a **Sou
 **Layout.** ≥ 1024 px: source and preview side by side, optional outline column on the left.
 < 1024 px: ARIA tabs **Write | Preview | Outline** (arrow keys, Home/End). A status line ("Unsaved
 changes", "Saved as revision 15", "Checking…") is a polite live region. Actions: **Insert** menu
-(Internal link…, Citation…, Claim, Image or media…, Callout), **Upload image**, **Discard changes**,
+(Internal link…, Citation…, Claim, Image or media…, Callout), **Upload media**, **Discard changes**,
 **Save…**.
 
 **Source editor (CodeMirror 6, lazy-loaded).** Soft wrap, line numbers aligned to logical lines,
@@ -239,7 +239,7 @@ and `retryable` flag, never text parsed from `detail` (UN-EDIT-10):
 | Timeout or connection lost | yes | "Upload failed: the connection timed out. Nothing was added. You can try again." + **Retry upload** |
 | Upload expired before it was finished | yes | "Upload failed: the upload expired before it was finished. Nothing was added. You can try again." + **Retry upload** |
 | Too large | no | "This file is larger than the allowed size (N MB)." |
-| Type not allowed, or content does not match the type | no | "This file type isn't supported. Use PNG, JPEG, WebP, GIF or SVG." |
+| Type not allowed, or content does not match the type | no | "This file type isn't supported. Use PNG, JPEG, WebP, GIF, SVG, MP4, M4A or PDF." |
 | Session ended | no | "Your session ended. Sign in again, then retry." |
 
 Screen readers: the failure appears as an alert (`role="alert"`) the moment it occurs. Focus is **not**
@@ -425,18 +425,31 @@ a text title, so the kind never depends on colour. Directive colours follow the 
 registry (`spec/markdown/noetelia-markdown-1.md` §5.2): `claim`, `cite`, `image`, `audio`, `video`,
 `callout` and `details` share `syn.directive` and `syn.directive-attr`.
 
+**Rule M-1 — matched text uses `editor.fg`.** Search matches (`editor.match.bg`, `editor.match-active.bg`)
+are guaranteed 4.5:1 against `editor.fg` only. Inside a match the syntax colour is therefore dropped: text
+is `editor.fg`, even where the match sits inside a syntax span (a code span, a link). The selected-text
+backgrounds keep their `syn.*` colours because those pairings are checked. The wavy lint underline keeps
+`editor.lint.underline`, checked at 3:1 on the match, current-match and selection backgrounds. The CodeMirror
+theme implements this as `.cm-searchMatch, .cm-searchMatch * { color: var(--nt-editor-fg) }`, with
+selectors strong enough to beat the highlight classes; the prototype shows a match inside a code span
+and the selector also covers syntax spans nested inside a match; `ui-prototype.test.js` pins both.
+
 ### 7.5 Contrast checks for real pairings
 
-`scripts/ui-tokens.js` computes WCAG 2.x contrast for 93 pairings in each theme (186 checks) and fails CI
-below the minimum: **4.5:1** for text, including editor text and every syntax colour on **each**
-background the editor draws (normal, active line, selection); **3:1** for focus rings, control boundaries,
-the text cursor, lint underlines and the primary-button fill. Pairings come from components actually
-rendered (secondary text on `bg.hover` and `bg.selected`, link on `code.bg`, `text.primary` on every
-callout background, `syn.*` on `editor.selection`). Tests also prove the check can fail (a darkened token is
-detected) and that Light and Dark define identical token sets.
+`scripts/ui-tokens.js` computes WCAG 2.x contrast for 96 pairings in each theme (192 checks) and fails CI
+below the minimum: **4.5:1** for text, including every syntax colour on **each** background that carries
+syntax colours (normal, active line, selection), and `editor.fg` on every editor background including both
+search-match backgrounds (rule M-1, §7.4: matched text is `editor.fg`, so no syntax colour is ever drawn on
+a match background); **3:1** for focus rings, control boundaries, the text cursor, lint underlines (on the
+normal, active-line, selection, match and current-match backgrounds) and the primary-button fill. Pairings
+come from components actually rendered (secondary text on `bg.hover` and `bg.selected`, link on `code.bg`,
+`text.primary` on every callout background, `syn.*` on `editor.selection`). Tests also prove the check can
+fail (a darkened token is detected), that Light and Dark define identical token sets, and that no `syn.*`
+pairing appears on a match background.
 
-Lowest text pairing: 4.92:1 (Dark `syn.url` on `editor.selection`). Lowest non-text pairing: 4.40:1 (Dark
-`border.control` on `bg.raised`). Not covered by token checks: disabled controls (exempt), the
+Lowest text pairing: 4.92:1 (Dark `syn.url` on `editor.selection`). Lowest non-text pairing: 3.57:1 (Dark
+`editor.lint.underline` on `editor.match-active.bg`, minimum 3:1; Dark lint underline retuned from
+`#FF8A7F` to `#FFA89E` to reach it); next lowest 4.40:1 (Dark `border.control` on `bg.raised`). Not covered by token checks: disabled controls (exempt), the
 scrim/dialog edge and skeleton shimmer (decorative). axe's computed-colour audit of the rendered
 prototype is clean in both themes (§9). Card 11 re-runs the token check on its generated CSS and axe on
 real screens, including the CodeMirror theme actually shipped.
@@ -461,7 +474,7 @@ real screens, including the CodeMirror theme actually shipped.
 
 Executed on the delivered files; figures come from actual runs.
 
-- `node --test scripts/ui-tokens.test.js scripts/ui-prototype.test.js`: 15 tests pass (`pnpm test:scripts`:
+- `node --test scripts/ui-tokens.test.js scripts/ui-prototype.test.js`: 17 tests pass (`pnpm test:scripts`:
   48 pass); `pnpm lint` and `pnpm format:check` clean. Mutation checks: an inline `style`, a literal hex
   colour and a dangling `aria-describedby` each fail the intended test; a token darkened below 4.5:1 fails
   the contrast test.

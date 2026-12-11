@@ -258,7 +258,7 @@
             <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Insert<svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
           </button>
           <button class="btn" type="button" data-pane-toggle="editor-outline" aria-expanded="false" aria-controls="editor-outline" data-desktop-only><svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg><span>Outline</span></button>
-          <button class="btn" type="button" data-open="dlg-upload"><svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg>Upload image</button>
+          <button class="btn" type="button" data-open="dlg-upload"><svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg>Upload media</button>
           <a class="btn" href="#/article">Discard changes</a>
           <button class="btn btn--primary" type="button" data-open="dlg-save" aria-keyshortcuts="Control+S Meta+S">Save…</button>
           <div id="insert-menu" popover class="card">
@@ -310,14 +310,14 @@
             <h2 class="visually-hidden">Markdown source</h2>
             <div class="cm" id="source-editor">
               
-              <pre class="cm__content" tabindex="0" role="textbox" aria-multiline="true" aria-label="Article source, Noetelia Markdown (design specimen of the editor colours; the real editor is CodeMirror 6)" aria-describedby="source-help"><span class="cm__line"><span class="t-heading">## The forgetting curve</span></span><span class="cm__line cm__line--active">Retention <span class="t-math">$R$</span> falls with time <span class="t-math">$t$</span> <span class="t-cursor" aria-hidden="true"></span></span><span class="cm__line"></span><span class="cm__line"><span class="t-mark">:::</span><span class="t-dir">callout</span> <span class="t-attr">kind=note</span></span><span class="cm__line">The <span class="t-match">exponential</span> form is a model.<span class="t-mark">:</span><span class="t-dir">cite</span><span class="t-link">[2]</span><span class="t-attr">{kind=<span class="t-bad">guess</span> src=wixted1991}</span></span><span class="cm__line"><span class="t-mark">:::</span></span><span class="cm__line"></span><span class="cm__line"><span class="t-quote">&gt; Reviews just before forgetting are worth the most.</span></span><span class="cm__line"><span class="t-mark">-</span> See <span class="t-link">[FSRS]</span><span class="t-url">(noetelia:article/0192…)</span> and the <span class="t-sel">scheduler notes</span></span><span class="cm__line"><span class="t-code">`interval = stability`</span> and <span class="t-match-active">exponential</span> again.</span><span class="cm__line"><span class="t-dir">::image</span> <span class="t-attr">media=0192…</span> <span class="t-bad">alt=</span></span></pre>
+              <pre class="cm__content" tabindex="0" role="textbox" aria-multiline="true" aria-label="Article source, Noetelia Markdown (design specimen of the editor colours; the real editor is CodeMirror 6)" aria-describedby="source-help"><span class="cm__line"><span class="t-heading">## The forgetting curve</span></span><span class="cm__line cm__line--active">Retention <span class="t-math">$R$</span> falls with time <span class="t-math">$t$</span> <span class="t-cursor" aria-hidden="true"></span></span><span class="cm__line"></span><span class="cm__line"><span class="t-mark">:::</span><span class="t-dir">callout</span> <span class="t-attr">kind=note</span></span><span class="cm__line">The <span class="t-match">exponential</span> form is a model.<span class="t-mark">:</span><span class="t-dir">cite</span><span class="t-link">[2]</span><span class="t-attr">{kind=<span class="t-bad">guess</span> src=wixted1991}</span></span><span class="cm__line"><span class="t-mark">:::</span></span><span class="cm__line"></span><span class="cm__line"><span class="t-quote">&gt; Reviews just before forgetting are worth the most.</span></span><span class="cm__line"><span class="t-mark">-</span> See <span class="t-link">[FSRS]</span><span class="t-url">(noetelia:article/0192…)</span> and the <span class="t-sel">scheduler notes</span></span><span class="cm__line"><span class="t-code">`interval = <span class="t-match">stability</span>`</span> and <span class="t-match-active">exponential</span> again.</span><span class="cm__line"><span class="t-dir">::image</span> <span class="t-attr">media=0192…</span> <span class="t-bad">alt=</span></span></pre>
             </div>
             <p class="meta" id="source-help">Tab moves to the next control. Press Control+Shift+M to turn on Tab for indenting.</p>
             <section class="problems" aria-labelledby="problems-h">
               <h3 id="problems-h"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>2 problems</h3>
               <ul>
                 <li><button type="button"><code>line 5</code><span><strong>Citation kind “guess” is not allowed.</strong> Use quote, paraphrase or synthesis.</span></button></li>
-                <li><button type="button"><code>line 10</code><span><strong>Image needs alt text or “decorative”.</strong></span></button></li>
+                <li><button type="button"><code>line 11</code><span><strong>Image needs alt text or “decorative”.</strong></span></button></li>
               </ul>
             </section>
           </div>
@@ -661,9 +661,9 @@
     </dialog>
 
     <dialog id="dlg-upload" aria-labelledby="dlg-upload-h">
-      <div class="dialog__head"><h2 id="dlg-upload-h">Upload image</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> upload</span></button></div>
+      <div class="dialog__head"><h2 id="dlg-upload-h">Upload media</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> upload</span></button></div>
       <div class="dialog__body">
-        <div class="field"><label for="file">Image file</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" aria-describedby="file-hint" /><p class="hint" id="file-hint">PNG, JPEG, WebP, GIF or SVG.</p></div>
+        <div class="field"><label for="file">Media file</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,audio/mp4,application/pdf" aria-describedby="file-hint" /><p class="hint" id="file-hint">PNG, JPEG, WebP, GIF, SVG, MP4, M4A or PDF.</p></div>
         <ul class="upload" aria-label="Uploads">
           <li>
             <strong>review-calendar.png</strong>
@@ -679,7 +679,7 @@
         <div class="field"><label for="alt">Alternative text</label><input id="alt" aria-describedby="alt-hint" /><p class="hint" id="alt-hint">Describe the image for people who can’t see it, or choose “Decorative”.</p></div>
         <label class="choice"><input type="checkbox" /><span>Decorative image (no alternative text)</span></label>
       </div>
-      <div class="dialog__foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn--primary" type="button" aria-disabled="true">Insert image</button></div>
+      <div class="dialog__foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn--primary" type="button" aria-disabled="true">Insert media</button></div>
     </dialog>
 
     <dialog id="dlg-shortcuts" aria-labelledby="dlg-shortcuts-h">

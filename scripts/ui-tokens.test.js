@@ -55,8 +55,35 @@ test('the editor colours are covered on every background the editor draws', () =
     'editor.gutter.fg|editor.gutter.bg',
     'editor.cursor|editor.bg',
     'editor.lint.underline|editor.bg',
+    'editor.lint.underline|editor.line-active',
+    'editor.lint.underline|editor.selection',
+    'editor.lint.underline|editor.match.bg',
+    'editor.lint.underline|editor.match-active.bg',
   ]) {
     assert.ok(pairs.has(key), `${key} is not checked`);
+  }
+});
+
+test('rule M-1: matched text is editor.fg, so no syntax colour is drawn on a match background', () => {
+  const matchBackgrounds = ['editor.match.bg', 'editor.match-active.bg'];
+  const onMatch = tokens.pairings.filter((p) => matchBackgrounds.includes(p.bg));
+  assert.ok(onMatch.length >= 4);
+  for (const p of onMatch) {
+    assert.ok(
+      p.fg === 'editor.fg' || p.fg === 'editor.lint.underline',
+      `${p.fg} on ${p.bg}: only editor.fg and the lint underline appear on a match (README §7.4)`,
+    );
+  }
+  for (const theme of ['light', 'dark']) {
+    for (const bg of matchBackgrounds) {
+      const text = contrastRatio(tokens.themes[theme]['editor.fg'], tokens.themes[theme][bg]);
+      const underline = contrastRatio(
+        tokens.themes[theme]['editor.lint.underline'],
+        tokens.themes[theme][bg],
+      );
+      assert.ok(text >= 4.5, `${theme} editor.fg on ${bg}: ${text.toFixed(2)}`);
+      assert.ok(underline >= 3, `${theme} lint underline on ${bg}: ${underline.toFixed(2)}`);
+    }
   }
 });
 

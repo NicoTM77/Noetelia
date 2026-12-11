@@ -92,6 +92,15 @@ test('components use semantic tokens only: no literal colours in the stylesheet'
   assert.deepEqual(missing, []);
 });
 
+test('rule M-1: matched editor text is editor.fg, also for syntax spans nested in a match', () => {
+  for (const cls of ['t-match', 't-match-active']) {
+    const rule = `.cm .${cls},\n.cm .${cls} * {\n  color: var(--nt-editor-fg);\n}`;
+    assert.ok(css.includes(rule), `.${cls} and its descendants must use editor.fg`);
+  }
+  // The specimen shows a match inside a syntax span, the case the rule exists for.
+  assert.match(html, /<span class="t-code">[^<]*<span class="t-match">[^<]+<\/span>/);
+});
+
 test('motion and forced-colours preferences are honoured', () => {
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(forced-colors: active\)/);
