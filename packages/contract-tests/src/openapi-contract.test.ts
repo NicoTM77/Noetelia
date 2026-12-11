@@ -45,12 +45,8 @@ interface MediaPolicy {
   types: { type: string; stored_type: string; max_upload_bytes: number }[];
 }
 
-/**
- * Matrix operations the v0.2.0 contract deliberately does not bind to a route. Each one is an open
- * row of the gap ledger (docs/API_SPECIFICATION.md §14, gap G-1) and blocks the merge of the final
- * contract PR until the owner decides.
- */
-const UNBOUND_OPEN_GAPS = ['claim.create', 'claim.update', 'claim.delete'];
+/** Removed from the v0.2.0 matrix by the owner's decision G-1 (docs/API_SPECIFICATION.md §14.4). */
+const REMOVED_CLAIM_WRITES = ['claim.create', 'claim.update', 'claim.delete'];
 
 const doc = loadOpenApi();
 const matrix = readJson<Matrix>(join(specRoot, 'openapi', 'scope-matrix.json'));
@@ -120,18 +116,23 @@ describe('v1.yaml is a valid OpenAPI 3.1 document', () => {
 });
 
 describe('operations are bound to the scope matrix (§3.4, §4.2)', () => {
-  it('binds every matrix operation exactly once, except the documented open gaps', () => {
+  it('binds every matrix operation exactly once and nothing else', () => {
     const ids = operations.map((entry) => entry.operationId);
     expect(new Set(ids).size).toBe(ids.length);
     const unknown = ids.filter((id) => !matrixByKey.has(id));
     expect(unknown).toEqual([]);
     const unbound = matrix.operations.map((o) => o.key).filter((key) => !ids.includes(key));
-    expect(unbound.sort()).toEqual([...UNBOUND_OPEN_GAPS].sort());
+    expect(unbound).toEqual([]);
   });
 
-  it('keeps every unbound operation listed as an open row of the gap ledger', () => {
-    for (const key of UNBOUND_OPEN_GAPS) expect(apiSpec).toContain(`\`${key}\``);
-    expect(apiSpec).toMatch(/G-1[^\n]*open/u);
+  it('has no claim write operation: claims are derived from the section body (G-1, owner decision)', () => {
+    const claimKeys = matrix.operations.map((o) => o.key).filter((key) => key.startsWith('claim.'));
+    expect(claimKeys.sort()).toEqual(['claim.get', 'claim.list']);
+    for (const key of REMOVED_CLAIM_WRITES) {
+      expect(matrixByKey.has(key)).toBe(false);
+      expect(operations.some((o) => o.operationId === key)).toBe(false);
+    }
+    expect(apiSpec).toMatch(/\| G-1 \|[^\n]*\| decided \(owner approved\) \|/u);
   });
 
   it('copies the matrix annotations onto each operation (x-noetelia-*)', () => {
@@ -609,6 +610,326 @@ describe('the UI checklist of card v0.2-3 is answered row by row (gap ledger, §
     );
     expect(gapRows.length).toBeGreaterThanOrEqual(25);
     for (const id of gapRows) expect(ledger).toContain(id);
+  });
+});
+
+const componentExamples = asRecord(components['examples'], 'examples');
+const componentParameters = asRecord(components['parameters'], 'parameters');
+const itemCodes = asRecord(doc['x-noetelia-item-codes'], 'x-noetelia-item-codes');
+
+function schemaOf(name: string): JsonRecord {
+  return asRecord(componentSchemas[name], name);
+}
+
+function exampleValue(name: string): JsonRecord {
+  return asRecord(asRecord(componentExamples[name], name)['value'], `${name}.value`);
+}
+
+function operationOf(key: string): JsonRecord {
+  return asRecord(operations.find((o) => o.operationId === key)?.operation, key);
+}
+
+function headerNames(key: string): string[] {
+  return parametersOf(doc, operationOf(key))
+    .filter((p) => p.location === 'header')
+    .map((p) => p.name);
+}
+
+describe('section writes and the article revision (review H1, UX R1; D-013, P-1)', () => {
+  it('states the rule normatively in §14.3', () => {
+    expect(apiSpec).toContain(
+      'Every write that changes a section changes the revision of every affected article',
+    );
+    expect(apiSpec).toMatch(/moved from one article to another[^*]*changes \*\*both\*\* articles/u);
+    expect(apiSpec).toContain('true `412 stale_revision`');
+  });
+
+  it('returns the new article token(s) from every section write', () => {
+    const refs = asRecord(schemaOf('AffectedArticles'), 'AffectedArticles');
+    expect(refs['maxItems']).toBe(2);
+    expect(refs['minItems']).toBe(1);
+    const ref = schemaOf('ArticleRevisionRef');
+    expect(ref['required']).toEqual(['article_id', 'revision']);
+    for (const name of ['Section', 'TrashItem', 'RestoreResult']) {
+      const properties = asRecord(schemaOf(name)['properties'], `${name}.properties`);
+      expect([name, JSON.stringify(properties['affected_articles'])]).toEqual([
+        name,
+        JSON.stringify({ $ref: '#/components/schemas/AffectedArticles' }),
+      ]);
+    }
+    expect(JSON.stringify(schemaOf('Revision'))).toContain('#/components/schemas/AffectedArticles');
+  });
+
+  it('documents the rule on the section operations and shows an example of each write', () => {
+    for (const key of ['section.create', 'section.update', 'section.delete']) {
+      const text = String(operationOf(key)['description']);
+      expect([key, text.includes('affected_articles')]).toEqual([key, true]);
+      expect([key, text.includes('Article revisions')]).toEqual([key, true]);
+    }
+    expect(String(operationOf('article.update')['description'])).toContain(
+      'real `412 stale_revision`',
+    );
+    expect(JSON.stringify(schemaOf('Article'))).toContain('every write to one of its sections');
+  });
+
+  it('has examples whose affected_articles name the article of the write (and both on a move)', () => {
+    const created = exampleValue('SectionCreated');
+    const createdRefs = created['affected_articles'] as { article_id: string }[];
+    expect(createdRefs.map((r) => r.article_id)).toEqual([created['article_id']]);
+
+    const moved = exampleValue('SectionMoved');
+    const movedRefs = moved['affected_articles'] as { article_id: string; revision: string }[];
+    expect(movedRefs).toHaveLength(2);
+    expect(new Set(movedRefs.map((r) => r.article_id)).size).toBe(2);
+    expect(movedRefs.map((r) => r.article_id)).toContain(moved['article_id']);
+
+    const deleted = exampleValue('SectionDeleted');
+    const deletedRefs = deleted['affected_articles'] as { article_id: string }[];
+    const parent = asRecord(deleted['parent'], 'parent');
+    expect(deletedRefs.map((r) => r.article_id)).toEqual([parent['id']]);
+  });
+
+  it('validates the new response members: a malformed affected_articles is rejected', () => {
+    const validators = createOpenApiValidators(doc);
+    const validate = validators.compile({ $ref: '#/components/schemas/Section' });
+    const good = clone(exampleValue('SectionCreated'));
+    expect(validate(good)).toBe(true);
+    const tooMany = clone(good);
+    tooMany['affected_articles'] = [
+      { article_id: 'a', revision: 'r1' },
+      { article_id: 'b', revision: 'r2' },
+      { article_id: 'c', revision: 'r3' },
+    ];
+    expect(validate(tooMany)).toBe(false);
+    const unknownMember = clone(good);
+    unknownMember['affected_articles'] = [
+      { article_id: '0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d', revision: 'r1', extra: 1 },
+    ];
+    expect(validate(unknownMember)).toBe(false);
+  });
+});
+
+describe('change class and the confirmation token (review M1, M2, M3; D-6, D-051, D-055)', () => {
+  const tokenOperations = [
+    'article.update',
+    'section.update',
+    'source.update',
+    'revision.revert',
+    ...operations
+      .map((o) => o.operationId)
+      .filter((key) => key.endsWith('.delete') && key !== 'trash.purge'),
+  ];
+
+  it('carries the token only in the X-Confirmation-Token header, never in the URL or a body', () => {
+    expect(componentParameters['ConfirmationTokenQuery']).toBeUndefined();
+    expect(tokenOperations.length).toBe(10);
+    for (const key of tokenOperations)
+      expect([key, headerNames(key).includes('X-Confirmation-Token')]).toEqual([key, true]);
+    for (const [name, schema] of Object.entries(componentSchemas)) {
+      const properties = asRecord(asRecord(schema, name)['properties'] ?? {}, `${name}.properties`);
+      expect([name, 'confirmation_token' in properties && !name.includes('DryRunResult')]).toEqual([
+        name,
+        false,
+      ]);
+    }
+  });
+
+  it('keeps the free-text delete reason out of the URL: X-Delete-Reason header on deletes', () => {
+    const deletes = tokenOperations.filter((key) => key.endsWith('.delete'));
+    expect(deletes.length).toBe(6);
+    for (const key of deletes)
+      expect([key, headerNames(key).includes('X-Delete-Reason')]).toEqual([key, true]);
+  });
+
+  it('has no query parameter that carries a token, secret or free-text reason (ASVS V14.2.1)', () => {
+    const offenders: string[] = [];
+    for (const { operation, operationId } of operations) {
+      for (const parameter of parametersOf(doc, operation)) {
+        if (
+          parameter.location === 'query' &&
+          /token|password|secret|reason|credential/iu.test(parameter.name)
+        )
+          offenders.push(`${operationId}:${parameter.name}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('registers confirmation_invalid (409) with the reasons expired, void and mismatch', () => {
+    const entry = asRecord(itemCodes['confirmation_invalid'], 'confirmation_invalid');
+    expect(entry['status']).toBe(409);
+    const description = String(entry['description']);
+    for (const reason of ['expired', 'void', 'mismatch']) expect(description).toContain(reason);
+    const example = exampleValue('ErrorConfirmationInvalid');
+    const item = asRecord((example['errors'] as unknown[])[0], 'item');
+    expect(item['code']).toBe('confirmation_invalid');
+    expect(['expired', 'void', 'mismatch']).toContain(
+      asRecord(item['details'], 'details')['reason'],
+    );
+    const conflict = JSON.stringify(asRecord(components['responses'], 'responses')['Conflict']);
+    expect(conflict).toContain('ErrorConfirmationInvalid');
+  });
+
+  it('defines the match: operation, target, If-Match revision, session, request fingerprint, age', () => {
+    const start = apiSpec.indexOf('**Confirmation token (match rule');
+    expect(start).toBeGreaterThan(0);
+    const rule = apiSpec.slice(start, apiSpec.indexOf('\n', start));
+    for (const part of [
+      'same operation key',
+      'same target ID',
+      '`If-Match` revision',
+      'same authenticated session',
+      'request fingerprint',
+      'change_class',
+      'at most 10 minutes',
+      '`expired`',
+      '`void`',
+      '`mismatch`',
+    ])
+      expect([part, rule.includes(part)]).toEqual([part, true]);
+    expect(String(asRecord(componentParameters['DryRun'], 'DryRun')['description'])).toContain(
+      '`412 stale_revision`',
+    );
+    expect(apiSpec).toContain('a dry run whose `If-Match` is stale answers `412 stale_revision`');
+  });
+
+  it('states the superseded rule uniformly on every content write', () => {
+    for (const name of ['ArticleUpdate', 'SectionUpdate', 'SourceUpdate', 'RevertRequest']) {
+      const text = String(schemaOf(name)['description']);
+      expect([name, text.includes('superseded') && text.includes('X-Confirmation-Token')]).toEqual([
+        name,
+        true,
+      ]);
+    }
+    for (const key of ['article.update', 'source.update', 'revision.revert']) {
+      expect([key, String(operationOf(key)['description']).includes('superseded')]).toEqual([
+        key,
+        true,
+      ]);
+    }
+    expect(String(schemaOf('ChangeClass')['description'])).toContain('change_class_not_applicable');
+  });
+
+  it('refuses superseded on section.create with a named 400 item', () => {
+    const entry = asRecord(itemCodes['change_class_not_applicable'], 'change_class_not_applicable');
+    expect(entry['status']).toBe(400);
+    expect(String(schemaOf('SectionCreate')['description'])).toContain(
+      'change_class_not_applicable',
+    );
+    expect(String(operationOf('section.create')['description'])).toContain(
+      'change_class_not_applicable',
+    );
+    const item = asRecord(
+      (exampleValue('ErrorChangeClassNotApplicable')['errors'] as unknown[])[0],
+      'item',
+    );
+    expect([item['location'], item['path'], item['code']]).toEqual([
+      'body',
+      '/change_class',
+      'change_class_not_applicable',
+    ]);
+    expect(JSON.stringify(asRecord(components['responses'], 'responses')['BadRequest'])).toContain(
+      'ErrorChangeClassNotApplicable',
+    );
+  });
+});
+
+describe('purge disclosure (review M4; MEDIA_STORAGE.md §6.3 item 4, D-085)', () => {
+  it('answers 200 with an impact or a result and no empty 204', () => {
+    const codes = statusCodes(operationOf('trash.purge'));
+    expect(codes).toContain('200');
+    expect(codes).not.toContain('204');
+    const schema = JSON.stringify(
+      asRecord(
+        asRecord(
+          asRecord(asRecord(operationOf('trash.purge')['responses'], 'r')['200'], '200')['content'],
+          'content',
+        )['application/json'],
+        'json',
+      )['schema'],
+    );
+    expect(schema).toContain('PurgeImpact');
+    expect(schema).toContain('PurgeResult');
+  });
+
+  it('discloses withdrawn and retained media, the withdrawal time and the earliest unlink time', () => {
+    const counts = schemaOf('PurgeCounts');
+    expect(counts['required']).toEqual(
+      expect.arrayContaining(['media_withdrawn', 'media_retained']),
+    );
+    expect(schemaOf('PurgeImpact')['required']).toEqual(
+      expect.arrayContaining(['media_withdrawal', 'gc_grace_seconds', 'earliest_unlink_at']),
+    );
+    expect(schemaOf('PurgeResult')['required']).toEqual(
+      expect.arrayContaining([
+        'purged_at',
+        'counts',
+        'media_withdrawn_at',
+        'gc_grace_seconds',
+        'earliest_unlink_at',
+      ]),
+    );
+    const validators = createOpenApiValidators(doc);
+    const result = validators.compile({ $ref: '#/components/schemas/PurgeResult' });
+    expect(result(exampleValue('PurgeResultExample'))).toBe(true);
+    const withoutRetained = clone(exampleValue('PurgeResultExample'));
+    delete asRecord(withoutRetained['counts'], 'counts')['media_retained'];
+    expect(result(withoutRetained)).toBe(false);
+    const impact = validators.compile({ $ref: '#/components/schemas/PurgeImpact' });
+    expect(impact(exampleValue('PurgeImpactExample'))).toBe(true);
+    expect(apiSpec).toContain('`PurgeResult`');
+  });
+});
+
+describe('document grammar errors are named and located (review M5, UX R3; P-1)', () => {
+  const grammar = [
+    'first_heading_level',
+    'heading_level_jump',
+    'tldr_too_long',
+    'section_ids_mismatch',
+    'duplicate_section_id',
+    'empty_heading',
+    'heading_too_long',
+  ];
+
+  it('registers each code as a 400 with its own NDG rule', () => {
+    const rules = grammar.map((code) => {
+      const entry = asRecord(itemCodes[code], code);
+      expect([code, entry['status']]).toEqual([code, 400]);
+      expect(String(entry['rule'])).toMatch(/^NDG-E\d{3}$/u);
+      return String(entry['rule']);
+    });
+    expect(new Set(rules).size).toBe(grammar.length);
+    for (const code of grammar)
+      expect([code, JSON.stringify(schemaOf('DocumentInput')).includes(code)]).toEqual([
+        code,
+        true,
+      ]);
+  });
+
+  it('states the first-heading rule and the shared parser in §14.3', () => {
+    expect(apiSpec).toContain('**the first heading is level 1**');
+    expect(apiSpec).toContain('implemented **once**, in `packages/content`');
+    expect(apiSpec).toContain('identical');
+  });
+
+  it('shows located grammar errors that the error schema accepts', () => {
+    const validators = createOpenApiValidators(doc);
+    const validate = validators.compile({ $ref: '#/components/schemas/Problem' });
+    const example = exampleValue('ErrorDocumentGrammar');
+    expect(validate(example)).toBe(true);
+    const items = example['errors'] as JsonRecord[];
+    expect(items.map((item) => item['code'])).toEqual([
+      'first_heading_level',
+      'heading_level_jump',
+      'section_ids_mismatch',
+    ]);
+    for (const item of items) {
+      const code = String(item['code']);
+      expect([code, item['rule']]).toEqual([code, asRecord(itemCodes[code], code)['rule']]);
+    }
+    expect(items[0]?.['span']).toBeDefined();
+    expect(items[2]?.['span']).toBeUndefined();
   });
 });
 

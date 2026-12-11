@@ -241,15 +241,6 @@
     },
     {
       "evaluation": "reference",
-      "id": "agent-claim-update-not-offered",
-      "refs": ["D-051", "D-052", "SEC-P3"],
-      "description": "Rule R7: claim.update changes revisioned content and carries the change-class safeguards; not offered to agents.",
-      "operation": "claim.update",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
-    },
-    {
-      "evaluation": "reference",
       "id": "agent-source-update-not-offered",
       "refs": ["D-051", "D-052", "SEC-P3"],
       "description": "Rule R7: source.update changes revisioned content and carries the change-class safeguards; not offered to agents.",
@@ -263,15 +254,6 @@
       "refs": ["D-051", "D-052", "SEC-P3"],
       "description": "Rule R7: section.create changes revisioned content and carries the change-class safeguards; not offered to agents.",
       "operation": "section.create",
-      "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
-      "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
-    },
-    {
-      "evaluation": "reference",
-      "id": "agent-claim-create-not-offered",
-      "refs": ["D-051", "D-052", "SEC-P3"],
-      "description": "Rule R7: claim.create changes revisioned content and carries the change-class safeguards; not offered to agents.",
-      "operation": "claim.create",
       "principal": { "type": "agent", "scopes": ["knowledge:read", "knowledge:write", "learning:read"] },
       "expected": { "decision": "deny", "status": 403, "code": "principal_not_permitted" }
     },

@@ -38,13 +38,60 @@ x-noetelia-item-codes:
   dependents_require_confirmation:
     status: 409
     description: The delete has dependents; `details.dependents` lists them; repeat with the
-      `confirmation_token` of a dry run (D-013/D-014).
+      `X-Confirmation-Token` of a dry run (D-013/D-014).
   confirmation_required:
     status: 409
-    description: A `superseded` write needs the `confirmation_token` of a matching dry run (D-051).
+    description: A `superseded` write (`article.update`, `section.update`, `source.update`,
+      `revision.revert`) needs the `X-Confirmation-Token` of a matching dry run (D-051).
+  confirmation_invalid:
+    status: 409
+    description: "The `X-Confirmation-Token` cannot confirm this write. `details.reason`:
+      `expired` (older than 10 minutes), `void` (the target changed since the dry run) or
+      `mismatch` (another operation, target, session or request content than the dry run; the
+      response never says which part differs). The client repeats the dry run and shows its result
+      again; it never retries the write with the same token."
+  change_class_not_applicable:
+    status: 400
+    description: "`change_class` `superseded` on `section.create`: a new section supersedes nothing
+      (D-051); location `body`, path `/change_class`."
   section_removal_not_allowed:
     status: 409
     description: A document save omitted existing sections; `details.section_ids`; use `section.delete`.
+  first_heading_level:
+    status: 400
+    rule: NDG-E001
+    description: "The first heading of a document is not level 1 (`#`); located at the heading line;
+      `details.level`."
+  heading_level_jump:
+    status: 400
+    rule: NDG-E002
+    description: "A heading is more than one level deeper than the previous heading; located at the
+      heading line; `details.level`, `details.previous_level`."
+  tldr_too_long:
+    status: 400
+    rule: NDG-E003
+    description: "The text before the first heading (the TL;DR, `summary` profile) is longer than 4000
+      characters; located at the TL;DR; `details.max`. Other violations of the summary profile
+      keep their Markdown code (`profile_violation`)."
+  section_ids_mismatch:
+    status: 400
+    rule: NDG-E004
+    description: "`document.section_ids` has a different length than the document has headings; path
+      `/document/section_ids`; `details.headings`, `details.section_ids`."
+  duplicate_section_id:
+    status: 400
+    rule: NDG-E005
+    description: "A section ID occurs twice in `document.section_ids`; path
+      `/document/section_ids/<index>` of the second occurrence."
+  empty_heading:
+    status: 400
+    rule: NDG-E006
+    description: "A heading has no text, so the section has no title; located at the heading line."
+  heading_too_long:
+    status: 400
+    rule: NDG-E007
+    description: "The text of a heading is longer than 200 characters (the title limit); located at
+      the heading line; `details.max`."
   parent_trashed:
     status: 409
     description: A restore needs its trashed parent restored first; `details.parent`.
@@ -684,8 +731,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/FolderId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -966,8 +1013,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/TagId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -1235,12 +1282,18 @@ paths:
         transaction writes the revision, the extracted media references and the derived
         claim/citation rows; any failure leaves nothing behind. `dry_run=true` validates everything
         the server validates on save (references, media availability, change-class safeguards) and
-        returns warnings and a confirmation token without writing (UN-EDIT-04/05 option b). Session
-        principal only until the change-class wire form is shared with MCP (API_SPECIFICATION.md
-        §4.2 R7).
+        returns warnings and a confirmation token without writing (UN-EDIT-04/05 option b). A
+        `superseded` save needs the `X-Confirmation-Token` of a matching dry run (`409
+        confirmation_required` without it, `409 confirmation_invalid` when unusable). The
+        document save is conditional on the article `If-Match`; because every section write changes
+        the article revision (API_SPECIFICATION.md §14.3, "Article revisions"), a document save
+        after a concurrent section edit is a real `412 stale_revision` and never overwrites that
+        edit. Session principal only until the change-class wire form is shared with MCP
+        (API_SPECIFICATION.md §4.2 R7).
       parameters:
         - $ref: "#/components/parameters/ArticleId"
         - $ref: "#/components/parameters/DryRun"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -1308,8 +1361,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/ArticleId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -1407,8 +1460,12 @@ paths:
       tags:
         - sections
       summary: Create a section.
-      description: Adds a section to an existing revisioned article (change-class safeguard, session
-        principal only).
+      description: 'Adds a section to an existing revisioned article (change-class safeguard, session
+        principal only). Class `superseded` is not applicable to a new section (nothing existing is
+        superseded) and is refused with `400` item `change_class_not_applicable` at
+        `/change_class` (D-051); use `editorial` or `refined`. The write changes the revision of
+        the article (API_SPECIFICATION.md §14.3, "Article revisions"); the new article token is in
+        `affected_articles` of the response, so an editor holding the article continues with it.'
       parameters:
         - $ref: "#/components/parameters/ArticleId"
         - $ref: "#/components/parameters/XCsrfToken"
@@ -1423,7 +1480,8 @@ paths:
         - sessionCookie: []
       responses:
         "201":
-          description: Created.
+          description: Created. `ETag` is the revision of the new section; `affected_articles` carries the
+            new revision of its article.
           headers:
             Location:
               $ref: "#/components/headers/Location"
@@ -1437,6 +1495,9 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Section"
+              examples:
+                created:
+                  $ref: "#/components/examples/SectionCreated"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1514,12 +1575,19 @@ paths:
       tags:
         - sections
       summary: Change a section; conditional on If-Match.
-      description: Edits or moves a section (merge patch). Edits of different sections never conflict
-        (D-013); the revision of the section is compared, not the article. `dry_run=true` validates
-        and returns warnings and a confirmation token.
+      description: 'Edits or moves a section (merge patch). Edits of different sections never conflict
+        (D-013): this operation compares the revision of the section, not the article. Every
+        section write nevertheless changes the revision of every affected article (the article of
+        the section and, for a move, the destination article too; API_SPECIFICATION.md §14.3,
+        "Article revisions"), and the response lists the new tokens in `affected_articles`, so
+        an editor that holds the article adopts its new token without a re-read. A whole-article
+        document save compares the article token: after a concurrent section edit it answers a
+        true `412`, never overwriting the edit. `dry_run=true` validates and returns warnings and a
+        confirmation token; a `superseded` write needs that token in `X-Confirmation-Token`.'
       parameters:
         - $ref: "#/components/parameters/SectionId"
         - $ref: "#/components/parameters/DryRun"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -1532,7 +1600,7 @@ paths:
         - sessionCookie: []
       responses:
         "200":
-          description: Saved (or the dry-run result).
+          description: Saved, with `affected_articles` (or the dry-run result).
           headers:
             ETag:
               $ref: "#/components/headers/ETag"
@@ -1544,6 +1612,9 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/Section"
                   - $ref: "#/components/schemas/DryRunResult"
+              examples:
+                moved_to_another_article:
+                  $ref: "#/components/examples/SectionMoved"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1581,14 +1652,18 @@ paths:
         - sections
       summary: Soft-delete a section into the trash (D-053); conditional on If-Match.
       description: "Soft-deletes a section and its subsections. Dependents (citations, claims,
-        relationships, child sections) need explicit confirmation: without a valid
-        `confirmation_token` the answer is `409 state_conflict` with item
-        `dependents_require_confirmation` and `details.dependents` (UN-EDIT-14; D-013/D-014)."
+        relationships, child sections) need explicit confirmation: without the
+        `X-Confirmation-Token` of a matching dry run the answer is `409 state_conflict` with item
+        `dependents_require_confirmation` and `details.dependents` (UN-EDIT-14; D-013/D-014); an
+        unusable token is item `confirmation_invalid`. The write changes the revision of the
+        article that lost the section (API_SPECIFICATION.md §14.3, \"Article revisions\"); the
+        `TrashItem` of the answer carries it in `affected_articles`, which is the token the editor
+        saves its next document with (P-1: delete the section, then save again)."
       parameters:
         - $ref: "#/components/parameters/SectionId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -1607,6 +1682,9 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/TrashItem"
                   - $ref: "#/components/schemas/DryRunResult"
+              examples:
+                section_deleted:
+                  $ref: "#/components/examples/SectionDeleted"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -1937,10 +2015,14 @@ paths:
       tags:
         - sources
       summary: Change a source; conditional on If-Match.
-      description: Edits a source (merge patch, change-class safeguard, session principal only).
+      description: 'Edits a source (merge patch, change-class safeguard, session principal only). Class
+        rules as for every content write (API_SPECIFICATION.md §14.3, "Change class"): `superseded`
+        needs a `reason` and the `X-Confirmation-Token` of a matching dry run (`409
+        confirmation_required` without it, `409 confirmation_invalid` when unusable).'
       parameters:
         - $ref: "#/components/parameters/SourceId"
         - $ref: "#/components/parameters/DryRun"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -2008,8 +2090,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/SourceId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -2243,8 +2325,8 @@ paths:
       parameters:
         - $ref: "#/components/parameters/RelationshipId"
         - $ref: "#/components/parameters/DryRun"
-        - $ref: "#/components/parameters/ConfirmationTokenQuery"
-        - $ref: "#/components/parameters/DeleteReason"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
+        - $ref: "#/components/parameters/DeleteReasonHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       security:
@@ -2621,10 +2703,15 @@ paths:
         never bulk). `If-Match` is the **entity** revision token: a stale revert is `412
         stale_revision` with `current`, and the UI offers "Reload history" without an automatic
         retry. In v0.2.0 there are no learning effects to void, so the response carries no effects
-        list (UN-REV-04).'
+        list (UN-REV-04). Class rules as for every content write (API_SPECIFICATION.md §14.3,
+        "Change class"): a revert with class `superseded` needs a `reason` and the
+        `X-Confirmation-Token` of a matching dry run. Reverting a section is a section write: it
+        changes the revision of every affected article and the response lists them in
+        `affected_articles` (API_SPECIFICATION.md §14.3, "Article revisions").'
       parameters:
         - $ref: "#/components/parameters/RevisionId"
         - $ref: "#/components/parameters/DryRun"
+        - $ref: "#/components/parameters/ConfirmationTokenHeader"
         - $ref: "#/components/parameters/XCsrfToken"
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -2890,9 +2977,14 @@ paths:
         - trash
       summary: Permanently purge a trashed entity (D-053, D-076); conditional on If-Match.
       description: "Permanently purges a trashed entity: interactive owner session with the `admin` scope
-        only, CSRF-protected, conditional on `If-Match`. `dry_run=true` answers the purge impact
-        summary (counts only) without changing anything (UN-TRASH-03, decision D-4). The purge is
-        one transaction: after a failure the item, its revisions and its search visibility are
+        only, CSRF-protected, conditional on `If-Match`. `dry_run=true` answers the `PurgeImpact`
+        (counts only) without changing anything (UN-TRASH-03, decision D-4); the real purge answers
+        the `PurgeResult` with the same counts and the instants that actually apply. Both carry the
+        disclosures the confirmation must state (MEDIA_STORAGE.md §6.3 item 4, D-085): how many
+        media are withdrawn and when (at confirmation: they stop being served at once), how many
+        stay because another retained revision references them, and the earliest instant at which
+        the owner-triggered collection may unlink the withdrawn bytes. The purge is one
+        transaction: after a failure the item, its revisions and its search visibility are
         unchanged and no success audit record exists; there is no partial-success response. Media
         bytes are not removed here (MEDIA_STORAGE.md §6.3). Agents and devices are refused with `403
         principal_not_permitted`."
@@ -2905,19 +2997,24 @@ paths:
         - sessionCookie: []
       responses:
         "200":
-          description: "With `dry_run=true`: the purge impact."
+          description: "`dry_run=true`: the `PurgeImpact`, nothing changed. Otherwise: the `PurgeResult`, the
+            entity is purged."
           headers:
             X-Request-Id:
               $ref: "#/components/headers/XRequestId"
+            Cache-Control:
+              $ref: "#/components/headers/NoStore"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/PurgeImpact"
-        "204":
-          description: Purged.
-          headers:
-            Cache-Control:
-              $ref: "#/components/headers/NoStore"
+                oneOf:
+                  - $ref: "#/components/schemas/PurgeImpact"
+                  - $ref: "#/components/schemas/PurgeResult"
+              examples:
+                impact:
+                  $ref: "#/components/examples/PurgeImpactExample"
+                purged:
+                  $ref: "#/components/examples/PurgeResultExample"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -2939,7 +3036,8 @@ paths:
       x-noetelia-precondition: if-match
       x-noetelia-idempotency: none
       x-noetelia-deviations:
-        "200": Only with `dry_run=true`.
+        "200": The body is the `PurgeResult` (or, with `dry_run=true`, the `PurgeImpact`); a purge
+          answers with its disclosure instead of an empty `204` (API_SPECIFICATION.md §14.3).
   /search:
     get:
       operationId: search.query
@@ -3107,27 +3205,40 @@ components:
       name: dry_run
       in: query
       required: false
-      description: When true the server validates and previews the effect but writes nothing
-        (D-051/D-055). Session principal only.
+      description: "When true the server validates and previews the effect but writes nothing
+        (D-051/D-055). Session principal only. The dry run is evaluated exactly like the real call,
+        including the precondition: a dry run whose `If-Match` is not the current revision answers
+        `412 stale_revision`, so a dialog reloads instead of confirming a stale preview."
       schema:
         type: boolean
         default: false
-    ConfirmationTokenQuery:
-      name: confirmation_token
-      in: query
+    ConfirmationTokenHeader:
+      name: X-Confirmation-Token
+      in: header
       required: false
-      description: The token of a matching dry run, required when the delete has dependents (D-013/D-014).
+      description: "The `confirmation_token` of a matching dry run (API_SPECIFICATION.md §14.3). It
+        travels in a header on every operation that takes it, never in the URL or the body, so it
+        stays out of access logs, browser history and request fingerprints (ASVS V14.2.1,
+        SECURITY.md). Required for a `superseded` write and for a delete with dependents: absent is
+        `409 confirmation_required` or `409 dependents_require_confirmation`; present but not
+        usable is `409 confirmation_invalid` (`details.reason`: `expired`, `void`, `mismatch`)."
       schema:
         $ref: "#/components/schemas/ConfirmationToken"
-    DeleteReason:
-      name: reason
-      in: query
+    DeleteReasonHeader:
+      name: X-Delete-Reason
+      in: header
       required: false
-      description: Optional reason recorded with the trash entry (D-053).
+      description: "Optional reason recorded with the trash entry (D-053): at most 500 characters,
+        UTF-8 text sent percent-encoded (RFC 3986) because header values carry no raw non-ASCII.
+        It is a header, not a query parameter, because a reason may itself contain sensitive text
+        (the purge use case of D-053) and must stay out of URLs (ASVS V14.2.1). The encoded value is
+        at most 2048 octets; a value that does not decode to valid UTF-8 or is longer is `400` item
+        `invalid_format` or `too_long` at `/X-Delete-Reason` (location `header`)."
       schema:
         type: string
         minLength: 1
-        maxLength: 500
+        maxLength: 2048
+        pattern: ^[A-Za-z0-9._~%!$&'()*+,;=:@/-]+$
     Include:
       name: include
       in: query
@@ -3343,6 +3454,10 @@ components:
               $ref: "#/components/examples/ErrorValidationLocated"
             search_syntax:
               $ref: "#/components/examples/ErrorSearchSyntax"
+            document_grammar:
+              $ref: "#/components/examples/ErrorDocumentGrammar"
+            change_class_not_applicable:
+              $ref: "#/components/examples/ErrorChangeClassNotApplicable"
     Unauthenticated:
       description: "`401 unauthenticated`: the one uniform answer for a missing or invalid credential."
       headers:
@@ -3404,7 +3519,8 @@ components:
             upload_timeout:
               $ref: "#/components/examples/ErrorUploadTimeout"
     Conflict:
-      description: "`409`: `state_conflict` (details in `errors[]`), `attachment_unavailable`,
+      description: "`409`: `state_conflict` (details in `errors[]`, including `confirmation_required`
+        and `confirmation_invalid`), `attachment_unavailable`,
         `upload_expired`, `idempotency_key_reused` or `idempotency_in_progress`."
       headers:
         X-Request-Id:
@@ -3418,6 +3534,8 @@ components:
           examples:
             dependents:
               $ref: "#/components/examples/ErrorDependents"
+            confirmation_invalid:
+              $ref: "#/components/examples/ErrorConfirmationInvalid"
             folder_not_empty:
               $ref: "#/components/examples/ErrorFolderNotEmpty"
             restore_blocked:
@@ -3554,14 +3672,22 @@ components:
         - editorial
         - refined
         - superseded
-      description: "D-051: the declared learning relevance of a content write."
+      description: "D-051: the declared learning relevance of a content write. `reason` is required for
+        `refined` and `superseded`. A `superseded` write of an existing entity (`article.update`,
+        `section.update`, `source.update`, `revision.revert`) needs the `X-Confirmation-Token` of a
+        matching dry run; `superseded` on `section.create` is refused with `400`
+        `change_class_not_applicable`, because a new section supersedes nothing
+        (API_SPECIFICATION.md §14.3, \"Change class\")."
     ConfirmationToken:
       type: string
       pattern: ^[A-Za-z0-9_-]{16,256}$
-      description: Opaque token returned by a dry run (`dry_run=true`). It is bound to the operation, the
-        target and its revision, expires after 10 minutes (`expires_at`) and is void once the target
-        changed (D-055). Session-only wire form until the MCP wire card (API_SPECIFICATION.md §4.2
-        R7).
+      description: "Opaque token returned by a dry run (`dry_run=true`), sent in the
+        `X-Confirmation-Token` header. It matches a later write only if operation, target, target
+        revision (`If-Match`), session and request fingerprint are all the same as at the dry run,
+        it is at most 10 minutes old (`expires_at`) and the target is unchanged (D-055; exact rules
+        in API_SPECIFICATION.md §14.3, \"Confirmation token\"). Otherwise the write answers `409
+        confirmation_invalid`. Session-only wire form until the MCP wire card
+        (API_SPECIFICATION.md §4.2 R7)."
     EntityType:
       type: string
       enum:
@@ -3685,6 +3811,32 @@ components:
           type: object
       description: Non-blocking finding of a write or dry run. A warning never replaces the explicit
         change class (KNOWLEDGE_MAINTENANCE.md §5.1).
+    ArticleRevisionRef:
+      type: object
+      required:
+        - article_id
+        - revision
+      properties:
+        article_id:
+          $ref: "#/components/schemas/Id"
+        revision:
+          $ref: "#/components/schemas/RevisionToken"
+      additionalProperties: false
+      description: "An article and its revision token after a write that changed it (the new `ETag` of
+        `article.get`). A client that holds the article in an editor adopts the token of its
+        article from `affected_articles` instead of re-reading it, then saves with that token as
+        `If-Match` (API_SPECIFICATION.md §14.3, \"Article revisions\")."
+    AffectedArticles:
+      type: array
+      items:
+        $ref: "#/components/schemas/ArticleRevisionRef"
+      minItems: 1
+      maxItems: 2
+      uniqueItems: true
+      description: "Response-only member of every write that changes sections: one entry for each article
+        whose revision the write changed, at least one and at most two (a move of a section from one
+        article to another changes both). Every article whose section set, section order or section
+        content changed is listed, whether or not the caller holds it."
     DependentSummary:
       type: object
       required:
@@ -4059,8 +4211,13 @@ components:
           $ref: "#/components/schemas/Timestamp"
         updated_at:
           $ref: "#/components/schemas/Timestamp"
+        affected_articles:
+          $ref: "#/components/schemas/AffectedArticles"
       description: "`summary` uses the `summary` profile (one paragraph, no directives), `body` the `body`
-        profile (spec/markdown/noetelia-markdown-1.md §2). A section body never contains headings."
+        profile (spec/markdown/noetelia-markdown-1.md §2). A section body never contains headings.
+        `affected_articles` is present only in the response of `section.create` and
+        `section.update`: the new revision of every article the write changed (the article of the
+        section and, for a move to another article, the destination as well)."
     DocumentHeading:
       type: object
       required:
@@ -4119,17 +4276,26 @@ components:
           maxItems: 500
           description: "One entry per heading in document order: the existing section ID the heading maps to,
             or null for a new section. Omitted on create. A length different from the heading count
-            is `400` item `invalid_format`."
+            is `400` item `section_ids_mismatch`, a repeated ID `duplicate_section_id`, an ID that is
+            not a section of this article `invalid_reference`."
       additionalProperties: false
-      description: "Whole-article source (proposal P-1, owner decision pending). The text before the first
-        heading is the TL;DR (`summary` profile: at most one paragraph, may be empty). A heading is
-        a line `#`…`######` outside fenced code and math blocks; its level is the section depth (a
-        level may exceed its predecessor by at most 1) and its text the section title; the text up
-        to the next heading is the section body. Section summaries are not part of the document:
-        `section.update` edits them and a document save keeps them. A save never removes a section:
-        an existing section of the article missing from `section_ids` is `409 state_conflict` (item
-        `section_removal_not_allowed`, `details.section_ids`); use `section.delete`. Located source
-        errors are reported with a `span` (UN-EDIT-03)."
+      description: "Whole-article source (proposal P-1). The text before the first heading is the TL;DR
+        (`summary` profile: at most one paragraph, at most 4000 characters, may be empty). A heading is
+        an ATX line `#`…`######` outside fenced code and math blocks (setext headings are not
+        headings here; in a section text they are `heading_not_allowed`). Grammar rules, each a named
+        located error with `rule` and `span` (API_SPECIFICATION.md §14.3, \"Document grammar\"): the
+        first heading is level 1 (`first_heading_level`, NDG-E001); a level is at most one deeper
+        than its predecessor (`heading_level_jump`, NDG-E002); the TL;DR length
+        (`tldr_too_long`, NDG-E003); a heading has text (`empty_heading`, NDG-E006) of at most 200
+        characters (`heading_too_long`, NDG-E007). The heading level is the section depth and the
+        heading text, taken verbatim as plain text (inline Markdown is not interpreted; only
+        surrounding white space and a closing `#` run are removed), is the section title; the text up to the next heading is the section body, checked with the `body`
+        profile (Markdown codes, spans relative to `source`). Section summaries are not part of the
+        document: `section.update` edits them and a document save keeps them. A save never removes a
+        section: an existing section of the article missing from `section_ids` is `409
+        state_conflict` (item `section_removal_not_allowed`, `details.section_ids`); use
+        `section.delete`, which returns the new article token in `affected_articles`. All errors
+        are reported at once (UN-EDIT-03)."
     SaveResult:
       type: object
       required:
@@ -4367,7 +4533,11 @@ components:
               $ref: "#/components/schemas/Included"
             save:
               $ref: "#/components/schemas/SaveResult"
-          description: "`document` only with `include=document`; `save` only in the response of a write."
+          description: "`document` only with `include=document`; `save` only in the response of a write.
+            `revision` (the `ETag`) is the manifest token of the article (D-013): it changes with
+            every write to the article **and with every write to one of its sections**, including a
+            section moved in or out, so it is the only token a whole-article save needs
+            (API_SPECIFICATION.md §14.3, \"Article revisions\")."
     ArticleCreate:
       type: object
       required:
@@ -4438,17 +4608,16 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        confirmation_token:
-          $ref: "#/components/schemas/ConfirmationToken"
       additionalProperties: false
       minProperties: 1
       description: Merge patch (RFC 7396). `change_class` is required when the patch changes a revisioned
         member (`title`, `description`, `language`, `home_folder_id`, `cross_listing_folder_ids`,
         `document`; D-052), otherwise `400` item `required` at `/change_class`; the web UI sends
         `editorial` by default (D-051). `reason` is required for `refined` and `superseded`. A
-        `superseded` write without the `confirmation_token` of a matching dry run is `409
-        state_conflict` (item `confirmation_required`). A change of `tag_ids` alone is audit-logged
-        and creates no revision.
+        `superseded` write without the `X-Confirmation-Token` of a matching dry run is `409
+        state_conflict` (item `confirmation_required`); an unusable token is item
+        `confirmation_invalid`. A change of `tag_ids` alone is audit-logged and creates no
+        revision.
     SectionCreate:
       type: object
       required:
@@ -4488,7 +4657,8 @@ components:
       additionalProperties: false
       description: Creates a section in the article of the path. An omitted `position` appends; an omitted
         `parent_id` is top level; a parent of another article is `400` item `invalid_reference`.
-        `reason` is required for `refined` and `superseded`.
+        `reason` is required for `refined`. `change_class` `superseded` is `400` item
+        `change_class_not_applicable` at `/change_class` (a new section supersedes nothing).
     SectionUpdate:
       type: object
       required:
@@ -4525,13 +4695,11 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        confirmation_token:
-          $ref: "#/components/schemas/ConfirmationToken"
       additionalProperties: false
       description: Merge patch. Moving (`article_id`, `parent_id`, `position`) keeps the section ID
         (D-013); a move into its own subtree is `409 state_conflict` (item `would_create_cycle`).
-        `reason` is required for `refined` and `superseded`; `superseded` needs `confirmation_token`
-        as for `article.update`.
+        `reason` is required for `refined` and `superseded`; `superseded` needs the
+        `X-Confirmation-Token` of a matching dry run as for `article.update`.
     CitationSource:
       type: object
       required:
@@ -4704,11 +4872,11 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        confirmation_token:
-          $ref: "#/components/schemas/ConfirmationToken"
       additionalProperties: false
       description: Merge patch. A source has its own revisions (D-052); historical sections keep rendering
-        their pinned source revision (`source_pins`).
+        their pinned source revision (`source_pins`). `reason` is required for `refined` and
+        `superseded`; `superseded` needs the `X-Confirmation-Token` of a matching dry run as for
+        `article.update` (`409 confirmation_required` without it).
     RelationshipType:
       type: string
       enum:
@@ -4958,6 +5126,8 @@ components:
               $ref: "#/components/schemas/RevisionToken"
               description: "Write responses only (`revision.revert`): the entity revision token after the write,
                 equal to the new `ETag`."
+            affected_articles:
+              $ref: "#/components/schemas/AffectedArticles"
     ChangeItem:
       allOf:
         - $ref: "#/components/schemas/RevisionSummary"
@@ -4980,13 +5150,13 @@ components:
           type: string
           minLength: 1
           maxLength: 500
-        confirmation_token:
-          $ref: "#/components/schemas/ConfirmationToken"
       additionalProperties: false
       description: "Creates a new restoring revision with the content of the addressed revision; history
         is kept and a newer edit is never overwritten silently: the `If-Match` of the entity must be
         current (`412 stale_revision` otherwise). There is no bulk revert (D-077). `reason` is
-        required for `refined` and `superseded`."
+        required for `refined` and `superseded`; a revert with class `superseded` needs the
+        `X-Confirmation-Token` of a matching dry run as for `article.update` (`409
+        confirmation_required` without it)."
     TrashItem:
       type: object
       required:
@@ -5040,8 +5210,12 @@ components:
           maxItems: 10
           description: Why a restore is currently blocked; absent or empty when `restorable` is true
             (UN-TRASH-01).
+        affected_articles:
+          $ref: "#/components/schemas/AffectedArticles"
       description: "`revision` is the `If-Match` value of restore and purge. The `DELETE` of an entity
-        answers with this representation of the trashed state (API_SPECIFICATION.md §2)."
+        answers with this representation of the trashed state (API_SPECIFICATION.md §2).
+        `affected_articles` is present only in the response of `section.delete`: the new revision
+        of the article that lost the section (and its subsections)."
     RestoreResult:
       type: object
       required:
@@ -5056,14 +5230,59 @@ components:
         relationships_restored:
           type: integer
           minimum: 0
-      description: The restored entity and the number of relationships restored with it (D-053). The
-        `ETag` is the restored entity's new revision token.
+        affected_articles:
+          $ref: "#/components/schemas/AffectedArticles"
+      description: "The restored entity and the number of relationships restored with it (D-053). The
+        `ETag` is the restored entity's new revision token. `affected_articles` is present when the
+        restored entity is a section: the new revision of the article that regained it."
+    PurgeCounts:
+      type: object
+      required:
+        - revisions
+        - relationships
+        - sections
+        - claims
+        - media_withdrawn
+        - media_retained
+        - learning_events
+      properties:
+        revisions:
+          type: integer
+          minimum: 0
+        relationships:
+          type: integer
+          minimum: 0
+        sections:
+          type: integer
+          minimum: 0
+        claims:
+          type: integer
+          minimum: 0
+        media_withdrawn:
+          type: integer
+          minimum: 0
+          description: "Media copies no longer referenced by any retained revision: withdrawn at once and
+            not served any more (MEDIA_STORAGE.md §6.3 items 1 and 2)."
+        media_retained:
+          type: integer
+          minimum: 0
+          description: "Media copies the purged revisions referenced that stay `live` because another
+            retained revision still references them (MEDIA_STORAGE.md §6.3 items 1 and 4); they get
+            no tombstone."
+        learning_events:
+          type: integer
+          minimum: 0
+          description: Always 0 in v0.2.0.
+      additionalProperties: false
+      description: Counts only, never content, hashes or paths (UN-TRASH-03).
     PurgeImpact:
       type: object
       required:
         - dry_run
         - entity
         - counts
+        - media_withdrawal
+        - gc_grace_seconds
         - earliest_unlink_at
       properties:
         dry_run:
@@ -5071,44 +5290,69 @@ components:
         entity:
           $ref: "#/components/schemas/EntityLink"
         counts:
-          type: object
-          required:
-            - revisions
-            - relationships
-            - sections
-            - claims
-            - media_withdrawn
-            - learning_events
-          properties:
-            revisions:
-              type: integer
-              minimum: 0
-            relationships:
-              type: integer
-              minimum: 0
-            sections:
-              type: integer
-              minimum: 0
-            claims:
-              type: integer
-              minimum: 0
-            media_withdrawn:
-              type: integer
-              minimum: 0
-              description: "Media copies no longer referenced by any retained revision: withdrawn at once
-                (MEDIA_STORAGE.md §6.3)."
-            learning_events:
-              type: integer
-              minimum: 0
-              description: Always 0 in v0.2.0.
+          $ref: "#/components/schemas/PurgeCounts"
+        media_withdrawal:
+          const: at_confirmation
+          description: "When the withdrawn media stop being served: at the confirmation, in the purge
+            transaction (MEDIA_STORAGE.md §6.3 item 4(a)). There is no way to expedite or delay it."
+        gc_grace_seconds:
+          type: integer
+          minimum: 0
+          description: "The grace period of the media collection in seconds (`gc_grace_seconds`; default 7
+            days). Physical unlinking happens no earlier than the withdrawal plus this period."
         earliest_unlink_at:
           oneOf:
             - $ref: "#/components/schemas/Timestamp"
             - type: "null"
-      description: "UN-TRASH-03: counts only, never content. `earliest_unlink_at` is the earliest instant
-        at which the owner-triggered collection may remove the withdrawn media bytes (null when no
-        media is affected). The confirmation also states that purged media can remain in backups
-        (MEDIA_STORAGE.md §6.4)."
+          description: "A lower bound for a purge confirmed now: the instant of this answer plus
+            `gc_grace_seconds` (MEDIA_STORAGE.md §6.3 item 4(b)); the real instant is in the
+            `PurgeResult`. Null when `counts.media_withdrawn` is 0. Bytes are unlinked only by the next
+            owner-triggered `noetelia media gc` after this instant."
+      additionalProperties: false
+      description: "UN-TRASH-03 and D-085: the disclosure of the purge confirmation, counts only. The
+        confirmation also states that purged media can remain in backups for up to six months and
+        can come back if a backup taken before the purge is restored (MEDIA_STORAGE.md §6.4); the
+        wording belongs to the UI card v0.2-9."
+    PurgeResult:
+      type: object
+      required:
+        - dry_run
+        - entity
+        - purged_at
+        - counts
+        - media_withdrawn_at
+        - gc_grace_seconds
+        - earliest_unlink_at
+      properties:
+        dry_run:
+          const: false
+        entity:
+          $ref: "#/components/schemas/EntityLink"
+        purged_at:
+          $ref: "#/components/schemas/Timestamp"
+        counts:
+          $ref: "#/components/schemas/PurgeCounts"
+        media_withdrawn_at:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+          description: "The withdrawal time (`withdrawn_at`, equal to `purged_at`): from this instant the
+            withdrawn media answer 404 (MEDIA_STORAGE.md §6.3 item 4(a)). Null when
+            `counts.media_withdrawn` is 0."
+        gc_grace_seconds:
+          type: integer
+          minimum: 0
+        earliest_unlink_at:
+          oneOf:
+            - $ref: "#/components/schemas/Timestamp"
+            - type: "null"
+          description: "`media_withdrawn_at` plus `gc_grace_seconds`: the earliest instant at which the
+            next owner-triggered collection may unlink the withdrawn bytes (MEDIA_STORAGE.md §6.3
+            item 4(b)). Null when no media was withdrawn."
+      additionalProperties: false
+      description: "The result of a purge (UN-TRASH-03, D-085): what was removed, when the media were
+        withdrawn and the earliest unlink instant. `entity.state` is `unavailable` (purged). A purge
+        is atomic: this body exists only for a purge that committed, there is no partial result."
     Snippet:
       type: object
       required:
@@ -5749,6 +5993,222 @@ components:
         code: media_file_missing
         retryable: false
         request_id: req_9f3a1c7e2b
+    ErrorConfirmationInvalid:
+      summary: The confirmation token expired; the dialog repeats the dry run (UN-EDIT-05, D-6)
+      value:
+        type: urn:noetelia:error:state_conflict
+        title: The request conflicts with the current state.
+        status: 409
+        category: conflict
+        code: state_conflict
+        retryable: false
+        request_id: req_9f3a1c7e2b
+        errors:
+          - location: header
+            path: /X-Confirmation-Token
+            code: confirmation_invalid
+            message: The confirmation is no longer valid; repeat the preview.
+            details:
+              reason: expired
+    ErrorChangeClassNotApplicable:
+      summary: A new section cannot be created as superseded (D-051)
+      value:
+        type: urn:noetelia:error:invalid_request
+        title: The request is invalid.
+        status: 400
+        category: validation
+        code: invalid_request
+        retryable: false
+        request_id: req_9f3a1c7e2b
+        errors:
+          - location: body
+            path: /change_class
+            code: change_class_not_applicable
+            message: A new section cannot be created as superseded.
+    ErrorDocumentGrammar:
+      summary: Named, located document-grammar errors of a whole-article save (P-1)
+      value:
+        type: urn:noetelia:error:invalid_request
+        title: The request is invalid.
+        status: 400
+        category: validation
+        code: invalid_request
+        retryable: false
+        request_id: req_9f3a1c7e2b
+        errors:
+          - location: body
+            path: /document/source
+            code: first_heading_level
+            rule: NDG-E001
+            message: The first heading must be level 1.
+            span:
+              start:
+                line: 3
+                column: 1
+                offset: 41
+              end:
+                line: 3
+                column: 17
+                offset: 57
+            details:
+              level: 2
+          - location: body
+            path: /document/source
+            code: heading_level_jump
+            rule: NDG-E002
+            message: A heading may be at most one level deeper than the previous one.
+            span:
+              start:
+                line: 9
+                column: 1
+                offset: 130
+              end:
+                line: 9
+                column: 12
+                offset: 141
+            details:
+              level: 4
+              previous_level: 2
+          - location: body
+            path: /document/section_ids
+            code: section_ids_mismatch
+            rule: NDG-E004
+            message: section_ids needs one entry per heading.
+            details:
+              headings: 3
+              section_ids: 2
+    SectionCreated:
+      summary: A created section with the new revision of its article (affected_articles)
+      value:
+        id: 0193a5c4-7e30-7c55-8e4f-6b7c8d9e0f1b
+        revision: s1
+        article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+        parent_id: null
+        position: 1
+        depth: 1
+        title: Calvin cycle
+        summary: null
+        body:
+          source: Carbon dioxide is fixed into sugar.
+          ast:
+            type: document
+            dialect_version: "1.0"
+            profile: body
+            children:
+              - type: paragraph
+                children:
+                  - type: text
+                    value: Carbon dioxide is fixed into sugar.
+        language: null
+        coverage:
+          eligible: 1
+          cited: 0
+          uncited: 1
+          uncited_percent: 100
+          state: uncited
+        created_at: 2026-12-11T14:10:00.000Z
+        updated_at: 2026-12-11T14:10:00.000Z
+        affected_articles:
+          - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+            revision: r7Kq3
+    SectionMoved:
+      summary: A section moved to another article changes the revision of both articles
+      value:
+        id: 0193a5c4-7e12-7c55-8e4f-6b7c8d9e0f1a
+        revision: q2
+        article_id: 0193a5c4-7e20-7a3b-8c2d-4f5e6a7b8caa
+        parent_id: null
+        position: 0
+        depth: 1
+        title: Light reactions
+        summary: null
+        body:
+          source: Light is absorbed by chlorophyll.
+          ast:
+            type: document
+            dialect_version: "1.0"
+            profile: body
+            children:
+              - type: paragraph
+                children:
+                  - type: text
+                    value: Light is absorbed by chlorophyll.
+        language: null
+        coverage:
+          eligible: 1
+          cited: 0
+          uncited: 1
+          uncited_percent: 100
+          state: uncited
+        created_at: 2026-12-11T14:03:09.120Z
+        updated_at: 2026-12-11T14:12:00.000Z
+        affected_articles:
+          - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+            revision: r7Kq4
+          - article_id: 0193a5c4-7e20-7a3b-8c2d-4f5e6a7b8caa
+            revision: t9Lm1
+    SectionDeleted:
+      summary: A deleted section; affected_articles is the token the next document save uses (P-1)
+      value:
+        entity_type: section
+        id: 0193a5c4-7e12-7c55-8e4f-6b7c8d9e0f1a
+        revision: q3
+        label: Light reactions
+        deleted_at: 2026-12-11T14:15:00.000Z
+        deleted_by:
+          id: 0193a5c4-7e12-7c55-8e4f-6b7c8d9e0f1a
+          type: session
+          display_name: Owner
+        reason: null
+        parent:
+          entity_type: article
+          id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+          title: Photosynthesis
+          state: live
+        restorable: true
+        affected_articles:
+          - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+            revision: r7Kq5
+    PurgeImpactExample:
+      summary: "The dry-run disclosure of a purge: withdrawn and retained media, grace period (D-085)"
+      value:
+        dry_run: true
+        entity:
+          entity_type: article
+          id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+          title: Photosynthesis
+          state: trashed
+        counts:
+          revisions: 4
+          relationships: 2
+          sections: 3
+          claims: 5
+          media_withdrawn: 2
+          media_retained: 1
+          learning_events: 0
+        media_withdrawal: at_confirmation
+        gc_grace_seconds: 604800
+        earliest_unlink_at: 2026-12-18T14:20:00.000Z
+    PurgeResultExample:
+      summary: The result of a purge, with the instants that apply (D-085)
+      value:
+        dry_run: false
+        entity:
+          entity_type: article
+          id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+          state: unavailable
+        purged_at: 2026-12-11T14:21:00.000Z
+        counts:
+          revisions: 4
+          relationships: 2
+          sections: 3
+          claims: 5
+          media_withdrawn: 2
+          media_retained: 1
+          learning_events: 0
+        media_withdrawn_at: 2026-12-11T14:21:00.000Z
+        gc_grace_seconds: 604800
+        earliest_unlink_at: 2026-12-18T14:21:00.000Z
     FolderPageEmpty:
       summary: No folders yet
       value:

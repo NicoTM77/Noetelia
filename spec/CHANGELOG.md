@@ -11,9 +11,17 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
   `media-policy.json`), hand-maintained until the TypeBox generator exists (D-059). REST error body:
   validation items gain the optional members `span`, `rule`, `hint` and `details` (located Markdown
   errors, per-code data) and the error body the optional member `accepted_media_types`
-  (`error.schema.json`). Not bound: `claim.create`, `claim.update`, `claim.delete` (gap G-1,
-  `API_SPECIFICATION.md` §14.4). The REST wire form of dry run and confirmation for the session
-  principal (D-6) and the whole-article document grammar (P-1) are proposals awaiting the owner.
+  (`error.schema.json`). Owner decision G-1: `claim.create`, `claim.update` and `claim.delete`
+  are removed from `scope-matrix.json` (with their R7 vectors in `vectors/rest/scope-decisions.json`
+  and the R7 tables of `API_SPECIFICATION.md` §4.2); claims are derived from the section body.
+  Owner decision D-6: the dry-run confirmation token travels in the `X-Confirmation-Token` header
+  and the delete reason in `X-Delete-Reason`, never in the URL or a query string, bound to
+  operation, target, `If-Match` revision, session and request fingerprint; new item codes
+  `confirmation_invalid`, `change_class_not_applicable` and the document-grammar codes (rule
+  namespace `NDG`); section writes return the new article revision (`affected_articles`);
+  `trash.purge` answers `200` with a `PurgeResult` (retained-media count, withdrawal and unlink
+  times) instead of `204`. The whole-article document grammar (P-1) is a proposal awaiting the
+  owner's approval with the PR.
   Not breaking: nothing has been released and v1 is not frozen before v0.5.0 (D-068); the new
   members are compatible additions (`API_SPECIFICATION.md` §3.1).
 - Media storage and purge safeguards (SEC-P5; spec card v0.2-2, issue #33), pending the owner's
