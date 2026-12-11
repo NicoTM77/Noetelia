@@ -187,7 +187,7 @@ describe('error registry', () => {
     not_found: [404],
     conflict: [409, 412],
     forbidden: [401, 403],
-    transient: [429, 500, 503],
+    transient: [408, 429, 500, 503],
   };
 
   it('has unique codes and maps each status into its shared MCP category (D-054)', () => {
@@ -216,7 +216,14 @@ describe('error registry', () => {
     const retryable = conventions.error_registry
       .filter((entry) => entry.retryable)
       .map((entry) => entry.code);
-    expect(retryable.sort()).toEqual(['idempotency_in_progress', 'rate_limited', 'unavailable']);
+    // upload_expired and upload_timeout: the whole media upload may be repeated (docs/MEDIA_STORAGE.md §7).
+    expect(retryable.sort()).toEqual([
+      'idempotency_in_progress',
+      'rate_limited',
+      'unavailable',
+      'upload_expired',
+      'upload_timeout',
+    ]);
   });
 });
 

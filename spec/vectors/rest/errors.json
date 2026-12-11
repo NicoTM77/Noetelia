@@ -251,6 +251,150 @@
       }
     },
     {
+      "id": "media-attachment-unavailable",
+      "refs": ["D-016", "docs/MEDIA_STORAGE.md §7"],
+      "description": "A content write references a media copy that was claimed for collection between the client's read and the commit: 409, not retryable unchanged, with the unusable media and the reason.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 409,
+        "headers": { "Content-Type": "application/problem+json" },
+        "body": {
+          "type": "urn:noetelia:error:attachment_unavailable",
+          "title": "A referenced attachment is not available.",
+          "status": 409,
+          "category": "conflict",
+          "code": "attachment_unavailable",
+          "retryable": false,
+          "request_id": "req_au409abcde",
+          "attachments": [{ "id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10", "reason": "retired" }]
+        }
+      }
+    },
+    {
+      "id": "media-upload-expired",
+      "refs": ["D-016", "docs/MEDIA_STORAGE.md §4.3"],
+      "description": "The pending upload expired before publication: 409, retryable by repeating the whole upload.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 409,
+        "headers": { "Content-Type": "application/problem+json", "Retry-After": "0" },
+        "body": {
+          "type": "urn:noetelia:error:upload_expired",
+          "title": "The upload expired before it was published; upload again.",
+          "status": 409,
+          "category": "conflict",
+          "code": "upload_expired",
+          "retryable": true,
+          "retry_after_seconds": 0,
+          "request_id": "req_ue409abcde"
+        }
+      }
+    },
+    {
+      "id": "media-upload-timeout",
+      "refs": ["D-016", "API4:2023", "docs/MEDIA_STORAGE.md §2.3"],
+      "description": "The body stalled past the idle timeout or the request deadline: 408, the connection is closed, the whole upload may be repeated.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 408,
+        "headers": { "Content-Type": "application/problem+json", "Connection": "close" },
+        "body": {
+          "type": "urn:noetelia:error:upload_timeout",
+          "title": "The upload was not received in time.",
+          "status": 408,
+          "category": "transient",
+          "code": "upload_timeout",
+          "retryable": true,
+          "request_id": "req_ut408abcde"
+        }
+      }
+    },
+    {
+      "id": "media-file-missing",
+      "refs": ["D-073", "docs/MEDIA_STORAGE.md §7"],
+      "description": "A published media record whose bytes are absent or fail the integrity check: 500 with a distinct code; no path or hash in the body.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 500,
+        "headers": { "Content-Type": "application/problem+json" },
+        "body": {
+          "type": "urn:noetelia:error:media_file_missing",
+          "title": "The stored file of this media is not available.",
+          "status": 500,
+          "category": "transient",
+          "code": "media_file_missing",
+          "retryable": false,
+          "request_id": "req_mf500abcde"
+        }
+      }
+    },
+    {
+      "id": "media-decoded-limit-exceeded",
+      "refs": ["API4:2023", "D-016", "docs/MEDIA_STORAGE.md §2.2"],
+      "description": "An image within its byte limit whose decoded size exceeds the pixel bound: 413 with the bound named; not retryable.",
+      "evaluation": "schema",
+      "valid": true,
+      "response": {
+        "status": 413,
+        "headers": { "Content-Type": "application/problem+json" },
+        "body": {
+          "type": "urn:noetelia:error:payload_too_large",
+          "title": "The request body is too large.",
+          "status": 413,
+          "category": "validation",
+          "code": "payload_too_large",
+          "retryable": false,
+          "request_id": "req_pl413decod",
+          "limit": "decoded"
+        }
+      }
+    },
+    {
+      "id": "invalid-attachment-unavailable-without-attachments",
+      "refs": ["docs/MEDIA_STORAGE.md §7"],
+      "description": "Negative: attachment_unavailable must name the unusable media.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 409,
+        "body": {
+          "type": "urn:noetelia:error:attachment_unavailable",
+          "title": "A referenced attachment is not available.",
+          "status": 409,
+          "category": "conflict",
+          "code": "attachment_unavailable",
+          "retryable": false,
+          "request_id": "req_bad0att001"
+        }
+      }
+    },
+    {
+      "id": "invalid-attachment-reason-unknown",
+      "refs": ["docs/MEDIA_STORAGE.md §7"],
+      "description": "Negative: the reason of an unusable attachment is one of not_published, retired, file_missing.",
+      "evaluation": "schema",
+      "valid": false,
+      "fails": "schema",
+      "response": {
+        "status": 409,
+        "body": {
+          "type": "urn:noetelia:error:attachment_unavailable",
+          "title": "A referenced attachment is not available.",
+          "status": 409,
+          "category": "conflict",
+          "code": "attachment_unavailable",
+          "retryable": false,
+          "request_id": "req_bad0att002",
+          "attachments": [{ "id": "0194b7e0-3c4a-7b2e-9d1f-5a6c8e2f4b10", "reason": "deleted" }]
+        }
+      }
+    },
+    {
       "id": "invalid-missing-request-id",
       "refs": ["D-048"],
       "description": "Negative: request_id is mandatory so reports can be correlated with logs.",

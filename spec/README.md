@@ -38,6 +38,13 @@ Planning owners: [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md),
 - **REST wire conventions (BR-19, REST part)** — see the REST conventions paragraph above
   (`schemas/rest/`, `openapi/`, `vectors/rest/`); executed by `packages/contract-tests`.
 
+- **Media storage and purge safeguards (SEC-P5, spec card v0.2-2)** — `openapi/media-policy.json`
+  (per-type upload and decoded limits, timings, state machine, audit keys, headers, outcomes),
+  `schemas/media/` (policy and vector schemas) and `vectors/media/lifecycle.json` (race and crash
+  schedules), owned by [`MEDIA_STORAGE.md`](../docs/MEDIA_STORAGE.md). Executed by
+  `packages/contract-tests/src/media-contract.test.ts` against the reference model
+  `media-reference.ts`. Pending owner approval of the specification PR.
+
 ## Licence
 
 Everything in this directory is licensed under the **Apache License 2.0** (see `LICENSE`,

@@ -29,6 +29,7 @@
       "application/pdf"
     ],
     "upload_body_limit_source": "SEC-P5",
+    "upload_limits_file": "spec/openapi/media-policy.json",
     "etag": "strong tag over the lowercase hex SHA-256 of the served bytes",
     "fingerprint_body_members": ["content_type", "length", "sha256"]
   },
@@ -84,6 +85,8 @@
     { "code": "route_not_found", "status": 404, "category": "not_found", "retryable": false, "title": "No such route." },
     { "code": "stale_revision", "status": 412, "category": "conflict", "retryable": false, "title": "The resource was modified since the supplied revision." },
     { "code": "state_conflict", "status": 409, "category": "conflict", "retryable": false, "title": "The request conflicts with the current state." },
+    { "code": "attachment_unavailable", "status": 409, "category": "conflict", "retryable": false, "title": "A referenced attachment is not available." },
+    { "code": "upload_expired", "status": 409, "category": "conflict", "retryable": true, "title": "The upload expired before it was published; upload again." },
     { "code": "idempotency_key_reused", "status": 409, "category": "conflict", "retryable": false, "title": "The idempotency key was used with a different request." },
     { "code": "idempotency_in_progress", "status": 409, "category": "conflict", "retryable": true, "title": "A request with this idempotency key is still in progress." },
     { "code": "unauthenticated", "status": 401, "category": "forbidden", "retryable": false, "title": "Authentication is required." },
@@ -91,6 +94,8 @@
     { "code": "principal_not_permitted", "status": 403, "category": "forbidden", "retryable": false, "title": "This kind of client may not perform the operation." },
     { "code": "field_not_permitted", "status": 403, "category": "forbidden", "retryable": false, "title": "A supplied field may not be written by this client." },
     { "code": "csrf_failed", "status": 403, "category": "forbidden", "retryable": false, "title": "The request failed the cross-site request check." },
+    { "code": "upload_timeout", "status": 408, "category": "transient", "retryable": true, "title": "The upload was not received in time." },
+    { "code": "media_file_missing", "status": 500, "category": "transient", "retryable": false, "title": "The stored file of this media is not available." },
     { "code": "rate_limited", "status": 429, "category": "transient", "retryable": true, "title": "Too many requests." },
     { "code": "internal_error", "status": 500, "category": "transient", "retryable": false, "title": "An internal error occurred." },
     { "code": "unavailable", "status": 503, "category": "transient", "retryable": true, "title": "The service is temporarily unavailable." }
