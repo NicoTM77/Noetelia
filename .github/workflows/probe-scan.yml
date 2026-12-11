@@ -1,0 +1,52 @@
+# THROW-AWAY PROBE (card t_13f42d93), never merged: scans the PR's candidate image and the
+# published baseline natively on both architectures with the SAME Grype version and the SAME frozen
+# vulnerability database, so before/after counts are comparable. Publishes nothing.
+name: probe-scan
+on:
+  push:
+    branches: ['probe/t_13f42d93-scan']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04, baseline: 'sha256:c42826309dd5ef2dec1ee64f70963e68126aa98d7d42d739336d2999271a7749' }
+          - { arch: arm64, runner: ubuntu-24.04-arm, baseline: 'sha256:04839f18fbf53d8d653e58d0c9276d10ab1197165b45d96d458d0a5a09eb32fa' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the candidate image natively
+        run: |
+          eval "$(node scripts/release-lib.js meta | sed 's/^\([a-z_]*\)=\(.*\)$/\1="\2"/')"
+          docker build --build-arg VERSION="$version" --build-arg REVISION="$revision" \
+            --build-arg CREATED="$created" --build-arg SOURCE_DATE_EPOCH="$source_date_epoch" \
+            -t cand:${{ matrix.arch }} .
+          docker image inspect cand:${{ matrix.arch }} --format '{{.Id}} {{.Architecture}} {{.Size}}'
+      - name: Frozen Grype database
+        run: |
+          mkdir -p db out
+          curl -fsSL -o db.tar.zst 'https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.10_2026-12-11T00:23:50Z_1796970272.tar.zst'
+          echo '9a4ea755ebbc775633c45dd986d829701e37d1a52c34e83f472eec23e192a882  db.tar.zst' | sha256sum -c -
+          docker run --rm -u 0 -v "$PWD/db:/cache" -v "$PWD/db.tar.zst:/db.tar.zst:ro" -e GRYPE_DB_CACHE_DIR=/cache \
+            anchore/grype:v0.122.1 db import /db.tar.zst
+      - name: Scan candidate and baseline
+        run: |
+          scan() { docker run --rm -u 0 -v "$PWD/db:/cache" -v "$PWD/out:/out" -v /var/run/docker.sock:/var/run/docker.sock \
+            -e GRYPE_DB_CACHE_DIR=/cache -e GRYPE_DB_AUTO_UPDATE=false anchore/grype:v0.122.1 "$1" -o "$2" --file "/out/$3"; }
+          scan docker:cand:${{ matrix.arch }} json cand-${{ matrix.arch }}.json
+          scan docker:cand:${{ matrix.arch }} sarif cand-${{ matrix.arch }}.sarif
+          scan registry:ghcr.io/nicotm77/noetelia@${{ matrix.baseline }} json base-${{ matrix.arch }}.json
+          scan registry:ghcr.io/nicotm77/noetelia@${{ matrix.baseline }} sarif base-${{ matrix.arch }}.sarif
+          docker run --rm -u 0 -v "$PWD/db:/cache" -e GRYPE_DB_CACHE_DIR=/cache anchore/grype:v0.122.1 db status | tee out/db-status.txt
+          docker image inspect cand:${{ matrix.arch }} --format '{{.Id}} {{.Architecture}}' | tee out/image-id.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: probe-${{ matrix.arch }}
+          path: out/
+          retention-days: 3
