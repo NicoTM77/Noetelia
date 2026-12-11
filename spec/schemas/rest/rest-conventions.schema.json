@@ -47,9 +47,16 @@
       "additionalProperties": { "type": "string" }
     },
     "media": {
-      "description": "The binary exception of API_SPECIFICATION.md §8.5.1 (D-016, D-077). The per-type upload byte limits are not constants of this file: they are owned by SEC-P5.",
+      "description": "The binary exception of API_SPECIFICATION.md §8.5.1 (D-016, D-077). The per-type upload byte limits are not constants of this file: SEC-P5 owns them and spec/openapi/media-policy.json holds the values.",
       "type": "object",
-      "required": ["operations", "allowed_types", "upload_body_limit_source", "etag", "fingerprint_body_members"],
+      "required": [
+        "operations",
+        "allowed_types",
+        "upload_body_limit_source",
+        "upload_limits_file",
+        "etag",
+        "fingerprint_body_members"
+      ],
       "additionalProperties": false,
       "properties": {
         "operations": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
@@ -60,6 +67,7 @@
           "items": { "type": "string", "pattern": "^[a-z]+/[a-z0-9.+-]+$" }
         },
         "upload_body_limit_source": { "const": "SEC-P5" },
+        "upload_limits_file": { "const": "spec/openapi/media-policy.json" },
         "etag": { "type": "string" },
         "fingerprint_body_members": { "const": ["content_type", "length", "sha256"] }
       }
@@ -167,6 +175,10 @@
           "status": { "type": "integer", "minimum": 400, "maximum": 599 },
           "category": { "$ref": "common.schema.json#/$defs/ErrorCategory" },
           "retryable": { "type": "boolean" },
+          "retry_mode": {
+            "description": "Optional. `user`: a retry is permitted only when the user starts it; the client never replays the request automatically (docs/MEDIA_STORAGE.md §7, D-085).",
+            "const": "user"
+          },
           "title": { "type": "string", "minLength": 1, "maxLength": 120 }
         }
       }

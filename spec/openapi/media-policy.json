@@ -1,0 +1,222 @@
+{
+  "policy_version": "1",
+  "description": "Machine-readable constants of the media storage policy (SEC-P5, D-016, D-073, D-077; card v0.2-2). The prose is owned by docs/MEDIA_STORAGE.md; this file is the reference the conformance vectors, the generated OpenAPI contract (x-noetelia-max-body-bytes) and the implementation are checked against. All numeric values are adjustable defaults of an owner-gated specification; an operator may configure them within the stated ceiling.",
+  "upload_byte_ceiling": 2147483648,
+  "types": [
+    {
+      "type": "image/png",
+      "kind": "raster",
+      "sniff": "png",
+      "processing": "reencode-raster",
+      "stored_type": "image/png",
+      "disposition": "inline",
+      "max_upload_bytes": 26214400,
+      "decoded": { "max_pixels": 40000000, "max_side": 16384 }
+    },
+    {
+      "type": "image/jpeg",
+      "kind": "raster",
+      "sniff": "jpeg",
+      "processing": "reencode-raster",
+      "stored_type": "image/jpeg",
+      "disposition": "inline",
+      "max_upload_bytes": 26214400,
+      "decoded": { "max_pixels": 40000000, "max_side": 16384 }
+    },
+    {
+      "type": "image/webp",
+      "kind": "raster",
+      "sniff": "webp",
+      "processing": "reencode-raster",
+      "stored_type": "image/webp",
+      "disposition": "inline",
+      "max_upload_bytes": 26214400,
+      "decoded": { "max_pixels": 40000000, "max_side": 16384, "max_frames": 300, "max_total_pixels": 200000000 }
+    },
+    {
+      "type": "image/gif",
+      "kind": "raster",
+      "sniff": "gif",
+      "processing": "reencode-raster",
+      "stored_type": "image/gif",
+      "disposition": "inline",
+      "max_upload_bytes": 26214400,
+      "decoded": { "max_pixels": 40000000, "max_side": 16384, "max_frames": 300, "max_total_pixels": 200000000 }
+    },
+    {
+      "type": "image/svg+xml",
+      "kind": "vector",
+      "sniff": "svg",
+      "processing": "sanitize-svg-and-render-png",
+      "stored_type": "image/svg+xml",
+      "disposition": "inline",
+      "max_upload_bytes": 2097152,
+      "decoded": { "max_elements": 100000, "max_depth": 64, "max_rendition_side": 4096 }
+    },
+    {
+      "type": "video/mp4",
+      "kind": "video",
+      "sniff": "mp4-video",
+      "processing": "validate-container",
+      "stored_type": "video/mp4",
+      "disposition": "inline",
+      "max_upload_bytes": 536870912,
+      "decoded": { "max_duration_seconds": 21600, "max_tracks": 16, "max_boxes": 200000, "max_box_depth": 16 }
+    },
+    {
+      "type": "audio/mp4",
+      "kind": "audio",
+      "sniff": "mp4-audio",
+      "processing": "validate-container",
+      "stored_type": "audio/mp4",
+      "disposition": "inline",
+      "max_upload_bytes": 134217728,
+      "decoded": { "max_duration_seconds": 43200, "max_tracks": 16, "max_boxes": 200000, "max_box_depth": 16 }
+    },
+    {
+      "type": "application/pdf",
+      "kind": "document",
+      "sniff": "pdf",
+      "processing": "signature-check",
+      "stored_type": "application/pdf",
+      "disposition": "attachment",
+      "max_upload_bytes": 104857600,
+      "decoded": {}
+    }
+  ],
+  "renditions": { "widths": [320, 640, 1280, 2560], "upscale": false },
+  "timings": {
+    "pending_ttl_seconds": 1800,
+    "upload_request_deadline_seconds": 1200,
+    "upload_idle_timeout_seconds": 30,
+    "processing_budget_seconds": 60,
+    "sweep_margin_seconds": 300,
+    "claim_lease_seconds": 600,
+    "gc_grace_seconds": 604800,
+    "gc_grace_min_seconds": 86400
+  },
+  "concurrency": {
+    "max_in_flight_uploads_per_principal": 2,
+    "max_in_flight_uploads_total": 4,
+    "processing_slots": 1
+  },
+  "storage": { "free_space_reserve_bytes": 1073741824 },
+  "copy_model": {
+    "option": "A",
+    "identity": "one-copy-per-upload",
+    "sharing": "none",
+    "deduplication": false,
+    "adoption": false,
+    "id_reuse": false,
+    "returns_existing_id": false,
+    "decision": "D-085"
+  },
+  "collection": {
+    "actuator": "host-cli",
+    "command": "noetelia media gc",
+    "dry_run": true,
+    "dry_run_reports": ["count", "bytes"],
+    "minimum_age_seconds": 604800,
+    "schedule": { "supported": "later", "opt_in": true, "default": "off" },
+    "agents_and_devices_may_trigger": false,
+    "decision": "D-085"
+  },
+  "purge": {
+    "logical_withdrawal": "immediately-when-no-retained-reference-remains",
+    "physical_removal": "next-owner-triggered-collection-after-grace",
+    "expedite": false,
+    "confirmation_discloses": ["withdrawn_at", "earliest_unlink_at", "backup_retention"],
+    "backup_retention_up_to_months": 6,
+    "restore_of_pre_purge_backup_may_resurrect": true,
+    "decision": "D-085"
+  },
+  "export": { "private_source_copies_excluded": true, "unstripped_av_metadata_warning": "required-including-on-export" },
+  "endpoint_acceptance": {
+    "numeric_limits_status": "adjustable-starting-defaults",
+    "conditions": [
+      "reference-hardware-bounds-verified",
+      "reservation-holds-under-concurrent-uploads",
+      "missing-content-length-handled",
+      "generated-renditions-counted"
+    ],
+    "decision": "D-085"
+  },
+  "retry_policy": {
+    "initiator": "user",
+    "automatic_replay": false,
+    "idempotency_recorded_outcomes": "2xx-only",
+    "key_reusable_after_failure": true,
+    "replay_returns_recorded_copy_id": true,
+    "upload_without_replay_creates_new_copy": true,
+    "decision": "D-085"
+  },
+  "states": ["pending", "live", "withdrawn", "retiring"],
+  "transitions": [
+    { "from": "none", "to": "pending", "by": "upload", "guard": "fresh server-minted id; the row is committed before any byte is written" },
+    { "from": "pending", "to": "live", "by": "upload", "guard": "state = pending and expires_at > database clock; conditional on the uploader's own row only, with no lookup of other copies (D-085)" },
+    { "from": "pending", "to": "retiring", "by": "upload|recovery", "guard": "state = pending (own row on failure; any row past expires_at + sweep margin)" },
+    { "from": "live", "to": "withdrawn", "by": "purge", "guard": "state = live and no reference row remains after the purged revisions' references are deleted" },
+    { "from": "live", "to": "retiring", "by": "gc", "guard": "state = live and unreferenced_since <= database clock - grace and no reference row" },
+    { "from": "withdrawn", "to": "retiring", "by": "gc", "guard": "state = withdrawn and withdrawn_at <= database clock - grace; run by the owner-triggered collection only, there is no expedited disposition (D-085)" },
+    { "from": "retiring", "to": "deleted", "by": "gc|upload|recovery", "guard": "claim token matches after the claimed id's files are unlinked; a claim whose lease expired is re-claimed with a new token" }
+  ],
+  "audit": {
+    "actions": [
+      "media.uploaded",
+      "media.upload.rejected",
+      "media.gc.run",
+      "media.sweep.run",
+      "media.integrity.failed"
+    ],
+    "metadata_keys": [
+      "media_type",
+      "byte_size",
+      "reason",
+      "limit",
+      "count",
+      "bytes",
+      "trigger",
+      "grace_seconds",
+      "withdrawn_count"
+    ],
+    "never_recorded": [
+      "content hash",
+      "file bytes or excerpts",
+      "alt text, caption, attribution or licence text",
+      "image, audio or video metadata",
+      "storage paths",
+      "client-supplied file names",
+      "source URLs"
+    ]
+  },
+  "response_headers": {
+    "every_media_response": {
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "Referrer-Policy": "no-referrer",
+      "Cache-Control": "private, no-cache"
+    },
+    "attachment_types": { "Content-Disposition": "attachment; filename=\"media-<id>\"" }
+  },
+  "outcomes": [
+    { "id": "upload-over-byte-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "bytes" },
+    { "id": "upload-over-decoded-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "decoded" },
+    { "id": "upload-over-processing-budget", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "processing_budget" },
+    { "id": "upload-type-not-allowed", "operation": "media.upload", "status": 415, "code": "unsupported_media_type", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded" },
+    { "id": "upload-content-mismatch", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "item": "invalid_format" },
+    { "id": "upload-empty-body", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "item": "required" },
+    { "id": "upload-stalled", "operation": "media.upload", "status": 408, "code": "upload_timeout", "retryable": true, "retry_how": "new_upload", "idempotency": "not_recorded" },
+    { "id": "upload-expired-before-publication", "operation": "media.upload", "status": 409, "code": "upload_expired", "retryable": true, "retry_how": "new_upload", "idempotency": "not_recorded" },
+    { "id": "upload-slots-exhausted", "operation": "media.upload", "status": 429, "code": "rate_limited", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "upload-storage-low", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "upload-scanner-unavailable", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "reference-unknown-id", "operation": "content.write", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_applicable", "item": "invalid_reference" },
+    { "id": "reference-not-published", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "new_reference", "idempotency": "not_applicable", "reason": "not_published" },
+    { "id": "reference-retired", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "new_reference", "idempotency": "not_applicable", "reason": "retired" },
+    { "id": "reference-file-missing", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "operator_action", "idempotency": "not_applicable", "reason": "file_missing" },
+    { "id": "read-not-visible", "operation": "media.read", "status": 404, "code": "not_found", "retryable": false, "retry_how": "none", "idempotency": "not_applicable" },
+    { "id": "read-file-missing", "operation": "media.read", "status": 500, "code": "media_file_missing", "retryable": false, "retry_how": "operator_action", "idempotency": "not_applicable" },
+    { "id": "read-not-modified", "operation": "media.read", "status": 304, "retryable": false, "retry_how": "none", "idempotency": "not_applicable" }
+  ]
+}

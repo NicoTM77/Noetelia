@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "media/v1/media-policy.schema.json",
+  "title": "Media storage policy constants",
+  "description": "Schema of spec/openapi/media-policy.json. docs/MEDIA_STORAGE.md owns the prose.",
+  "type": "object",
+  "required": [
+    "policy_version",
+    "description",
+    "upload_byte_ceiling",
+    "types",
+    "renditions",
+    "timings",
+    "concurrency",
+    "storage",
+    "copy_model",
+    "collection",
+    "purge",
+    "export",
+    "endpoint_acceptance",
+    "retry_policy",
+    "states",
+    "transitions",
+    "audit",
+    "response_headers",
+    "outcomes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "policy_version": { "const": "1" },
+    "description": { "type": "string" },
+    "upload_byte_ceiling": { "type": "integer", "minimum": 1 },
+    "types": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["type", "kind", "sniff", "processing", "stored_type", "disposition", "max_upload_bytes", "decoded"],
+        "additionalProperties": false,
+        "properties": {
+          "type": { "type": "string", "pattern": "^[a-z]+/[a-z0-9.+-]+$" },
+          "kind": { "enum": ["raster", "vector", "video", "audio", "document"] },
+          "sniff": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "processing": {
+            "enum": ["reencode-raster", "sanitize-svg-and-render-png", "validate-container", "signature-check"]
+          },
+          "stored_type": { "type": "string", "pattern": "^[a-z]+/[a-z0-9.+-]+$" },
+          "disposition": { "enum": ["inline", "attachment"] },
+          "max_upload_bytes": { "type": "integer", "minimum": 1 },
+          "decoded": {
+            "type": "object",
+            "propertyNames": {
+              "enum": [
+                "max_pixels",
+                "max_side",
+                "max_frames",
+                "max_total_pixels",
+                "max_elements",
+                "max_depth",
+                "max_rendition_side",
+                "max_duration_seconds",
+                "max_tracks",
+                "max_boxes",
+                "max_box_depth"
+              ]
+            },
+            "additionalProperties": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    },
+    "renditions": {
+      "type": "object",
+      "required": ["widths", "upscale"],
+      "additionalProperties": false,
+      "properties": {
+        "widths": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "integer", "minimum": 1 } },
+        "upscale": { "const": false }
+      }
+    },
+    "timings": {
+      "type": "object",
+      "required": [
+        "pending_ttl_seconds",
+        "upload_request_deadline_seconds",
+        "upload_idle_timeout_seconds",
+        "processing_budget_seconds",
+        "sweep_margin_seconds",
+        "claim_lease_seconds",
+        "gc_grace_seconds",
+        "gc_grace_min_seconds"
+      ],
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
+    "concurrency": {
+      "type": "object",
+      "required": ["max_in_flight_uploads_per_principal", "max_in_flight_uploads_total", "processing_slots"],
+      "additionalProperties": { "type": "integer", "minimum": 1 }
+    },
+    "storage": {
+      "type": "object",
+      "required": ["free_space_reserve_bytes"],
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "copy_model": {
+      "description": "Option A of docs/MEDIA_STORAGE.md §3.2 (owner decision O-3, D-085): every upload is its own copy with its own id and file; nothing is deduplicated, adopted or shared.",
+      "type": "object",
+      "required": ["option", "identity", "sharing", "deduplication", "adoption", "id_reuse", "returns_existing_id", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "option": { "const": "A" },
+        "identity": { "const": "one-copy-per-upload" },
+        "sharing": { "const": "none" },
+        "deduplication": { "const": false },
+        "adoption": { "const": false },
+        "id_reuse": { "const": false },
+        "returns_existing_id": { "const": false },
+        "decision": { "const": "D-085" }
+      }
+    },
+    "collection": {
+      "description": "Owner-triggered physical removal (O-1, D-085).",
+      "type": "object",
+      "required": ["actuator", "command", "dry_run", "dry_run_reports", "minimum_age_seconds", "schedule", "agents_and_devices_may_trigger", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "actuator": { "const": "host-cli" },
+        "command": { "type": "string", "pattern": "^noetelia media gc$" },
+        "dry_run": { "const": true },
+        "dry_run_reports": { "const": ["count", "bytes"] },
+        "minimum_age_seconds": { "type": "integer", "minimum": 1 },
+        "schedule": {
+          "type": "object",
+          "required": ["supported", "opt_in", "default"],
+          "additionalProperties": false,
+          "properties": {
+            "supported": { "const": "later" },
+            "opt_in": { "const": true },
+            "default": { "const": "off" }
+          }
+        },
+        "agents_and_devices_may_trigger": { "const": false },
+        "decision": { "const": "D-085" }
+      }
+    },
+    "purge": {
+      "description": "Logical withdrawal at purge, physical removal at the next owner-triggered collection after the grace period; no expedite (O-2, D-085); backups are separate (O-6).",
+      "type": "object",
+      "required": ["logical_withdrawal", "physical_removal", "expedite", "confirmation_discloses", "backup_retention_up_to_months", "restore_of_pre_purge_backup_may_resurrect", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "logical_withdrawal": { "const": "immediately-when-no-retained-reference-remains" },
+        "physical_removal": { "const": "next-owner-triggered-collection-after-grace" },
+        "expedite": { "const": false },
+        "confirmation_discloses": { "const": ["withdrawn_at", "earliest_unlink_at", "backup_retention"] },
+        "backup_retention_up_to_months": { "const": 6 },
+        "restore_of_pre_purge_backup_may_resurrect": { "const": true },
+        "decision": { "const": "D-085" }
+      }
+    },
+    "export": {
+      "type": "object",
+      "required": ["private_source_copies_excluded", "unstripped_av_metadata_warning"],
+      "additionalProperties": false,
+      "properties": {
+        "private_source_copies_excluded": { "const": true },
+        "unstripped_av_metadata_warning": { "const": "required-including-on-export" }
+      }
+    },
+    "endpoint_acceptance": {
+      "description": "Conditions the media endpoint implementation must meet before the adjustable defaults are accepted (O-9, SEC-P5, D-085).",
+      "type": "object",
+      "required": ["numeric_limits_status", "conditions", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "numeric_limits_status": { "const": "adjustable-starting-defaults" },
+        "conditions": {
+          "const": [
+            "reference-hardware-bounds-verified",
+            "reservation-holds-under-concurrent-uploads",
+            "missing-content-length-handled",
+            "generated-renditions-counted"
+          ]
+        },
+        "decision": { "const": "D-085" }
+      }
+    },
+    "retry_policy": {
+      "description": "Retries of media outcomes are initiated by the user, never replayed blindly (O-4, D-085).",
+      "type": "object",
+      "required": ["initiator", "automatic_replay", "idempotency_recorded_outcomes", "key_reusable_after_failure", "replay_returns_recorded_copy_id", "upload_without_replay_creates_new_copy", "decision"],
+      "additionalProperties": false,
+      "properties": {
+        "initiator": { "const": "user" },
+        "automatic_replay": { "const": false },
+        "idempotency_recorded_outcomes": { "const": "2xx-only" },
+        "key_reusable_after_failure": { "const": true },
+        "replay_returns_recorded_copy_id": { "const": true },
+        "upload_without_replay_creates_new_copy": { "const": true },
+        "decision": { "const": "D-085" }
+      }
+    },
+    "states": { "const": ["pending", "live", "withdrawn", "retiring"] },
+    "transitions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "by", "guard"],
+        "additionalProperties": false,
+        "properties": {
+          "from": { "enum": ["none", "pending", "live", "withdrawn", "retiring"] },
+          "to": { "enum": ["pending", "live", "withdrawn", "retiring", "deleted"] },
+          "by": { "type": "string" },
+          "guard": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "required": ["actions", "metadata_keys", "never_recorded"],
+      "additionalProperties": false,
+      "properties": {
+        "actions": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^media\\.[a-z.]+$" } },
+        "metadata_keys": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z_]+$" } },
+        "never_recorded": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+      }
+    },
+    "response_headers": {
+      "type": "object",
+      "required": ["every_media_response", "attachment_types"],
+      "additionalProperties": false,
+      "properties": {
+        "every_media_response": { "type": "object", "additionalProperties": { "type": "string" } },
+        "attachment_types": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "operation", "status", "retryable", "retry_how", "idempotency"],
+        "additionalProperties": false,
+        "properties": {
+          "retry_how": {
+            "description": "How the user may proceed: same_request and new_upload are retries (retryable true) started by the user; the others are not retries of the same request.",
+            "enum": ["same_request", "new_upload", "change_request", "new_reference", "operator_action", "none"]
+          },
+          "idempotency": {
+            "description": "not_recorded: the failed attempt is not recorded, so the Idempotency-Key is free again (2xx-only recording, API_SPECIFICATION.md §9); not_applicable: the operation takes no Idempotency-Key.",
+            "enum": ["not_recorded", "not_applicable"]
+          },
+          "id": { "type": "string", "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$" },
+          "operation": { "enum": ["media.upload", "media.read", "content.write"] },
+          "status": { "type": "integer", "minimum": 300, "maximum": 599 },
+          "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "retryable": { "type": "boolean" },
+          "item": { "type": "string" },
+          "reason": { "enum": ["not_published", "retired", "file_missing"] },
+          "limit": { "enum": ["bytes", "decoded", "processing_budget"] }
+        }
+      }
+    }
+  }
+}

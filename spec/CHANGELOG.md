@@ -4,6 +4,24 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- Media storage and purge safeguards (SEC-P5; spec card v0.2-2, issue #33), pending the owner's
+  code-owner approval; the owner decided the open points O-1…O-9 on 2026-12-11 (D-085):
+  new `openapi/media-policy.json` (per-type upload byte limits and decoded bounds, processing and
+  expiry timings, the `pending`/`live`/`withdrawn`/`retiring` state machine, metadata-only audit
+  keys, media response headers, media outcomes with per-outcome `retry_how` and `idempotency`), and
+  the decided constants `copy_model` (Option A: one copy per upload, no deduplication or adoption),
+  `collection` (host CLI `noetelia media gc`, dry run, schedule off by default), `purge` (no
+  expedite; disclosures at confirmation; backup retention up to six months), `export`,
+  `endpoint_acceptance` and `retry_policy` (user-initiated retries only), `schemas/media/` and
+  `vectors/media/lifecycle.json` (layout extension of D-059). REST: error registry gains
+  `attachment_unavailable` (409), `upload_expired` (409, retryable by the user), `upload_timeout`
+  (408, retryable by the user; 408 joins `transient`) and `media_file_missing` (500), plus the
+  optional entry member `retry_mode` (`user`) on the two user-retryable codes; their response
+  vectors carry no `Retry-After`; error body gains the optional members `attachments` and `limit`
+  (`attachment_unavailable` requires `attachments`); `rest-conventions.json` `media` gains
+  `upload_limits_file`. Not breaking: nothing has been released and v1 is not frozen before v0.5.0
+  (D-068); the new codes and members are compatible additions (`API_SPECIFICATION.md` §3.1).
+
 - REST scope matrix: new operation `auth.link.redeem` (unauthenticated, throttled): exchanges the
   single-use CLI setup/recovery link for the owner password and a first session (D-036, FR-AUTH-006;
   card v0.1-8). Pending owner approval; not breaking, v1 is not frozen before v0.5.0 (D-068).

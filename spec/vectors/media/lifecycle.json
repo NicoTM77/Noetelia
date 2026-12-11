@@ -1,0 +1,203 @@
+{
+  "family": "media-lifecycle",
+  "vector_format": "1",
+  "spec_refs": ["docs/MEDIA_STORAGE.md §4–§6", "SEC-C05", "SEC-P5", "D-016", "D-053", "D-073", "D-085"],
+  "cases": [
+    {
+      "id": "upload-publishes",
+      "refs": ["docs/MEDIA_STORAGE.md §4.2"],
+      "description": "An undisturbed upload reserves id 1, writes, records its hash, moves the file into place and publishes its own copy. It looks up no other copy.",
+      "actors": [{ "name": "u1", "kind": "uploader", "hash": "H" }],
+      "schedule": ["u1", "u1", "u1", "u1", "u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "published:1" }, "rows": [{ "id": 1, "state": "live" }], "files": ["objects/H-1"], "violations": [] }
+    },
+    {
+      "id": "expired-upload-cannot-publish",
+      "refs": ["docs/MEDIA_STORAGE.md §4.3", "BR-20"],
+      "description": "The pending expiry passes (1801 s of a 1800 s lifetime) after the file is in place: the conditional publication fails, the uploader claims and removes its own copy, and no live record is created.",
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "c", "kind": "clock", "jumps_seconds": [1801] }
+      ],
+      "schedule": ["u1", "u1", "u1", "u1", "c", "u1", "u1", "u1", "u1", "u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "upload_expired", "c": "" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "sweep-claims-abandoned-upload-then-publication-fails",
+      "refs": ["docs/MEDIA_STORAGE.md §4.3", "docs/MEDIA_STORAGE.md §5.2"],
+      "description": "The uploader is paused past expiry plus the sweep margin; recovery claims its row, unlinks only that id's files and deletes the row. When the uploader resumes, publication finds no pending row and answers upload_expired; nothing is published.",
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "c", "kind": "clock", "jumps_seconds": [2101] },
+        { "name": "r", "kind": "recovery" }
+      ],
+      "schedule": ["u1", "u1", "u1", "u1", "c", "r", "r", "r", "r", "u1", "u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "upload_expired", "c": "", "r": "claimed:1" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "paused-uploader-leaves-rowless-file-that-is-swept",
+      "refs": ["docs/MEDIA_STORAGE.md §5.2"],
+      "description": "Recovery finishes before a paused uploader moves its file into place. The late file has no row and can never be published (ids are never reused); the orphan-file sweep removes it.",
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "c", "kind": "clock", "jumps_seconds": [2101] },
+        { "name": "r", "kind": "recovery" }
+      ],
+      "schedule": ["u1", "u1", "u1", "c", "r", "r", "r", "r", "u1", "u1", "u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "upload_expired", "c": "", "r": "claimed:1" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "stale-cleanup-cannot-unlink-a-reuploaded-copy",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §6.2", "D-016", "D-085"],
+      "description": "Copy 1 (hash H, unreferenced beyond the grace period) is claimed for collection. A re-upload of identical bytes publishes a NEW copy (id 2, its own file, no lookup of copy 1). The collector then unlinks only copy 1's file; copy 2 keeps its bytes.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "gc", "kind": "gc" },
+        { "name": "u1", "kind": "uploader", "hash": "H" }
+      ],
+      "schedule": ["gc", "u1", "u1", "u1", "u1", "u1", "gc", "gc", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "gc": "claimed:1", "u1": "published:2" }, "rows": [{ "id": 2, "state": "live" }], "files": ["objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "stale-claimant-after-lease-loss-cannot-unlink-a-newer-copy",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §5.2", "D-085"],
+      "description": "The collector claims copy 1 and pauses after unlinking the incoming path. Its lease (600 s) expires; recovery re-claims copy 1 with a new token and finishes it; an upload of identical bytes publishes copy 2. The stale collector resumes and repeats the unlink of its own claimed id 1 (a no-op) but cannot delete or touch anything else: copy 2 keeps its file.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "gc", "kind": "gc" },
+        { "name": "c", "kind": "clock", "jumps_seconds": [601] },
+        { "name": "r", "kind": "recovery" },
+        { "name": "u1", "kind": "uploader", "hash": "H" }
+      ],
+      "schedule": ["gc", "gc", "c", "r", "r", "r", "r", "u1", "u1", "u1", "u1", "u1", "gc", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "gc": "claimed:1", "c": "", "r": "claimed:1", "u1": "published:2" }, "rows": [{ "id": 2, "state": "live" }], "files": ["objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "reupload-publishes-its-own-copy-and-the-old-copy-is-collected-alone",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §6.2", "D-085"],
+      "description": "A re-upload of identical bytes publishes copy 2 and returns id 2; it neither returns nor touches the old copy 1 (no adoption, no restarted grace clock). The later collection claims only copy 1, which has aged beyond the grace period; copy 2 starts its own grace period.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "gc", "kind": "gc" }
+      ],
+      "schedule": ["u1", "u1", "u1", "u1", "u1", "gc", "gc", "gc", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "published:2", "gc": "claimed:1" }, "rows": [{ "id": 2, "state": "live" }], "files": ["objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "upload-ready-to-publish-is-unaffected-by-a-claim-of-an-older-copy",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §4.2", "D-085"],
+      "description": "The uploader has its file in place and is ready to publish when the collector claims the older identical copy 1. Publication is conditional on the uploader's own row only, so copy 2 is published, and the collector unlinks only copy 1.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "gc", "kind": "gc" }
+      ],
+      "schedule": ["u1", "u1", "u1", "u1", "gc", "u1", "gc", "gc", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "published:2", "gc": "claimed:1" }, "rows": [{ "id": 2, "state": "live" }], "files": ["objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "identical-concurrent-uploads-become-separate-copies",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §4.2", "D-085"],
+      "description": "Two uploads of identical bytes interleave step by step. Each reserves its own id, writes its own file and publishes its own record: two copies, two ids, two files. Neither upload returns the other's id.",
+      "actors": [
+        { "name": "u1", "kind": "uploader", "hash": "H" },
+        { "name": "u2", "kind": "uploader", "hash": "H" }
+      ],
+      "schedule": ["u1", "u2", "u1", "u2", "u1", "u2", "u1", "u2", "u1", "u2"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "published:1", "u2": "published:2" }, "rows": [{ "id": 1, "state": "live" }, { "id": 2, "state": "live" }], "files": ["objects/H-1", "objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "reference-after-claim-is-attachment-unavailable",
+      "refs": ["docs/MEDIA_STORAGE.md §6.2", "docs/MEDIA_STORAGE.md §7"],
+      "description": "A content write that references copy 1 after the collector claimed it fails; the collector completes and removes the copy.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "gc", "kind": "gc" },
+        { "name": "rf", "kind": "referencer", "target": 1 }
+      ],
+      "schedule": ["gc", "rf", "gc", "gc", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "gc": "claimed:1", "rf": "attachment_unavailable" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "reference-before-claim-protects-the-copy",
+      "refs": ["docs/MEDIA_STORAGE.md §6.2"],
+      "description": "A content write that references copy 1 commits first; it clears the unreferenced mark, so the collector finds nothing eligible.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [
+        { "name": "rf", "kind": "referencer", "target": 1 },
+        { "name": "gc", "kind": "gc" }
+      ],
+      "schedule": ["rf", "gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "rf": "referenced", "gc": "nothing" }, "rows": [{ "id": 1, "state": "live" }], "files": ["objects/H-1"], "violations": [] }
+    },
+    {
+      "id": "purge-withdraws-the-orphan-and-the-grace-period-applies",
+      "refs": ["docs/MEDIA_STORAGE.md §6.3", "D-053", "D-016", "D-073", "D-085"],
+      "description": "Purging the only referencing revisions withdraws copy 1 at once. A collection attempt inside the grace period finds nothing (no expedite exists); after 604801 s the next owner-triggered collection claims and removes the copy.",
+      "seed": [{ "hash": "H", "references": 1 }],
+      "actors": [
+        { "name": "p", "kind": "purger", "target": 1 },
+        { "name": "gc1", "kind": "gc" },
+        { "name": "c", "kind": "clock", "jumps_seconds": [604801] },
+        { "name": "gc2", "kind": "gc" }
+      ],
+      "schedule": ["p", "gc1", "c", "gc2", "gc2", "gc2", "gc2"],
+      "recover_at_end": true,
+      "expected": { "results": { "p": "withdrawn", "gc1": "nothing", "c": "", "gc2": "claimed:1" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "purge-keeps-media-referenced-by-other-revisions",
+      "refs": ["docs/MEDIA_STORAGE.md §6.1", "docs/MEDIA_STORAGE.md §6.3"],
+      "description": "Copy 1 is referenced by two retained revisions (one of them in the trash). Purging one of them leaves a reference: the copy stays live and readable.",
+      "seed": [{ "hash": "H", "references": 2 }],
+      "actors": [{ "name": "p", "kind": "purger", "target": 1 }],
+      "schedule": ["p"],
+      "recover_at_end": true,
+      "expected": { "results": { "p": "kept" }, "rows": [{ "id": 1, "state": "live" }], "files": ["objects/H-1"], "violations": [] }
+    },
+    {
+      "id": "reupload-after-purge-publishes-a-new-id-and-never-returns-the-withdrawn-one",
+      "refs": ["docs/MEDIA_STORAGE.md §3.2", "docs/MEDIA_STORAGE.md §6.3", "D-085"],
+      "description": "After a purge withdrew copy 1, an upload of identical bytes publishes a new copy 2 with a new id and its own file; the withdrawn copy 1 is neither returned nor revived and waits for collection.",
+      "seed": [{ "hash": "H", "references": 1 }],
+      "actors": [
+        { "name": "p", "kind": "purger", "target": 1 },
+        { "name": "u1", "kind": "uploader", "hash": "H" }
+      ],
+      "schedule": ["p", "u1", "u1", "u1", "u1", "u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "p": "withdrawn", "u1": "published:2" }, "rows": [{ "id": 1, "state": "withdrawn" }, { "id": 2, "state": "live" }], "files": ["objects/H-1", "objects/H-2"], "violations": [] }
+    },
+    {
+      "id": "crash-mid-unlink-is-recovered",
+      "refs": ["docs/MEDIA_STORAGE.md §5.2"],
+      "description": "The collector claims copy 1, unlinks the incoming path and crashes. After the lease expires, recovery re-claims the row, unlinks idempotently and deletes it.",
+      "seed": [{ "hash": "H", "unreferenced_for_seconds": 700000 }],
+      "actors": [{ "name": "gc", "kind": "gc", "crashable": true }],
+      "schedule": ["gc", "gc", "!gc"],
+      "recover_at_end": true,
+      "expected": { "results": { "gc": "claimed:1" }, "rows": [], "files": [], "violations": [] }
+    },
+    {
+      "id": "crash-before-publication-leaves-a-recoverable-pending-row",
+      "refs": ["docs/MEDIA_STORAGE.md §5.2"],
+      "description": "The uploader crashes after moving its file into place and before publication. The pending row expires; recovery removes the row and the file; no live record ever existed.",
+      "actors": [{ "name": "u1", "kind": "uploader", "hash": "H", "crashable": true }],
+      "schedule": ["u1", "u1", "u1", "u1", "!u1"],
+      "recover_at_end": true,
+      "expected": { "results": { "u1": "" }, "rows": [], "files": [], "violations": [] }
+    }
+  ]
+}
