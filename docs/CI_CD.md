@@ -200,6 +200,35 @@ version in GHCR and re-run); it is never attested with an unrelated build.
 `VERSION`, `REVISION`, `CREATED` and `SOURCE_DATE_EPOCH` feed the OCI labels and the reproducible
 timestamps; the lockfile is frozen and the base image is digest-pinned (D-058).
 
+**Runtime image hardening (`Dockerfile`, `runtime` stage; v0.2 hardening task `t_13f42d93`).** The
+final stage differs from the digest-pinned base image (`node:<version>-slim`) in two ways, both
+reproducible from the repository alone:
+
+1. **npm and npx are not shipped.** The application starts with `node dist/main.js`; the owner CLI
+   wrapper (`noetelia`, D-036) and the health check call `node` too. The npm bundled in the base
+   image carries its own copies of `tar`, `undici`, `brace-expansion`, `glob`, `minimatch` and others
+   (under `/usr/local/lib/node_modules/npm`), which accounted for most fixable findings of the
+   `0.1.0` image and are not application dependencies. They are removed in the `runtime` stage;
+   `pnpm` exists in the `build` stage only. Limit: the base image's layers still contain the files,
+   only the final filesystem (which Grype and Syft scan) does not.
+2. **Debian security updates the base image does not have yet** are applied with `apt-get upgrade`
+   against a **fixed** `snapshot.debian.org` timestamp (`ARG DEBIAN_SNAPSHOT`, `trixie`,
+   `trixie-updates`, `trixie-security`), not against the live archive: the same timestamp always
+   produces the same package set, and the apt lists and caches are removed again. The official Node
+   image is rebuilt only every few days, so security fixes (for example glibc) can be missing for
+   a while; raise `DEBIAN_SNAPSHOT` to the newest snapshot when a scan shows a fix that the base
+   lacks, and drop the step when a refreshed base contains it.
+
+**Updating the base image and the Debian snapshot** (by hand until the bot configuration of D-058
+exists). Choose the newest supported `node:<26.x.y>-slim`, resolve its **multi-architecture index**
+digest (`docker buildx imagetools inspect`), and change together: the `FROM` line (tag and digest),
+the two `org.opencontainers.image.base.*` labels, `.node-version`, the `engines.node` lower bound
+of the root `package.json` and the Node version in `CONTRIBUTING.md`. Then confirm in the PR's
+scan that no fixable finding remains that a newer base or snapshot would clear. Debian findings
+that the Debian security tracker marks `no-dsa`/`wont-fix` (Grype state `wont-fix`) or unfixed
+cannot be removed by an update; they stay visible in code scanning (`unfixed` findings never block,
+D-058) and are removed only by a different base-image architecture, which needs an owner decision.
+
 **Recommended additional required checks (owner action, D-005).** `image.yml` reports
 `Image build and smoke test (amd64)`, `Image build and smoke test (arm64)` and `Release dry run`
 on every PR (the architecture checks now include the vulnerability scan; `Image scan results (code
@@ -286,7 +315,8 @@ event `push` on `refs/heads/main` (decided in the `prepare` job, not by an input
 milestone and opening the `main` → `develop` back-merge PR (D-079: created by the agent GitHub App).
 **Base-image updates:** no bot configuration for the digest-pinned base image exists yet (D-058
 says bot PRs); the `Dockerfile` base `FROM` digest and its `org.opencontainers.image.base.*`
-labels must be updated together by hand until it does. The publication path for `main` itself (tags
+labels must be updated together by hand until it does (procedure: §2.2 "Updating the base image
+and the Debian snapshot"). The publication path for `main` itself (tags
 `X.Y.Z`/`latest`, GitHub Release creation) can only run for the real release (v0.1.0); everything
 before and including the smoke tests and the `:dev` publication steps it shares was exercised (below).
 
@@ -332,6 +362,57 @@ before and including the smoke tests and the `:dev` publication steps it shares 
   the same commit, rebuilt images):** `reuse=true`, the same manifest `sha256:51bf7db1…` and the
   same platform digests were read back for `:probe` and `:sha-b82a9a1d190f`, the five attestation
   steps were skipped, `gh attestation verify` of the existing attestations passed.
+
+**Verification evidence, v0.2 runtime image hardening (card `t_13f42d93`, PR #51).**
+
+Comparison under one scanner and one database: Grype `v0.122.1`, vulnerability DB `v6.1.10` built
+`2026-12-11T06:24:32Z`, imported from the same archive on every host (sha256 `9a4ea755…`, no update
+at scan time). Baseline = the published `develop` image at `31cdf9c` (`ghcr.io/nicotm77/noetelia@`
+`linux/amd64=sha256:c4282630…`, `linux/arm64=sha256:04839f18…`); candidate = the PR's `Dockerfile`
+built natively on `ubuntu-24.04` / `ubuntu-24.04-arm` (image IDs `sha256:b562fbd6…` amd64,
+`sha256:ea7339f4…` arm64). Matches (fixable / unfixed), identical on both architectures:
+
+| Grype severity | Baseline | Candidate |
+|---|---|---|
+| Critical | 0 / 0 | 0 / 0 |
+| High | 64 / 59 (123) | **0 / 59 (59)** |
+| Medium | 59 / 53 (112) | 0 / 53 (53) |
+| Low | 14 / 10 (24) | 0 / 10 (10) |
+| Negligible | 0 / 54 (54) | 0 / 54 (54) |
+| **Total** | **313** | **176** |
+
+No (vulnerability, package) pair of the candidate is absent from the baseline: no new finding of
+any severity. Sources of the removed fixable findings: the bundled npm (`tar` 7.5.22: 22 High,
+`undici`: 4, `brace-expansion`: 2, plus Medium `glob`, `minimatch`, `ip-address`, `postcss-selector-parser`),
+the Node 26.12.1 binary (7 High, fixed in 26.13.1+), OpenSSL 3.5.7 (9 High, fixed in
+3.5.10-1~deb13u1), glibc `2.41-12+deb13u4` (4 High, fixed in `deb13u5`/`deb13u6`), `zlib1g` and
+`apt`. Application dependencies had no findings before or after (`pnpm audit --prod`: none).
+
+Remaining 59 High matches (17 distinct CVEs) are all unfixed (Grype state `wont-fix` or
+`not-fixed`): `util-linux` family 4 CVEs, `libsqlite3-0` 3, `perl-base` 3, `glibc` 2, `libacl1` 2,
+`libstdc++`/gcc-14 libraries 2, `ncurses` 1. The Debian security tracker entries read for five of
+them (util-linux `CVE-2026-76642`, glibc `CVE-2026-146837`, sqlite `CVE-2026-119373`, perl
+`CVE-2026-148636`, gcc `CVE-2026-95619`) mark `trixie` `no-dsa` (minor issue).
+No exploitability is claimed or shown; an update cannot clear them, a different base image
+might (not evaluated; owner decision). **GitHub labels vs. Grype severity:** GitHub derives its label
+from the CVSS score in the SARIF (`security-severity`), Grype from the distribution's urgency. The
+three GitHub-`critical` matches (`CVE-2005-2541` in `tar`; `CVE-2019-1010022` in `libc6` and
+`libc-bin`) are Grype-`Low`, remain after this change, and are not fixable by an update: Debian
+tracks the first as `unimportant` ("intended behaviour": `-p` is required) and the second as not
+treated as a security issue by upstream glibc. GitHub-label totals (per architecture): high 135 ->
+71, critical 3 -> 3.
+
+Functional checks of the candidate (amd64 on the test VM, arm64 by the native CI job): the full
+`CI` and `Image` runs of the PR (both native `Image build and smoke test`, Compose smoke test,
+Integration, Browser security) passed; `scripts/compose-smoke.sh` (clean start, readiness,
+migrations, owner `setup`/`recover` CLI, login/CSRF/logout) passed; an **existing-data upgrade**
+(baseline image creates owner, data and a session; the same Compose volumes started with the
+candidate) kept instance id, marker row, migration history, audit rows and the pre-upgrade session,
+accepted the pre-upgrade password and issued a recovery link; real-browser sign-in
+(setup link, sign out, wrong and right password, recovery link) passed in Chromium and Firefox
+(Playwright 1.65.2 in the app container's network namespace). WebKit over plain
+`http://localhost` does not store the `Secure` session cookie and fails the same way on the
+baseline image, so it is not evidence either way.
 
 ## 6. Supply chain, provenance and metadata
 
