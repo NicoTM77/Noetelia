@@ -46,6 +46,13 @@ Planning owners: [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md),
   `media-reference.ts`. The owner decided the open points O-1…O-9 on 2026-12-11 (D-085); the
   specification PR still needs the owner's code-owner approval.
 
+- **v0.2.0 knowledge REST contract (spec card v0.2-14, draft)** — `openapi/v1.yaml`, the OpenAPI
+  3.1.2 document of the operations of v0.1.0 and v0.2.0, bound to `openapi/scope-matrix.json` and
+  checked by `packages/contract-tests` (`openapi-contract.test.ts`: OpenAPI 3.1 meta-schema,
+  matrix equality, documented errors and empty states, examples validated against the schemas).
+  The gap ledger that answers the UI checklist of card v0.2-3 is `API_SPECIFICATION.md` §14.
+  Pending UX sign-off, the independent review and the owner's code-owner approval.
+
 ## Licence
 
 Everything in this directory is licensed under the **Apache License 2.0** (see `LICENSE`,

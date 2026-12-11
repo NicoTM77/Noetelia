@@ -1,6 +1,6 @@
 # REST API specification
 
-> **Status:** In review (spec card v0.1-5, BR-19 REST part, D-079). The REST wire conventions are complete; sections marked **[Specified: BR-19]** become binding when the owner approves the spec PR that introduces them (D-079, D-061). Machine-readable counterparts and conformance vectors live in `spec/` (see §11). MCP wire conventions are a separate card (before v0.3.0).
+> **Status:** In review (spec card v0.1-5, BR-19 REST part, D-079); §14 and `spec/openapi/v1.yaml` are a draft of spec card v0.2-14 (issue #45). The REST wire conventions are complete; sections marked **[Specified: BR-19]** become binding when the owner approves the spec PR that introduces them (D-079, D-061). Machine-readable counterparts and conformance vectors live in `spec/` (see §11). MCP wire conventions are a separate card (before v0.3.0).
 > **Owns:** REST API conventions, independent API versioning and compatibility, pagination, filtering, errors, concurrency, idempotency, the operation/scope matrix, OpenAPI dialect and contract testing. Resource schemas are owned by their domain specifications and `spec/` artifacts; synchronization semantics are owned by `OFFLINE_SYNC_PROTOCOL.md`.
 > **Requirements:** FR-API-001…006, FR-SRCH-003/005, FR-MOB-001…017, NFR-INT-002/003, NFR-SEC-003, NFR-SYNC-001, NFR-CONS-001, PRC-REL-004.
 
@@ -57,7 +57,7 @@ Machine-readable scalar definitions (UUID, timestamp, revision token, idempotenc
 
 ### 3.3 Contract artifacts
 
-[Approved: D-059] The machine-readable OpenAPI contract is `spec/openapi/v1.yaml`; JSON Schemas are under `spec/schemas/`. They are generated from TypeBox definitions and committed; CI detects drift. Contract artifacts are Apache-2.0 licensed. The REST convention constants are in `spec/openapi/rest-conventions.json`, the operation/scope matrix in `spec/openapi/scope-matrix.json`; both are hand-maintained references (§11).
+[Approved: D-059] The machine-readable OpenAPI contract is `spec/openapi/v1.yaml`; JSON Schemas are under `spec/schemas/`. They are generated from TypeBox definitions and committed; CI detects drift. Until the generator exists (cards v0.2-4 onwards) `v1.yaml` is hand-maintained and checked by `packages/contract-tests` (§14). Contract artifacts are Apache-2.0 licensed. The REST convention constants are in `spec/openapi/rest-conventions.json`, the operation/scope matrix in `spec/openapi/scope-matrix.json`; both are hand-maintained references (§11).
 
 ### 3.4 OpenAPI dialect
 
@@ -66,7 +66,7 @@ Machine-readable scalar definitions (UUID, timestamp, revision token, idempotenc
 Every operation in `v1.yaml` follows these rules, enforced by the CI contract checks:
 
 - `operationId` is the operation key of §4.2. A route absent from the matrix fails CI; a matrix entry may be bound to a route that merges several operations only if the route requires the AND-union of their scopes.
-- Extension members: `x-noetelia-scopes` (the AND-set), `x-noetelia-principals`, `x-noetelia-precondition` (`none` | `if-match`), `x-noetelia-idempotency` (`none` | `key-supported`), `x-noetelia-safeguards` (the D-051/D-055 safeguards of rule R7, absent when none), `x-noetelia-payload` (`binary` for the media operations, absent for JSON) and, where a larger body limit applies, `x-noetelia-max-body-bytes` (§8.5). Their values must equal the matrix entry.
+- Extension members: `x-noetelia-scopes` (the AND-set), `x-noetelia-principals`, `x-noetelia-precondition` (`none` | `if-match`), `x-noetelia-idempotency` (`none` | `key-supported`), `x-noetelia-safeguards` (the D-051/D-055 safeguards of rule R7, absent when none), `x-noetelia-payload` (`binary` for the media operations, absent for JSON), `x-noetelia-conditional-scopes` (the R4 conditions, absent when none) and, where a larger body limit applies, `x-noetelia-max-body-bytes` (§8.5). Their values must equal the matrix entry. Two further extensions are informative: `x-noetelia-deviations` (per status, a response that deviates from the default of §2, for example the dry-run answer) and the document-level `x-noetelia-item-codes` (the domain item codes of §8.4 with their status).
 - Security schemes: HTTP `bearer` for agent and device tokens and a session-cookie scheme for the interactive web session (cookie name and CSRF mechanism are defined by the authentication implementation).
 - Error responses use `application/problem+json` and reference `spec/schemas/rest/error.schema.json`; each operation documents every status it can produce from §8.2 (always 400 unless it has no input, 401 unless public, 403, and 404/409/412/413/415/428/429 where applicable).
 - Collections use the page envelope and parameters of §7; mutable entities declare `ETag` response and `If-Match` request headers.
@@ -211,6 +211,7 @@ The owning domain and access-control contracts determine supported operations, l
 | `retry_after_seconds` | Optional; mirrors the `Retry-After` header. |
 | `request_id` | The request ID (§2). |
 | `errors`, `errors_truncated` | Validation items (§8.4). |
+| `accepted_media_types` | `[Specified: v0.2-14]` On a media upload's `unsupported_media_type`: the allow-listed types (`MEDIA_STORAGE.md` §2.1). |
 | `current` | `{ "id", "revision" }` of the conflicting entity on `stale_revision`, where the caller may read it. |
 | `required_scopes` | Complete AND-set on `insufficient_scope`. |
 | `attachments` | `[Specified: v0.2-2]` On `attachment_unavailable`: every unusable referenced media as `{ "id", "reason" }`, `reason` one of `not_published`, `retired`, `file_missing` (`MEDIA_STORAGE.md` §7). |
@@ -265,6 +266,8 @@ Conformance: `spec/vectors/rest/preconditions.json` (executable by the reference
 ### 8.4 Validation errors
 
 [Approved: D-054, NFR-SEC-003] All input is validated at the interface boundary, including agent-generated data. Validation reports **all** detected problems at once, path-addressed: `400 invalid_request` with `errors[]`, each item `{ "location": "body" | "query" | "path" | "header", "path": "<JSON Pointer>", "code": "<item code>", "message": "<safe text>" }`. For `body` the path is an RFC 6901 pointer into the request body; for the other locations it is a single segment naming the parameter or header (`/limit`, `/If-Match`). `[Specified: BR-19]` At most 100 items are reported (`spec/openapi/rest-conventions.json`, `validation_errors_max`); beyond that `errors_truncated` is `true` with exactly 100 items, and the client fixes those and resubmits.
+
+`[Specified: v0.2-14]` An item may carry the optional members `span` (`start` and `end` positions with `line`, `column`, `offset`, as in `spec/schemas/content/validation-error.schema.json`), `rule` (the parser rule, for instance `NMD-E005`), `hint` and `details` (an object whose keys are documented per item code). A located Markdown error of a request body uses its parser code as the item code and `span` for the position (§14.3).
 
 Item codes (open set; new codes are compatible additions): `required`, `invalid_type`, `invalid_format`, `out_of_range`, `too_short`, `too_long`, `too_many_items`, `not_one_of`, `unknown_field`, `unknown_parameter`, `duplicate_parameter`, `invalid_reference`, `invalid_cursor`, `cursor_parameter_mismatch`, `invalid_if_match`, `invalid_idempotency_key`, `idempotency_unsupported`, `malformed_json`, `nesting_too_deep`, `domain_rule`. Domain specifications add specific codes for their own rules and use `domain_rule` only as a fallback.
 
@@ -339,6 +342,7 @@ A declared `Content-Length` above the limit is refused before reading; without i
 | `spec/schemas/rest/*.schema.json` | JSON Schema 2020-12: common scalars, error body, page envelope, scope matrix, conventions file, vector-file envelope. `$id`s are relative and versioned (`rest/v1/…`); the absolute URI base remains open (D-059). |
 | `spec/openapi/rest-conventions.json` | Constants of §§2–9: limits, media exception, pagination bounds, idempotency retention and fingerprint, deprecation periods, error-code registry. |
 | `spec/openapi/scope-matrix.json` | The operation/scope matrix of §4.2, including the `safeguards` (R7) and `payload` (§8.5.1) annotations. |
+| `spec/openapi/v1.yaml` | `[Specified: v0.2-14]` The OpenAPI 3.1.2 contract of the operations of v0.1.0 and v0.2.0, validated and checked against the matrix by `packages/contract-tests` (§14). |
 | `spec/openapi/media-policy.json`, `spec/schemas/media/*.schema.json`, `spec/vectors/media/lifecycle.json` | `[Specified: v0.2-2]` Per-type upload and decoded limits, timings, the media state machine, audit keys, response headers and media outcomes (`MEDIA_STORAGE.md`); lifecycle conformance vectors executed by the reference model in `packages/contract-tests`. |
 | `spec/vectors/rest/{errors,authentication,preconditions,idempotency,pagination,limits,scope-decisions}.json` | Conformance vectors with the TEST-P3 envelope: case ID, requirement/decision references and expected result. `reference` cases are executable from the case alone; `implementation` cases describe an HTTP exchange to run against a server once the endpoint exists. Golden values are hand-written, never produced by the implementation under test (`TESTING_STRATEGY.md` §2.1). |
 
@@ -362,6 +366,8 @@ This section lists the choices that BR-19 left to the specification card, so tha
 12. Authentication refinement: an `Authorization` header with any non-Bearer scheme is an invalid credential, never a fallback to the cookie (§4.3).
 13. **Media storage outcomes (card v0.2-2, owner-gated `spec/**` change).** Four registry codes — `attachment_unavailable` (409), `upload_expired` (409, retryable by the user), `upload_timeout` (408, retryable by the user; 408 joins the `transient` category) and `media_file_missing` (500) — the error members `attachments` and `limit`, the optional registry member `retry_mode: user`, and the per-type limits of `spec/openapi/media-policy.json` replacing the placeholder of item 11. The lifecycle behind them (pending expiry, conditional publication, collection and purge) is `MEDIA_STORAGE.md`; the owner approved these additions with per-outcome retry and idempotency behaviour on 2026-12-11 (O-4, D-085, `MEDIA_STORAGE.md` §7 and §11).
 
+14. **v0.2.0 knowledge contract (card v0.2-14, owner-gated `spec/**` change).** `spec/openapi/v1.yaml`, the routes and fields of the knowledge operations, the located validation items, the REST wire form of dry run and confirmation for the session principal (D-6, open), the whole-article document (P-1) and the resolution of the UI checklist (§14).
+
 ### Owned elsewhere
 
 - Endpoint inventory, paths, verbs and request/response schemas: the domain specifications and the generated OpenAPI document; no endpoint map is defined here.
@@ -380,5 +386,176 @@ This section lists the choices that BR-19 left to the specification card, so tha
 - `docs/adr/0003-sync-architecture.md` — approved synchronization architecture.
 - `docs/SECURITY.md`, `docs/OFFLINE_SYNC_PROTOCOL.md`, `docs/MCP_SPECIFICATION.md`, `docs/RELEASE_MANAGEMENT.md`, `docs/MOBILE_INTEGRATION_REQUIREMENTS.md`, `docs/TESTING_STRATEGY.md` — owning detailed contracts and integration obligations.
 - `spec/README.md` — approved machine-readable contract layout and licensing.
+
+## 14. v0.2.0 knowledge contract and UI gap ledger (card v0.2-14)
+
+> **[Specified: v0.2-14] — DRAFT.** Not binding until the gates of §14.6 are met: UX sign-off recorded, independent reviewer sign-off, owner approval of the `spec/**` paths, exact-head CI. Every row of §14.4 and §14.5 with status `open` blocks the merge.
+
+### 14.1 What the contract covers
+
+`spec/openapi/v1.yaml` (OpenAPI 3.1.2, §3.4) is the published REST contract of the operations of v0.1.0 (operational and authentication) and v0.2.0 (knowledge): 51 operations bound one-to-one to the operation keys of `spec/openapi/scope-matrix.json`, including fields, pagination, documented empty states and every applicable error for the cards v0.2-4 … v0.2-11. Scopes, principals, preconditions, idempotency, safeguards and the media limits are copied from the matrix and `spec/openapi/media-policy.json` and are checked for equality by `packages/contract-tests` (`openapi-contract.test.ts`); the examples of the document are validated against its schemas. The three claim write operations are **not** bound (gap G-1). The handler cards v0.2-4 … v0.2-10 implement against this document and must not change it in a handler PR: a UI-facing amendment is a separate, independently reviewed PR with UX sign-off (§14.6).
+
+### 14.2 Operation and route table
+
+The table is checked against `v1.yaml` by the repository tests. Paths are relative to the server URL `/api/v1`, except the three operational paths.
+
+| Operation key | Route | Success |
+|---|---|---|
+| `health.live` | `GET /health/live` | 200 |
+| `health.ready` | `GET /health/ready` | 200 |
+| `meta.get` | `GET /api/meta` | 200 |
+| `auth.login` | `POST /api/v1/auth/login` | 200 |
+| `auth.link.redeem` | `POST /api/v1/auth/link/redeem` | 200 |
+| `auth.logout` | `POST /api/v1/auth/logout` | 204 |
+| `auth.session.get` | `GET /api/v1/auth/session` | 200 |
+| `auth.password.change` | `POST /api/v1/auth/password/change` | 204 |
+| `session.list` | `GET /api/v1/sessions` | 200 |
+| `session.revoke` | `DELETE /api/v1/sessions/{session_id}` | 204 |
+| `folder.list` | `GET /api/v1/folders` | 200 |
+| `folder.create` | `POST /api/v1/folders` | 201 |
+| `folder.get` | `GET /api/v1/folders/{folder_id}` | 200 |
+| `folder.update` | `PATCH /api/v1/folders/{folder_id}` | 200 |
+| `folder.delete` | `DELETE /api/v1/folders/{folder_id}` | 200 |
+| `tag.list` | `GET /api/v1/tags` | 200 |
+| `tag.create` | `POST /api/v1/tags` | 201 |
+| `tag.get` | `GET /api/v1/tags/{tag_id}` | 200 |
+| `tag.update` | `PATCH /api/v1/tags/{tag_id}` | 200 |
+| `tag.delete` | `DELETE /api/v1/tags/{tag_id}` | 200 |
+| `article.list` | `GET /api/v1/articles` | 200 |
+| `article.create` | `POST /api/v1/articles` | 201 |
+| `article.get` | `GET /api/v1/articles/{article_id}` | 200 |
+| `article.update` | `PATCH /api/v1/articles/{article_id}` | 200 |
+| `article.delete` | `DELETE /api/v1/articles/{article_id}` | 200 |
+| `section.list` | `GET /api/v1/articles/{article_id}/sections` | 200 |
+| `section.create` | `POST /api/v1/articles/{article_id}/sections` | 201 |
+| `section.get` | `GET /api/v1/sections/{section_id}` | 200 |
+| `section.update` | `PATCH /api/v1/sections/{section_id}` | 200 |
+| `section.delete` | `DELETE /api/v1/sections/{section_id}` | 200 |
+| `claim.list` | `GET /api/v1/claims` | 200 |
+| `claim.get` | `GET /api/v1/claims/{claim_id}` | 200 |
+| `source.list` | `GET /api/v1/sources` | 200 |
+| `source.create` | `POST /api/v1/sources` | 201 |
+| `source.get` | `GET /api/v1/sources/{source_id}` | 200 |
+| `source.update` | `PATCH /api/v1/sources/{source_id}` | 200 |
+| `source.delete` | `DELETE /api/v1/sources/{source_id}` | 200 |
+| `relationship.list` | `GET /api/v1/relationships` | 200 |
+| `relationship.create` | `POST /api/v1/relationships` | 201 |
+| `relationship.get` | `GET /api/v1/relationships/{relationship_id}` | 200 |
+| `relationship.delete` | `DELETE /api/v1/relationships/{relationship_id}` | 200 |
+| `media.upload` | `POST /api/v1/media` | 201 |
+| `media.read` | `GET /api/v1/media/{media_id}` | 200 |
+| `revision.list` | `GET /api/v1/revisions` | 200 |
+| `revision.get` | `GET /api/v1/revisions/{revision_id}` | 200 |
+| `revision.revert` | `POST /api/v1/revisions/{revision_id}/revert` | 200 |
+| `change.list` | `GET /api/v1/changes` | 200 |
+| `trash.list` | `GET /api/v1/trash` | 200 |
+| `trash.restore` | `POST /api/v1/trash/{entity_id}/restore` | 200 |
+| `trash.purge` | `DELETE /api/v1/trash/{entity_id}` | 200/204 |
+| `search.query` | `GET /api/v1/search` | 200 |
+
+### 14.3 Mechanisms the contract defines for the knowledge operations
+
+- **Representations.** Every entity carries `id`, `revision` (the `ETag` token), `created_at` and `updated_at` (UN-X-06). Collections use the §7 envelope; each documents its default order, which always ends with `id`. An empty result is `200` with `items: []` and `next_cursor: null`; the document carries an example for the library, the article list, the trash and a search without hits. There is no `total` (§7: only where an operation documents one).
+- **Content as source plus AST.** A body is `{ source, ast }`: the canonical Noetelia Markdown and the normalized AST of `spec/schemas/content/ast.schema.json` (D-012). No member carries HTML. `article.get` embeds the whole section tree (at most 500 sections) and an `included` bundle with the resolved link targets, the cited sources and the media descriptors of the returned content, so a reading view needs no N+1 requests (UN-READ-02/05/06/08). Unknown or purged link targets and unavailable media are stable markers (`state: unavailable`, absent descriptor), not errors.
+- **Located validation errors.** A violation of the Markdown dialect is reported in `errors[]` with the ordinary `location`/`path`/`code`/`message` plus `span` (`start`/`end` with `line`, `column`, `offset`), `rule` and `details` of the parser's located error (`spec/schemas/content/validation-error.schema.json`), all at once (UN-EDIT-03). A reference the parser cannot check alone (unknown ID, media not published) is `400` `invalid_reference` or `409` `attachment_unavailable`.
+- **Soft delete.** `DELETE` of an entity answers `200` with the `TrashItem` (§2: the resulting representation). Folders refuse deletion while non-empty (`folder_not_empty`); other entities with dependents need a confirmation (below).
+- **Dry run and confirmation (rule R7, session principal only; decision D-6, open).** `dry_run=true` on `article.update`, `section.update`, `source.update`, `revision.revert` and every `*.delete` validates exactly like the real call, writes nothing (no revision, no audit success record) and answers `DryRunResult`: warnings (for instance changed numbers or units under `editorial`, D-051), the dependents, `affected_objectives` (always empty in v0.2.0) and a `confirmation_token`. The token is bound to operation, target and revision and expires after 10 minutes (`expires_at`); a `superseded` write and a delete with dependents carry it (`confirmation_token` member or query parameter), otherwise `409 state_conflict` (`confirmation_required`, `dependents_require_confirmation`). The agent principal type stays excluded from these operations (§4.2 R7) until the MCP wire card fixes the shared mechanism; this form is session-only and may be superseded compatibly. The blast-radius limit of D-055 (25 objectives) is an MCP rule and has no effect without a learning engine.
+- **Whole-article document (proposal P-1).** `article.get?include=document` returns the whole-article editing view (`source` plus the heading-to-section-ID mapping `headings`); `article.create` and `article.update` accept a `document` (`source`, `section_ids`) that maps headings to existing section IDs or creates sections for new headings (D-019). Grammar: the text before the first heading is the TL;DR (summary profile); a heading line `#`…`######` outside code and math blocks opens a section whose depth is the heading level, whose title is the heading text and whose body is the text up to the next heading; section summaries stay outside the document. A document save never removes a section: an omitted existing section is `409` `section_removal_not_allowed` and is deleted with `section.delete`. The save answers with the new `Article` including `save` (`revision_id`, `revision_number`, `warnings`, the new `headings`; UN-EDIT-07).
+- **Revisions.** `revision.list` and `revision.get` address the revisioned entities article, section and source by entity type and ID; a snapshot carries canonical sources and ASTs (an article snapshot is the manifest of its section snapshots, D-013). `revision.revert` takes the **entity's** `If-Match`, a `change_class` and `reason`, and answers the new restoring `Revision` with the new entity `ETag`; there is no bulk revert (D-077). `change.list` filters by `principal_type` (`session` is the owner, `agent`), `change_class`, `entity_type` and period.
+- **Trash.** `trash.list` items carry `revision` (the `If-Match` value), `deleted_by`, `reason`, `parent`, `restorable` and the reasons a restore is blocked. `trash.restore` answers the restored entity and the number of restored relationships. `trash.purge` is `admin`/session-only with CSRF and `If-Match`; `dry_run=true` answers the purge impact (counts only, `earliest_unlink_at`; decision D-4). A purge is atomic: after a failure the item, its revisions and its search visibility are unchanged, there is no success audit record and there is no partial-success response.
+- **Search.** `search.query` takes `q`, `match` (`text` | `title_prefix`), the folder scope (`folder_id`, `descendants`, `home_only`), `tag_id`, `entity_type`, `language` and cursor parameters. A hit carries a plain-text `snippet` with `highlights` as UTF-16 `[start, end)` ranges, never HTML. Syntax errors are `400` items at `/q`. A first page without hits carries up to three `suggestions`. Learning-derived filters (and with them the R4 conditional scope) are added by a compatible change when the learning milestone ships.
+- **Media.** The upload and read outcomes are those of `MEDIA_STORAGE.md` §7; `413` names the exceeded `limit`, `415` lists `accepted_media_types`, `408`/`409` expiry are user-retryable (`retryable: true`, no `Retry-After`). Media metadata (alt text, caption, attribution, licence) is part of the media directive in the section body (`spec/markdown/noetelia-markdown-1.md` §3); v0.2.0 has no media metadata member or write operation.
+- **Domain item codes.** The item codes of the knowledge operations (`would_create_cycle`, `folder_not_empty`, `name_taken`, `relationship_exists`, `dependents_require_confirmation`, `confirmation_required`, `section_removal_not_allowed`, `parent_trashed`, `folder_trashed`, `endpoint_trashed`, `self_relationship`, `invalid_endpoint_type`, `unbalanced_quote`, `exclusions_only`) are listed with their status in `x-noetelia-item-codes` of `v1.yaml`; the set is open (§8.4).
+
+### 14.4 Decisions, proposals and gaps
+
+| ID | Subject | Resolution | Status |
+|---|---|---|---|
+| D-1 | Upload limits before the upload (UN-EDIT-11) | Not part of `meta.get`: the limits are published in `spec/openapi/media-policy.json`; a violation answers `413` (`limit`) or `415` (`accepted_media_types`). The UI works error-only. | decided |
+| D-2 | Reading state in the knowledge contract (UN-LIB-06, UN-READ-04) | Omitted from v0.2.0: it is learning data (D-024) and arrives with the learning operations (`learning:read`/`learning:write`); adding members and operations later is compatible (§3.1). | decided |
+| D-3 | A trashed article opened by direct URL (UN-READ-12) | The same `404 not_found` as a missing one; the Trash page is the way back. | decided |
+| D-4 | Purge impact summary (UN-TRASH-03) | `dry_run=true` on `trash.purge` answers `PurgeImpact`; no new operation key. | decided |
+| D-5 | Principal filter of the change feed (UN-REV-07) | `principal_type` with the values `session` (labelled owner by the UI) and `agent`. | decided |
+| D-6 | REST wire form of the R7 safeguards for the session principal | `dry_run=true` and `confirmation_token` as in §14.3. Security-relevant: it defines how destructive and class-changing writes are confirmed; the owner decides. | open |
+| P-1 | Whole-article document grammar and section-removal rule | As in §14.3 (D-019 leaves the heading mapping to this contract). | decided (proposal; UX and owner approve with the PR) |
+| G-1 | Claim writes: `claim.create`, `claim.update`, `claim.delete` | The scope matrix lists them, but claims, citations and their locators are derived from the section body in the revision transaction (`provenance-1.md` §1), so the body is the only authoritative statement. The contract binds only `claim.list` and `claim.get`. Recommended: remove the three keys from the v0.2.0 matrix (v1 is not frozen before v0.5.0, §3.1) or define what a claim write changes besides the body. | open |
+| G-2 | Derived backlinks (UN-READ-10) | Internal links create derived mentions, not relationships (D-018); the matrix has no operation for them. v0.2.0 offers explicit relationships only; the UI hides the backlink slot. | deferred |
+
+### 14.5 Ledger: every row of the UI checklist (`docs/design/knowledge-ui/DATA_NEEDS.md`)
+
+| ID | Resolution in the contract | Status |
+|---|---|---|
+| UN-X-01 | `SessionState` of `auth.session.get` gains `principal` with `scopes` next to `csrf_token` (additive; the v0.1.0 handler does not return it yet). | resolved |
+| UN-X-02 | Page envelope; no total. | resolved |
+| UN-X-03 | `Problem` schema with examples; the UI branches on `code` and `retryable`. | resolved |
+| UN-X-04 | `412` documents `current`; example `ErrorStaleRevision`. | resolved |
+| UN-X-05 | `401` and `403` are documented on every authenticated operation. | resolved |
+| UN-X-06 | `id`, `revision`, `created_at`, `updated_at` on every entity. | resolved |
+| UN-X-07 | Empty page examples for library, article list, trash, search. | resolved |
+| UN-X-08 | `language` on article summaries, section override, search hits. | resolved |
+| UN-X-09 | `429`/`503` with `Retry-After`; user-initiated retry only. | resolved |
+| UN-X-10 | No API for the theme preference (device-local). | resolved |
+| UN-LIB-01 | `Folder` with `parent_id`, `path`, `child_count`, `article_count`, `article_count_with_descendants`; flat list ordered parent, name, id. | resolved |
+| UN-LIB-02 | Every article needs `home_folder_id`; no unfiled bucket. | resolved |
+| UN-LIB-03 | `Tag` with `article_count`, `aliases`; sort `name` or `-article_count`. | resolved |
+| UN-LIB-04 | `ArticleSummary` with `home_folder` breadcrumb, `cross_listed`, `tags`, `language`, `updated_at`, `revision`. | resolved |
+| UN-LIB-05 | `folder_id`, `descendants`, `home_only`, `tag_id` (AND), `language`, `sort`; cursor bound to the filters. | resolved |
+| UN-LIB-06 | Reading state omitted in v0.2.0 (D-2). | decided |
+| UN-LIB-07 | `ArticleCreate` requires `title`, `language`, `home_folder_id`; errors per field. | resolved |
+| UN-LIB-08 | `folder_not_empty` with `details`; delete with dependents and the dry run. | resolved |
+| UN-LIB-09 | Plain empty pages. | resolved |
+| UN-READ-01 | `Article` with metadata, `tldr`, sections with `{source, ast}`, `revision`/`ETag`. | resolved |
+| UN-READ-02 | Whole section tree embedded (at most 500 sections); `section.list` pages it. | resolved |
+| UN-READ-03 | `summary` and `body` are separate members. | resolved |
+| UN-READ-04 | Per-section reading state and completion omitted in v0.2.0 (D-2). | deferred |
+| UN-READ-05 | `included.link_targets` with title and `state` (`live`, `trashed`, `unavailable`). | resolved |
+| UN-READ-06 | `included.sources` (summary) and `source.get`; bibliography formatted client-side (citeproc-js, D-045). | resolved |
+| UN-READ-07 | `coverage` (`eligible`, `cited`, `uncited`, `state`) on sections and the article. | resolved |
+| UN-READ-08 | `included.media` with type, dimensions, renditions; same-origin URL `media.read`; alt, caption, attribution from the directive. | resolved |
+| UN-READ-09 | Missing or unpublished media is `404`; a missing file is `500 media_file_missing`, not retryable. | resolved |
+| UN-READ-10 | `relationship.list` with `entity_id`, `direction`, `type`, titles and state; derived backlinks deferred (G-2). | decided |
+| UN-READ-11 | `latest_revision` on `Article`. | resolved |
+| UN-READ-12 | Same `404` (D-3). | decided |
+| UN-EDIT-01 | `include=document`: `source` and the `headings` mapping (P-1). | decided |
+| UN-EDIT-02 | `change_class` and `reason` members of the update; the UI defaults to `editorial`. | resolved |
+| UN-EDIT-03 | `errors[]` items with `span`, `rule`, `details`. | resolved |
+| UN-EDIT-04 | `dry_run=true` validates server-side without saving; the client parser still gives live diagnostics. | decided |
+| UN-EDIT-05 | Warnings and confirmation shape defined; the shared wire form is D-6. | open |
+| UN-EDIT-06 | Client-side diff. | resolved |
+| UN-EDIT-07 | `save` member with revision number and the new `headings`. | resolved |
+| UN-EDIT-08 | `search.query` with `match=title_prefix` and `entity_type`. | resolved |
+| UN-EDIT-09 | `source.list` `q`, `tag_id`, `type`; `claim.list` `article_id`. | resolved |
+| UN-EDIT-10 | Registry codes with `retryable`; `415` lists `accepted_media_types`; `413` names `limit`; alt text is enforced by the directive grammar (located `missing_attribute`). | resolved |
+| UN-EDIT-11 | Error-only (D-1). | decided |
+| UN-EDIT-12 | No server drafts in v0.2.0. | resolved |
+| UN-EDIT-13 | `Idempotency-Key` on every create. | resolved |
+| UN-EDIT-14 | Typed conflict with `details.dependents` and the dry run; shape depends on D-6. | open |
+| UN-SEARCH-01 | Parameters as in §14.3; learning-derived filters absent in v0.2.0. | resolved |
+| UN-SEARCH-02 | `Snippet` with UTF-16 `highlights`; `matched_field`, `article`, `section`, `path`, `tags`. | resolved |
+| UN-SEARCH-03 | Items at `/q`: `unbalanced_quote`, `exclusions_only`, `too_long`, `required`. | resolved |
+| UN-SEARCH-04 | `suggestions` (at most three) on an empty first page. | resolved |
+| UN-SEARCH-05 | Trash and purged content never match; restored content matches again. | resolved |
+| UN-SEARCH-06 | No total; the UI says "Results". | decided |
+| UN-SEARCH-07 | No contract need. | resolved |
+| UN-REV-01 | `RevisionSummary` with number, `principal`, `change_class`, `reason`, `restores`, `changed`. | resolved |
+| UN-REV-02 | `revision.get` snapshot with source and AST. | resolved |
+| UN-REV-03 | `revision.revert` body and entity `If-Match`; stale is `412`. | resolved |
+| UN-REV-04 | No effects list in v0.2.0. | decided |
+| UN-REV-05 | `change.list` with principal, class, entity type, period; `entity` link. | resolved |
+| UN-REV-06 | Trashed entities listed with `state: trashed`; purged ones absent. | resolved |
+| UN-REV-07 | `principal_type` filter (D-5). | decided |
+| UN-TRASH-01 | `TrashItem` with `revision`, `deleted_by`, `reason`, `parent`, `restorable`, `restore_blocked`. | resolved |
+| UN-TRASH-02 | `RestoreResult`; blocked restore is `409` with `parent_trashed` and similar items. | resolved |
+| UN-TRASH-03 | `dry_run=true` on `trash.purge` (D-4). | decided |
+| UN-TRASH-04 | `412` and `404` documented; the UI does not retry automatically. | resolved |
+| UN-TRASH-05 | `403 principal_not_permitted` and `insufficient_scope` documented on `trash.purge`. | resolved |
+| UN-TRASH-06 | Retention policy not exposed in v0.2.0. | deferred |
+| UN-MEDIA-01 | No `media.list` in the matrix; the picker offers upload and paste-by-ID. | deferred |
+| UN-MEDIA-02 | No used-in counts on media. | deferred |
+| UN-MEDIA-03 | Failure presentation is built from `code` and `retryable` (`408`, `409 upload_expired`, `413`, `415`). | resolved |
+
+### 14.6 Gates and amendments
+
+The contract PR is merged only when **all** of these hold, each recorded on the PR and the Kanban card: the UX owner (`ux-designer`) has signed off that the contract answers every row of §14.5 for the screens of card v0.2-3; the independent `reviewer` profile has approved the exact head; the repository owner has approved the `spec/**` paths as code owner (D-061); the exact head has green CI; and no row of §14.4 or §14.5 has status `open`. Handler PRs of the cards v0.2-4 … v0.2-10 test the merged contract on their final head: for every new endpoint, missing and invalid authentication, operation-specific scope and principal denial, an invalid CSRF token on session writes and `404` for missing or invisible resources. A change of the contract that the UI can observe is made by a separate PR that the reviewer approves independently and the UX owner signs off; a handler PR never changes `spec/openapi/`.
 
 > **[Approved, D-072]** Device refresh-token families: absolute lifetime 365 days (configurable 30–730) plus 180-day idle expiry; client notice 14 days before expiry; expiry never discards queued offline events.

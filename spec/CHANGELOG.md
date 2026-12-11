@@ -4,6 +4,18 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- v0.2.0 knowledge REST contract (spec card v0.2-14, issue #45), DRAFT pending UX sign-off, the
+  independent review and the owner's code-owner approval: new `openapi/v1.yaml` (OpenAPI 3.1.2, 51
+  operations of v0.1.0 and v0.2.0 bound to `scope-matrix.json`: routes, request and response
+  schemas, pagination and empty states, applicable errors with examples, the media limits of
+  `media-policy.json`), hand-maintained until the TypeBox generator exists (D-059). REST error body:
+  validation items gain the optional members `span`, `rule`, `hint` and `details` (located Markdown
+  errors, per-code data) and the error body the optional member `accepted_media_types`
+  (`error.schema.json`). Not bound: `claim.create`, `claim.update`, `claim.delete` (gap G-1,
+  `API_SPECIFICATION.md` §14.4). The REST wire form of dry run and confirmation for the session
+  principal (D-6) and the whole-article document grammar (P-1) are proposals awaiting the owner.
+  Not breaking: nothing has been released and v1 is not frozen before v0.5.0 (D-068); the new
+  members are compatible additions (`API_SPECIFICATION.md` §3.1).
 - Media storage and purge safeguards (SEC-P5; spec card v0.2-2, issue #33), pending the owner's
   code-owner approval; the owner decided the open points O-1…O-9 on 2026-12-11 (D-085):
   new `openapi/media-policy.json` (per-type upload byte limits and decoded bounds, processing and
