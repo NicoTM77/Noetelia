@@ -56,7 +56,7 @@ Graph default requests bounded neighborhoods: selected node, default depth 1–2
 
 Conform to WCAG 2.2 AA throughout web UI. **[Approved, D-067]** Requirements include complete keyboard operation, visible focus, logical focus order, semantic headings/landmarks, labeled controls, accessible validation and status announcements, sufficient contrast, zoom/reflow, and non-color-only encoding. Graph and complex exercises require equivalent structured alternatives; media follows D-016 alt-text requirements. Run automated axe checks in CI and manual keyboard/screen-reader audit in the 0.8 milestone. **[Approved, D-028, D-046, D-067]**
 
-**[Specified: BR-20]** Theme: Light, Dark and System. System follows the operating system live and needs no script; Light and Dark are stored locally and applied before the first paint by a same-origin blocking script (no flash, no inline code), with a safe fallback to System when storage is unavailable (`SECURITY.md` §4.3.5). Editor colours use the same shared tokens, so a theme change injects no style.
+**[Approved, D-084]** Theme: Light, Dark and System. System follows the operating system live and needs no script; Light and Dark are stored locally and applied before the first paint by a same-origin blocking script (no flash, no inline code), with a safe fallback to System when storage is unavailable (`SECURITY.md` §4.3.5). Editor colours use the same shared tokens, so a theme change injects no style.
 
 Responsive behavior is required for desktop, tablet and phone-sized browsers. **[Approved, NFR-UX-001]** **[Proposed]** Specific breakpoints, minimum target sizes and layout thresholds; these must be selected without weakening WCAG conformance.
 

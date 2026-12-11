@@ -1,7 +1,8 @@
 # Browser-security evidence: CodeMirror, KaTeX, theme bootstrap and outbound requests under an enforced CSP
 
 > **Status:** Research note and evidence for the specification in
-> [`../SECURITY.md`](../SECURITY.md) §4.3 (SEC-P4, BR-20). Not a decision itself.
+> [`../SECURITY.md`](../SECURITY.md) §4.3 (SEC-P4, BR-20). Not a decision itself; the owner adopted
+> §4.3 in D-084 (the matrix and the link-check minimum policy with conditions).
 >
 > **Date:** 2026-12-11 · **Card:** v0.2-1 (issue #32) · **Code:**
 > [`packages/browser-security`](../../packages/browser-security/) · **Hand-off:** card v0.2-11
@@ -124,4 +125,4 @@ See `SECURITY.md` §4.3.7. In short: serve the document with `documentHeaders({ 
 videoFrameOrigins })`, replace the Vite placeholder per response, mount CodeMirror in the light DOM with
 `EditorView.cspNonce`, use `katex.render` and the renderer rules, keep `assetsInlineLimit: 0`, run the
 four evidence specs against the real UI in the three engines with the same strict assertions and the
-negative controls, and do the tier-2 manual smoke on real Safari.
+negative controls, and do the manual smoke before each minor release on real Safari (macOS, iOS/iPadOS; Chrome on Android only if Android is promised), and own the fail-closed production `publicOrigin` handling (D-084).
