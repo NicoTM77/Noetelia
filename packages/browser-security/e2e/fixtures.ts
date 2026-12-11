@@ -61,8 +61,13 @@ export const test = base.extend<{ evidence: Evidence }>({
     page.on('requestfailed', (request) => failedRequests.push(request.url()));
     await page.addInitScript(RECORDER);
     await use({
+      // `securitypolicyviolation` events (and the postMessage relay of frames) are queued tasks:
+      // let them run before the list is read, so a read right after a script cannot miss one
       violations: () =>
-        page.evaluate(() => (window as unknown as { __violations: Violation[] }).__violations),
+        page.evaluate(async () => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return (window as unknown as { __violations: Violation[] }).__violations;
+        }),
       pageErrors,
       consoleErrors,
       requests,

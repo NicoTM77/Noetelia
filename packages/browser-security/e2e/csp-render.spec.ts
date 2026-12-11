@@ -337,8 +337,12 @@ test.describe('hostile content renders inert', () => {
         'x^2 + \\frac{a}{b}',
       );
     });
-    const directives = (await evidence.violations()).map((v) => v.directive);
-    expect(directives.some((d) => d.startsWith('style-src'))).toBe(true);
+    // violation events are queued tasks: wait for them instead of reading right after the script
+    await expect
+      .poll(async () =>
+        (await evidence.violations()).some((v) => v.directive.startsWith('style-src')),
+      )
+      .toBe(true);
     const strut = await computed(page, '#preview > div:last-child .katex-html .katex-strut', [
       'height',
     ]);
