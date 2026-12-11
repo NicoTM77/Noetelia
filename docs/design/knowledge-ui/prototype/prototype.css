@@ -1901,3 +1901,8 @@ dialog.drawer--start {
 .page__head + .meta {
   margin-block-end: var(--nt-space-4);
 }
+
+/* WCAG 2.4.11: the sticky top bar must not cover a focused element or an anchor target. */
+html {
+  scroll-padding-block-start: calc(var(--nt-layout-topbar) + var(--nt-space-3));
+}

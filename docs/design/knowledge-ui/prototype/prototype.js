@@ -122,6 +122,12 @@
         var isOpen = rl.getAttribute('data-' + which) === 'open';
         rl.setAttribute('data-' + which, isOpen ? 'closed' : 'open');
         btn.setAttribute('aria-expanded', String(!isOpen));
+        // Below 90rem the reading column keeps its measure: one side pane at a time.
+        var other = which === 'outline' ? 'context' : 'outline';
+        if (!isOpen && !window.matchMedia('(min-width: 90rem)').matches) {
+          rl.setAttribute('data-' + other, 'closed');
+          document.querySelector('[data-pane-toggle=' + other + ']').setAttribute('aria-expanded', 'false');
+        }
       } else if (which === 'editor-outline') {
         var grid = document.getElementById('editor-grid');
         var gOpen = grid.getAttribute('data-outline') === 'open';
