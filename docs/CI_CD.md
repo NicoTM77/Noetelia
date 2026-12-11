@@ -200,6 +200,35 @@ version in GHCR and re-run); it is never attested with an unrelated build.
 `VERSION`, `REVISION`, `CREATED` and `SOURCE_DATE_EPOCH` feed the OCI labels and the reproducible
 timestamps; the lockfile is frozen and the base image is digest-pinned (D-058).
 
+**Runtime image hardening (`Dockerfile`, `runtime` stage; v0.2 hardening task `t_13f42d93`).** The
+final stage differs from the digest-pinned base image (`node:<version>-slim`) in two ways, both
+reproducible from the repository alone:
+
+1. **npm and npx are not shipped.** The application starts with `node dist/main.js`; the owner CLI
+   wrapper (`noetelia`, D-036) and the health check call `node` too. The npm bundled in the base
+   image carries its own copies of `tar`, `undici`, `brace-expansion`, `glob`, `minimatch` and others
+   (under `/usr/local/lib/node_modules/npm`), which accounted for most fixable findings of the
+   `0.1.0` image and are not application dependencies. They are removed in the `runtime` stage;
+   `pnpm` exists in the `build` stage only. Limit: the base image's layers still contain the files,
+   only the final filesystem (which Grype and Syft scan) does not.
+2. **Debian security updates the base image does not have yet** are applied with `apt-get upgrade`
+   against a **fixed** `snapshot.debian.org` timestamp (`ARG DEBIAN_SNAPSHOT`, `trixie`,
+   `trixie-updates`, `trixie-security`), not against the live archive: the same timestamp always
+   produces the same package set, and the apt lists and caches are removed again. The official Node
+   image is rebuilt only every few days, so security fixes (for example glibc) can be missing for
+   a while; raise `DEBIAN_SNAPSHOT` to the newest snapshot when a scan shows a fix that the base
+   lacks, and drop the step when a refreshed base contains it.
+
+**Updating the base image and the Debian snapshot** (by hand until the bot configuration of D-058
+exists). Choose the newest supported `node:<26.x.y>-slim`, resolve its **multi-architecture index**
+digest (`docker buildx imagetools inspect`), and change together: the `FROM` line (tag and digest),
+the two `org.opencontainers.image.base.*` labels, `.node-version`, the `engines.node` lower bound
+of the root `package.json` and the Node version in `CONTRIBUTING.md`. Then confirm in the PR's
+scan that no fixable finding remains that a newer base or snapshot would clear. Debian findings
+that the Debian security tracker marks `no-dsa`/`wont-fix` (Grype state `wont-fix`) or unfixed
+cannot be removed by an update; they stay visible in code scanning (`unfixed` findings never block,
+D-058) and are removed only by a different base-image architecture, which needs an owner decision.
+
 **Recommended additional required checks (owner action, D-005).** `image.yml` reports
 `Image build and smoke test (amd64)`, `Image build and smoke test (arm64)` and `Release dry run`
 on every PR (the architecture checks now include the vulnerability scan; `Image scan results (code
@@ -286,7 +315,8 @@ event `push` on `refs/heads/main` (decided in the `prepare` job, not by an input
 milestone and opening the `main` → `develop` back-merge PR (D-079: created by the agent GitHub App).
 **Base-image updates:** no bot configuration for the digest-pinned base image exists yet (D-058
 says bot PRs); the `Dockerfile` base `FROM` digest and its `org.opencontainers.image.base.*`
-labels must be updated together by hand until it does. The publication path for `main` itself (tags
+labels must be updated together by hand until it does (procedure: §2.2 "Updating the base image
+and the Debian snapshot"). The publication path for `main` itself (tags
 `X.Y.Z`/`latest`, GitHub Release creation) can only run for the real release (v0.1.0); everything
 before and including the smoke tests and the `:dev` publication steps it shares was exercised (below).
 

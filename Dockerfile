@@ -14,7 +14,7 @@
 # together (bot PR flow). The tag is kept for readability and update tooling; the digest is
 # authoritative.
 
-FROM node:26.12.1-slim@sha256:94816674c62774da0d099a947bf4613b9e1972a2733abd0d0cd80e795f8411d0 AS base
+FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 
 FROM base AS build
 ARG PNPM_VERSION=12.26.0
@@ -36,6 +36,26 @@ RUN pnpm --filter @noetelia/server build \
  && pnpm --filter @noetelia/server deploy --prod --legacy /out
 
 FROM base AS runtime
+# Runtime hardening of the base image (docs/CI_CD.md §2.2 "Runtime image hardening"):
+#  1. Debian security updates newer than the base image's own snapshot are applied from a FIXED
+#     snapshot.debian.org timestamp, so the result is reproducible: the same DEBIAN_SNAPSHOT always
+#     yields the same packages. Raise it when a fix is needed that the base image lacks (the
+#     official Node image is rebuilt only every few days); drop it when the base catches up.
+#  2. npm and npx are removed: the application starts with `node` only, and the npm bundled in the
+#     base image carries its own copies of tar, undici, brace-expansion, glob and minimatch whose
+#     findings are not part of the application. pnpm is used in the build stage only.
+ARG DEBIAN_SNAPSHOT=20261211T000000Z
+RUN set -eux; \
+    export DEBIAN_FRONTEND=noninteractive; \
+    { \
+      printf 'Types: deb\nURIs: http://snapshot.debian.org/archive/debian/%s\nSuites: trixie trixie-updates\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n\n' "$DEBIAN_SNAPSHOT"; \
+      printf 'Types: deb\nURIs: http://snapshot.debian.org/archive/debian-security/%s\nSuites: trixie-security\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.pgp\n' "$DEBIAN_SNAPSHOT"; \
+    } > /tmp/snapshot.sources; \
+    apt_opts='-o Dir::Etc::SourceParts=/dev/null -o Dir::Etc::SourceList=/tmp/snapshot.sources -o Acquire::Check-Valid-Until=false -o Acquire::Retries=5'; \
+    apt-get $apt_opts update; \
+    apt-get $apt_opts --yes --no-install-recommends upgrade; \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb /tmp/snapshot.sources; \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000
@@ -62,8 +82,8 @@ LABEL org.opencontainers.image.title="Noetelia" \
       org.opencontainers.image.documentation="https://github.com/NicoTM77/Noetelia/blob/main/docs/DEPLOYMENT.md" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.vendor="Noetelia" \
-      org.opencontainers.image.base.name="docker.io/library/node:26.12.1-slim" \
-      org.opencontainers.image.base.digest="sha256:94816674c62774da0d099a947bf4613b9e1972a2733abd0d0cd80e795f8411d0" \
+      org.opencontainers.image.base.name="docker.io/library/node:26.15.0-slim" \
+      org.opencontainers.image.base.digest="sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}" \
       org.opencontainers.image.created="${CREATED}"
