@@ -101,14 +101,63 @@
     "processing_slots": 1
   },
   "storage": { "free_space_reserve_bytes": 1073741824 },
+  "copy_model": {
+    "option": "A",
+    "identity": "one-copy-per-upload",
+    "sharing": "none",
+    "deduplication": false,
+    "adoption": false,
+    "id_reuse": false,
+    "returns_existing_id": false,
+    "decision": "D-085"
+  },
+  "collection": {
+    "actuator": "host-cli",
+    "command": "noetelia media gc",
+    "dry_run": true,
+    "dry_run_reports": ["count", "bytes"],
+    "minimum_age_seconds": 604800,
+    "schedule": { "supported": "later", "opt_in": true, "default": "off" },
+    "agents_and_devices_may_trigger": false,
+    "decision": "D-085"
+  },
+  "purge": {
+    "logical_withdrawal": "immediately-when-no-retained-reference-remains",
+    "physical_removal": "next-owner-triggered-collection-after-grace",
+    "expedite": false,
+    "confirmation_discloses": ["withdrawn_at", "earliest_unlink_at", "backup_retention"],
+    "backup_retention_up_to_months": 6,
+    "restore_of_pre_purge_backup_may_resurrect": true,
+    "decision": "D-085"
+  },
+  "export": { "private_source_copies_excluded": true, "unstripped_av_metadata_warning": "required-including-on-export" },
+  "endpoint_acceptance": {
+    "numeric_limits_status": "adjustable-starting-defaults",
+    "conditions": [
+      "reference-hardware-bounds-verified",
+      "reservation-holds-under-concurrent-uploads",
+      "missing-content-length-handled",
+      "generated-renditions-counted"
+    ],
+    "decision": "D-085"
+  },
+  "retry_policy": {
+    "initiator": "user",
+    "automatic_replay": false,
+    "idempotency_recorded_outcomes": "2xx-only",
+    "key_reusable_after_failure": true,
+    "replay_returns_recorded_copy_id": true,
+    "upload_without_replay_creates_new_copy": true,
+    "decision": "D-085"
+  },
   "states": ["pending", "live", "withdrawn", "retiring"],
   "transitions": [
     { "from": "none", "to": "pending", "by": "upload", "guard": "fresh server-minted id; the row is committed before any byte is written" },
-    { "from": "pending", "to": "live", "by": "upload", "guard": "state = pending and expires_at > database clock and no other live row with the same content hash" },
+    { "from": "pending", "to": "live", "by": "upload", "guard": "state = pending and expires_at > database clock; conditional on the uploader's own row only, with no lookup of other copies (D-085)" },
     { "from": "pending", "to": "retiring", "by": "upload|recovery", "guard": "state = pending (own row on failure; any row past expires_at + sweep margin)" },
     { "from": "live", "to": "withdrawn", "by": "purge", "guard": "state = live and no reference row remains after the purged revisions' references are deleted" },
     { "from": "live", "to": "retiring", "by": "gc", "guard": "state = live and unreferenced_since <= database clock - grace and no reference row" },
-    { "from": "withdrawn", "to": "retiring", "by": "gc", "guard": "state = withdrawn and withdrawn_at <= database clock - grace (or the owner chose immediate removal)" },
+    { "from": "withdrawn", "to": "retiring", "by": "gc", "guard": "state = withdrawn and withdrawn_at <= database clock - grace; run by the owner-triggered collection only, there is no expedited disposition (D-085)" },
     { "from": "retiring", "to": "deleted", "by": "gc|upload|recovery", "guard": "claim token matches after the claimed id's files are unlinked; a claim whose lease expired is re-claimed with a new token" }
   ],
   "audit": {
@@ -122,7 +171,6 @@
     "metadata_keys": [
       "media_type",
       "byte_size",
-      "deduplicated",
       "reason",
       "limit",
       "count",
@@ -152,23 +200,23 @@
     "attachment_types": { "Content-Disposition": "attachment; filename=\"media-<id>\"" }
   },
   "outcomes": [
-    { "id": "upload-over-byte-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "limit": "bytes" },
-    { "id": "upload-over-decoded-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "limit": "decoded" },
-    { "id": "upload-over-processing-budget", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "limit": "processing_budget" },
-    { "id": "upload-type-not-allowed", "operation": "media.upload", "status": 415, "code": "unsupported_media_type", "retryable": false },
-    { "id": "upload-content-mismatch", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "item": "invalid_format" },
-    { "id": "upload-empty-body", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "item": "required" },
-    { "id": "upload-stalled", "operation": "media.upload", "status": 408, "code": "upload_timeout", "retryable": true },
-    { "id": "upload-expired-before-publication", "operation": "media.upload", "status": 409, "code": "upload_expired", "retryable": true },
-    { "id": "upload-slots-exhausted", "operation": "media.upload", "status": 429, "code": "rate_limited", "retryable": true },
-    { "id": "upload-storage-low", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true },
-    { "id": "upload-scanner-unavailable", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true },
-    { "id": "reference-unknown-id", "operation": "content.write", "status": 400, "code": "invalid_request", "retryable": false, "item": "invalid_reference" },
-    { "id": "reference-not-published", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "reason": "not_published" },
-    { "id": "reference-retired", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "reason": "retired" },
-    { "id": "reference-file-missing", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "reason": "file_missing" },
-    { "id": "read-not-visible", "operation": "media.read", "status": 404, "code": "not_found", "retryable": false },
-    { "id": "read-file-missing", "operation": "media.read", "status": 500, "code": "media_file_missing", "retryable": false },
-    { "id": "read-not-modified", "operation": "media.read", "status": 304, "retryable": false }
+    { "id": "upload-over-byte-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "bytes" },
+    { "id": "upload-over-decoded-limit", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "decoded" },
+    { "id": "upload-over-processing-budget", "operation": "media.upload", "status": 413, "code": "payload_too_large", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "limit": "processing_budget" },
+    { "id": "upload-type-not-allowed", "operation": "media.upload", "status": 415, "code": "unsupported_media_type", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded" },
+    { "id": "upload-content-mismatch", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "item": "invalid_format" },
+    { "id": "upload-empty-body", "operation": "media.upload", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_recorded", "item": "required" },
+    { "id": "upload-stalled", "operation": "media.upload", "status": 408, "code": "upload_timeout", "retryable": true, "retry_how": "new_upload", "idempotency": "not_recorded" },
+    { "id": "upload-expired-before-publication", "operation": "media.upload", "status": 409, "code": "upload_expired", "retryable": true, "retry_how": "new_upload", "idempotency": "not_recorded" },
+    { "id": "upload-slots-exhausted", "operation": "media.upload", "status": 429, "code": "rate_limited", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "upload-storage-low", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "upload-scanner-unavailable", "operation": "media.upload", "status": 503, "code": "unavailable", "retryable": true, "retry_how": "same_request", "idempotency": "not_recorded" },
+    { "id": "reference-unknown-id", "operation": "content.write", "status": 400, "code": "invalid_request", "retryable": false, "retry_how": "change_request", "idempotency": "not_applicable", "item": "invalid_reference" },
+    { "id": "reference-not-published", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "new_reference", "idempotency": "not_applicable", "reason": "not_published" },
+    { "id": "reference-retired", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "new_reference", "idempotency": "not_applicable", "reason": "retired" },
+    { "id": "reference-file-missing", "operation": "content.write", "status": 409, "code": "attachment_unavailable", "retryable": false, "retry_how": "operator_action", "idempotency": "not_applicable", "reason": "file_missing" },
+    { "id": "read-not-visible", "operation": "media.read", "status": 404, "code": "not_found", "retryable": false, "retry_how": "none", "idempotency": "not_applicable" },
+    { "id": "read-file-missing", "operation": "media.read", "status": 500, "code": "media_file_missing", "retryable": false, "retry_how": "operator_action", "idempotency": "not_applicable" },
+    { "id": "read-not-modified", "operation": "media.read", "status": 304, "retryable": false, "retry_how": "none", "idempotency": "not_applicable" }
   ]
 }

@@ -253,7 +253,7 @@
     {
       "id": "media-attachment-unavailable",
       "refs": ["D-016", "docs/MEDIA_STORAGE.md §7"],
-      "description": "A content write references a media copy that was claimed for collection between the client's read and the commit: 409, not retryable unchanged, with the unusable media and the reason.",
+      "description": "A content write references a media copy that was claimed for collection between the client's read and the commit: 409, not retryable unchanged: the user uploads again and the write must reference the new ID. The body lists the unusable media and the reason.",
       "evaluation": "schema",
       "valid": true,
       "response": {
@@ -274,12 +274,12 @@
     {
       "id": "media-upload-expired",
       "refs": ["D-016", "docs/MEDIA_STORAGE.md §4.3"],
-      "description": "The pending upload expired before publication: 409, retryable by repeating the whole upload.",
+      "description": "The pending upload expired before publication: 409, retryable only as a new, user-initiated upload (a new copy ID). No Retry-After is sent, because the client must not replay the upload automatically; the failure is not recorded for Idempotency-Key.",
       "evaluation": "schema",
       "valid": true,
       "response": {
         "status": 409,
-        "headers": { "Content-Type": "application/problem+json", "Retry-After": "0" },
+        "headers": { "Content-Type": "application/problem+json" },
         "body": {
           "type": "urn:noetelia:error:upload_expired",
           "title": "The upload expired before it was published; upload again.",
@@ -287,7 +287,6 @@
           "category": "conflict",
           "code": "upload_expired",
           "retryable": true,
-          "retry_after_seconds": 0,
           "request_id": "req_ue409abcde"
         }
       }
@@ -295,7 +294,7 @@
     {
       "id": "media-upload-timeout",
       "refs": ["D-016", "API4:2023", "docs/MEDIA_STORAGE.md §2.3"],
-      "description": "The body stalled past the idle timeout or the request deadline: 408, the connection is closed, the whole upload may be repeated.",
+      "description": "The body stalled past the idle timeout or the request deadline: 408, the connection is closed. Retryable only as a new, user-initiated upload; no Retry-After is sent and the client must not replay it automatically.",
       "evaluation": "schema",
       "valid": true,
       "response": {

@@ -1351,3 +1351,47 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Ownership:** card v0.2-11 owns fail-closed handling of the production `publicOrigin`.
 - **Does not waive:** independent review, exact-head CI or the owner's GitHub code-owner approval of the owner-gated PR. A CSP reporting endpoint and Trusted Types remain unspecified.
 - **Affects:** BR-20, SEC-P4, D-041, D-078, D-079, D-083, `SECURITY.md` §4.3/§9, `CI_CD.md`, `TESTING_STRATEGY.md` §7, `UX_REQUIREMENTS.md` §5, `DEPLOYMENT.md` §5.
+
+### D-085 · 2026-12-11 · Media storage and purge safeguards: owner decisions O-1…O-9 (SEC-P5, BR-20)
+
+- **Decision:** on the specification card v0.2-2 (Kanban `t_82833b50`, issue #33, PR #46; the
+  approval is recorded on the card) the owner decided the nine open points of
+  `MEDIA_STORAGE.md` §11:
+  - **O-1 (collection):** seven days is the **default minimum age** for collection. Collection is
+    run by an **owner-triggered host CLI** (`noetelia media gc`) with a **dry run** that reports
+    counts and reclaimable bytes. A **schedule** is a later addition, **opt-in and off by
+    default**. This resolves the wording of D-016 ("on owner trigger") and D-073 ("deleted after a
+    7-day grace period"): age makes a copy eligible, the owner's trigger removes it.
+  - **O-2 (purge, security):** **no expedite in v0.2.** A copy with no retained reference is
+    withdrawn immediately at purge and physically unlinked at the next owner-triggered collection
+    after the grace period. The purge confirmation discloses both times.
+  - **O-3 (copies):** **Option A, separate copies:** no adoption or deduplication in v0.2; every
+    upload has its own never-reused copy ID and files. The invariants, examples, vectors, tests and
+    documents are reconciled accordingly.
+  - **O-4 (REST):** the proposed additions are approved (`attachment_unavailable`,
+    `upload_expired`, `upload_timeout` with 408 in `transient`, `media_file_missing`; members
+    `attachments` and `limit`), with **per-outcome idempotency and retry behaviour**. A retry is
+    **user-initiated**; a client does not replay these requests blindly or automatically.
+  - **O-5 (visibility):** private source copies are **excluded from export**. The designation API
+    for non-PDF private source copies is **deferred to the media endpoint card** (v0.2-7).
+  - **O-6 (backups):** backup retention is kept. Purged media can remain in backups **up to six
+    months** and can come back if a backup taken before the purge is restored; this is disclosed.
+    The restore procedure is **deferred to the backup card** (BR-02 remainder).
+  - **O-7 (sync):** sync clients must **drop withdrawn media IDs at the logical purge**; a copy that
+    is still referenced gets **no tombstone**. The wire format is **deferred to the sync contract**
+    (BR-18).
+  - **O-8 (AV metadata):** unstripped MP4/M4A metadata is **accepted for v0.2**, with a **visible
+    warning, including on export**.
+  - **O-9 (numeric defaults, security):** the §2 numeric limits are approved as **adjustable
+    starting defaults**. **Endpoint acceptance** must verify the reference-hardware bounds and that
+    reservation holds under concurrent uploads, a missing `Content-Length` and generated
+    renditions (SEC-P5).
+- **Does not waive:** independent review, exact-head CI or the owner's GitHub code-owner approval
+  of the owner-gated PR (`spec/**`, SEC-P5); the specification is not final until that approval.
+  Defers, without deciding: the non-PDF private-copy designation API (v0.2-7), the media
+  tombstone wire form (sync contract), the restore procedure after a pre-purge backup (backup
+  card) and the purge confirmation wording (v0.2-9).
+- **Affects:** BR-20, BR-02 (remainder), SEC-P5, D-016, D-044, D-053, D-073, D-076, D-077, D-079,
+  D-080, `MEDIA_STORAGE.md`, `SECURITY.md` §5/§7/§9, `DATA_MODEL.md` §2, `API_SPECIFICATION.md`
+  §8/§9, `DEPLOYMENT.md` §3/§7, `KNOWLEDGE_MAINTENANCE.md` §5, `spec/openapi/media-policy.json`,
+  `spec/vectors/media/lifecycle.json`.

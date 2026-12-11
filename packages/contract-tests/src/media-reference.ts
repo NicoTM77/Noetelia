@@ -50,12 +50,12 @@ export interface World {
 
 export type Variant =
   | 'spec'
-  /** Mutant: hash-addressed single file shared by all same-hash records, cleanup unlinks by hash. */
+  /** Mutant: hash-addressed single file shared by all same-hash records (Option B, rejected). */
   | 'hash-addressed'
+  /** Mutant: a cleaner unlinks every file of the claimed copy's hash, not only its own copy's. */
+  | 'unlink-by-hash'
   /** Mutant: publication does not check the pending expiry. */
   | 'publish-ignores-expiry'
-  /** Mutant: adoption trusts the lookup and does not condition on the copy still being live. */
-  | 'adopt-unchecked'
   /** Mutant: reference writers do not touch the media row; the claim relies on a stale unreferenced mark. */
   | 'ref-no-touch';
 
@@ -75,7 +75,6 @@ export interface Actor {
   /** Working variables. */
   id: number;
   token: number;
-  candidate: number;
   result: string;
 }
 
@@ -95,7 +94,6 @@ export function newActor(
     jumps: options.jumps ?? [],
     id: 0,
     token: 0,
-    candidate: 0,
     result: '',
   };
 }
@@ -186,7 +184,17 @@ function cleanupStep(world: World, actor: Actor, variant: Variant, firstPc: numb
     case 1: {
       if (row !== undefined && row.state !== 'retiring')
         violation(world, `unlink of ${String(actor.id)} in state ${row.state}`);
-      if (row?.hash != null) removeFile(world, objectPath(variant, row.hash, row.id));
+      // A stale claimant (its lease lost, the row already deleted by recovery) still names the
+      // files by the id and hash it claimed, never by looking anything up again.
+      const hash = row?.hash ?? (actor.hash === '' ? null : actor.hash);
+      if (hash !== null) {
+        if (variant === 'unlink-by-hash') {
+          // Mutant: every file of the hash goes, whichever copy owns it.
+          world.files = world.files.filter((file) => !file.startsWith(`objects/${hash}`));
+        } else {
+          removeFile(world, objectPath(variant, hash, actor.id));
+        }
+      }
       actor.pc += 1;
       return;
     }
@@ -211,6 +219,7 @@ function claim(world: World, row: Row, actor: Actor, timings: Timings): void {
   row.unrefSince = null;
   actor.id = row.id;
   actor.token = row.claimToken;
+  actor.hash = row.hash ?? '';
 }
 
 // ------------------------------------------------------------------------------------ actors
@@ -260,37 +269,8 @@ function stepUploader(world: World, actor: Actor, variant: Variant, timings: Tim
       return;
     }
     case 4: {
-      // Look up a live copy with the same hash (read only).
-      const existing = world.rows.find(
-        (row) => row.id !== actor.id && row.state === 'live' && row.hash === actor.hash,
-      );
-      if (existing === undefined) {
-        actor.pc = 6;
-      } else {
-        actor.candidate = existing.id;
-        actor.pc = 5;
-      }
-      return;
-    }
-    case 5: {
-      // Adopt: conditional update that also restarts the unreferenced clock.
-      const candidate = rowOf(world, actor.candidate);
-      const adoptable =
-        variant === 'adopt-unchecked'
-          ? candidate !== undefined
-          : candidate?.state === 'live' && candidate.hash === actor.hash;
-      if (candidate !== undefined && adoptable) {
-        if (candidate.state !== 'live') violation(world, `adopted a ${candidate.state} copy`);
-        if (candidate.unrefSince !== null) candidate.unrefSince = world.now;
-        actor.result = `adopted:${String(candidate.id)}`;
-        actor.pc = 12;
-      } else {
-        actor.pc = 4;
-      }
-      return;
-    }
-    case 6: {
-      // Publish: one conditional update; the partial unique index forbids a second live copy per hash.
+      // Publish: one conditional update on the own row. There is no lookup of other copies and no
+      // sharing (Option A, D-085): identical bytes in another copy neither block nor change it.
       if (self?.state !== 'pending') {
         actor.result = 'upload_expired';
         actor.pc = 12;
@@ -303,15 +283,6 @@ function stepUploader(world: World, actor: Actor, variant: Variant, timings: Tim
       }
       if (world.now >= self.expiresAt)
         violation(world, `expired upload ${String(self.id)} published`);
-      const clash =
-        variant !== 'hash-addressed' &&
-        world.rows.some(
-          (row) => row.id !== self.id && row.state === 'live' && row.hash === actor.hash,
-        );
-      if (clash) {
-        actor.pc = 4;
-        return;
-      }
       self.state = 'live';
       self.unrefSince = world.now;
       actor.result = `published:${String(self.id)}`;
@@ -404,6 +375,7 @@ function stepRecovery(world: World, actor: Actor, variant: Variant, timings: Tim
     stale.claimExpiresAt = world.now + timings.claimLease;
     actor.id = stale.id;
     actor.token = stale.claimToken;
+    actor.hash = stale.hash ?? '';
     actor.result = `claimed:${String(stale.id)}`;
     actor.pc = 1;
     return;
@@ -446,14 +418,20 @@ export function stepActor(world: World, actor: Actor, variant: Variant, timings:
 /** Safety properties that must hold after every single step. */
 export function safetyViolations(world: World, variant: Variant): string[] {
   const found = [...world.violations];
-  const liveHashes = new Set<string>();
+  // I6 (Option A): every copy owns its own file, identical bytes or not; no path is shared.
+  const owners = new Map<string, number>();
+  for (const row of world.rows) {
+    if (row.hash === null || row.state === 'pending' || row.state === 'retiring') continue;
+    const path = objectPath(variant, row.hash, row.id);
+    const other = owners.get(path);
+    if (other !== undefined)
+      found.push(`copies ${String(other)} and ${String(row.id)} share a file`);
+    owners.set(path, row.id);
+  }
   for (const row of world.rows) {
     if (row.state === 'live' && row.hash !== null) {
       if (!world.files.includes(objectPath(variant, row.hash, row.id)))
         found.push(`live copy ${String(row.id)} has lost its bytes`);
-      if (variant !== 'hash-addressed' && liveHashes.has(row.hash))
-        found.push(`two live copies share hash ${row.hash}`);
-      liveHashes.add(row.hash);
       if (world.refs.includes(row.id) && row.unrefSince !== null)
         found.push(`referenced copy ${String(row.id)} is marked unreferenced`);
     }

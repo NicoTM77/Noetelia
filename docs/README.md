@@ -87,11 +87,8 @@ Each topic has exactly one owning document; others cross-reference it instead of
 | [MOBILE_INTEGRATION_REQUIREMENTS.md](MOBILE_INTEGRATION_REQUIREMENTS.md) | Contract index and deliverables for the external mobile project | Draft |
 | [OFFLINE_SYNC_PROTOCOL.md](OFFLINE_SYNC_PROTOCOL.md) | Synchronization protocol | Draft for baseline review |
 | [UX_REQUIREMENTS.md](UX_REQUIREMENTS.md) | Web UX, dashboard, accessibility, responsive design | Draft for baseline review |
-<<<<<<< HEAD
-| [MEDIA_STORAGE.md](MEDIA_STORAGE.md) | Media upload bounds and type policy, stored-copy lifecycle, references, collection vs purge, private serving, media audit and outcomes | Draft — owner approval required (card v0.2-2) |
-=======
+| [MEDIA_STORAGE.md](MEDIA_STORAGE.md) | Media upload bounds and type policy, stored-copy lifecycle, references, collection vs purge, private serving, media audit and outcomes | Draft — owner decisions O-1…O-9 recorded (D-085); code-owner approval of the PR pending (card v0.2-2) |
 | [design/knowledge-ui/README.md](design/knowledge-ui/README.md) | v0.2.0 knowledge UI design: shell, screens and states, keyboard, Light/Dark/System theme and tokens, contrast checks; [data needs](design/knowledge-ui/DATA_NEEDS.md) for the REST contract | Draft for review (card v0.2-3) |
->>>>>>> origin/develop
 | [SECURITY.md](SECURITY.md) | Threat model, authN/authZ, security controls | Draft for baseline review |
 | [DEPLOYMENT.md](DEPLOYMENT.md) | Containers, Compose, configuration, backup/restore, upgrades | Draft for baseline review |
 | [TESTING_STRATEGY.md](TESTING_STRATEGY.md) | Test pyramid, frameworks, test vectors, quality gates | Draft for baseline review |

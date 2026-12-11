@@ -43,7 +43,8 @@ Planning owners: [`API_SPECIFICATION.md`](../docs/API_SPECIFICATION.md),
   `schemas/media/` (policy and vector schemas) and `vectors/media/lifecycle.json` (race and crash
   schedules), owned by [`MEDIA_STORAGE.md`](../docs/MEDIA_STORAGE.md). Executed by
   `packages/contract-tests/src/media-contract.test.ts` against the reference model
-  `media-reference.ts`. Pending owner approval of the specification PR.
+  `media-reference.ts`. The owner decided the open points O-1…O-9 on 2026-12-11 (D-085); the
+  specification PR still needs the owner's code-owner approval.
 
 ## Licence
 
