@@ -35,7 +35,7 @@ The repository is a pnpm workspace (D-040): `apps/server` (Fastify), `apps/web` 
 
 **Prerequisites:** Node.js 26 LTS (version in [`.node-version`](.node-version); enforced by `engines` and `engineStrict: true` in `pnpm-workspace.yaml`) and pnpm 12.26.0 (pinned by `packageManager` in the root `package.json`). Node 26 does not bundle Corepack, so install pnpm yourself, for example `npm install -g pnpm@12.26.0`.
 
-Commands, run from the repository root (verified on a clean clone with Node 26.12.1 and pnpm 12.26.0):
+Commands, run from the repository root (verified on a clean clone with Node 26.15.0 and pnpm 12.26.0):
 
 | Command                               | Purpose                                                                                    |
 | ------------------------------------- | ------------------------------------------------------------------------------------------ |
