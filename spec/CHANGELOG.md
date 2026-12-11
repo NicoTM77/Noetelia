@@ -23,7 +23,10 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
   operation, target, `If-Match` revision, session and request fingerprint (headers are not part of
   the fingerprint); new item codes
   `confirmation_invalid`, `change_class_not_applicable` and the document-grammar codes (rule
-  namespace `NDG`); section writes return the new article revision (`affected_articles`);
+  namespace `NDG`); section writes return the new article revision (`affected_articles`, each entry with the
+  required `previous_revision`: a client adopts the new token only if it equals its baseline,
+  otherwise it re-reads the article); `X-Delete-Reason` is sized for 500 code points when
+  percent-encoded (6000 octets);
   `trash.purge` answers `200` with a `PurgeResult` (retained-media count, withdrawal and unlink
   times) instead of `204`. The whole-article document grammar (P-1) is a proposal awaiting the
   owner's approval with the PR.

@@ -649,7 +649,7 @@ describe('section writes and the article revision (review H1, UX R1; D-013, P-1)
     expect(refs['maxItems']).toBe(2);
     expect(refs['minItems']).toBe(1);
     const ref = schemaOf('ArticleRevisionRef');
-    expect(ref['required']).toEqual(['article_id', 'revision']);
+    expect(ref['required']).toEqual(['article_id', 'revision', 'previous_revision']);
     for (const name of ['Section', 'TrashItem', 'RestoreResult']) {
       const properties = asRecord(schemaOf(name)['properties'], `${name}.properties`);
       expect([name, JSON.stringify(properties['affected_articles'])]).toEqual([
@@ -1032,6 +1032,120 @@ describe('the owner decisions D-6 and G-1 are recorded as D-086 (review N2)', ()
   it('leaves no stale statement that D-6 or G-1 is open', () => {
     expect(apiSpec).not.toContain('wire form is not specified yet');
     expect(apiSpec).not.toContain('(D-6, open)');
+  });
+});
+
+describe('the article token cannot hide a foreign edit (UX R4)', () => {
+  interface Ref {
+    article_id: string;
+    revision: string;
+    previous_revision: string;
+  }
+
+  /** The adoption rule of API_SPECIFICATION.md §14.3 as a client implements it. */
+  function adopt(baseline: string, ref: Ref): { adopt: boolean; baseline: string } {
+    return ref.previous_revision === baseline
+      ? { adopt: true, baseline: ref.revision }
+      : { adopt: false, baseline };
+  }
+
+  const refsOf = (name: string): Ref[] => (exampleValue(name)['affected_articles'] ?? []) as Ref[];
+
+  it('requires previous_revision on every entry and rejects an entry without it', () => {
+    const validators = createOpenApiValidators(doc);
+    const validate = validators.compile({ $ref: '#/components/schemas/ArticleRevisionRef' });
+    const good = clone(refsOf('SectionCreated')[0]) as unknown as JsonRecord;
+    expect(validate(good)).toBe(true);
+    const without = clone(good);
+    delete without['previous_revision'];
+    expect(validate(without)).toBe(false);
+    expect(String(schemaOf('ArticleRevisionRef')['description'])).toContain(
+      'only if `previous_revision` equals the baseline token',
+    );
+  });
+
+  it('has examples whose previous_revision differs from the revision and chains across writes', () => {
+    for (const name of ['SectionCreated', 'SectionMoved', 'SectionDeleted'])
+      for (const ref of refsOf(name))
+        expect([name, ref.previous_revision === ref.revision]).toEqual([name, false]);
+    const [created] = refsOf('SectionCreated');
+    const moved = refsOf('SectionMoved');
+    const [deleted] = refsOf('SectionDeleted');
+    const movedSource = moved.find((r) => r.article_id === created?.article_id);
+    expect(movedSource?.previous_revision).toBe(created?.revision);
+    expect(deleted?.previous_revision).toBe(movedSource?.revision);
+  });
+
+  it('adopts the token of the own consecutive writes and refuses one that hides a foreign edit', () => {
+    const [created] = refsOf('SectionCreated');
+    const moved = refsOf('SectionMoved').find((r) => r.article_id === created?.article_id);
+    const [deleted] = refsOf('SectionDeleted');
+    if (created === undefined || moved === undefined || deleted === undefined)
+      throw new Error('examples missing');
+    // The P-1 flow: create, move away, delete; every response continues the chain.
+    let baseline = created.previous_revision;
+    for (const ref of [created, moved, deleted]) {
+      const step = adopt(baseline, ref);
+      expect(step.adopt).toBe(true);
+      baseline = step.baseline;
+    }
+    expect(baseline).toBe(deleted.revision);
+    // Another session changed the article first: the response token includes its edit.
+    const foreign = adopt(created.previous_revision, moved);
+    expect(foreign).toEqual({ adopt: false, baseline: created.previous_revision });
+  });
+
+  it('states the adoption rule on the schema, the operations and in §14.3, including replays', () => {
+    for (const key of ['section.create', 'section.update', 'section.delete']) {
+      expect([key, String(operationOf(key)['description']).includes('previous_revision')]).toEqual([
+        key,
+        true,
+      ]);
+    }
+    expect(String(schemaOf('AffectedArticles')['description'])).toContain('previous_revision');
+    expect(apiSpec).toContain('**Adoption rule:**');
+    expect(apiSpec).toContain('**only if `previous_revision` equals the baseline token it holds**');
+    expect(apiSpec).toContain('the client does **not** adopt the token, it re-reads the article');
+    expect(apiSpec).toContain('A replay of an idempotent `section.create`');
+    expect(String(operationOf('section.create')['description'])).toContain('Idempotent-Replayed');
+  });
+});
+
+describe('limits are counted in code points and the delete reason fits when encoded (UX N-2, N-3, N-4)', () => {
+  it('sizes X-Delete-Reason for 500 code points of 4 UTF-8 bytes, percent-encoded', () => {
+    const header = asRecord(componentParameters['DeleteReasonHeader'], 'DeleteReasonHeader');
+    const schema = asRecord(header['schema'], 'schema');
+    expect(schema['maxLength']).toBe(500 * 4 * 3);
+    expect(String(header['description'])).toContain('Unicode code points');
+    expect(apiSpec).toContain('at most 6000 encoded octets');
+    expect(apiSpec).not.toContain('2048 octets');
+    // 500 emoji, UTF-8 encoded and percent-encoded, still fit.
+    const encoded = encodeURIComponent('😀'.repeat(500));
+    expect(encoded.length).toBeLessThanOrEqual(Number(schema['maxLength']));
+    expect(new RegExp(String(schema['pattern']), 'u').test(encoded)).toBe(true);
+  });
+
+  it('counts the TL;DR and heading limits in Unicode code points', () => {
+    expect(
+      String(
+        itemCodes['tldr_too_long'] && asRecord(itemCodes['tldr_too_long'], 't')['description'],
+      ),
+    ).toContain('Unicode code points');
+    expect(String(asRecord(itemCodes['heading_too_long'], 'h')['description'])).toContain(
+      'Unicode code points',
+    );
+    expect(String(schemaOf('DocumentInput')['description'])).toContain('Unicode code points');
+    expect(apiSpec).toContain('at most 4000 characters counted in Unicode code points');
+    expect(apiSpec).toContain('1 to 200 characters counted in Unicode code points');
+  });
+
+  it('explains when a void confirmation is possible although a stale revision answers 412 first', () => {
+    expect(String(asRecord(itemCodes['confirmation_invalid'], 'c')['description'])).toContain(
+      'does not change its revision',
+    );
+    expect(apiSpec).toContain(
+      'a changed revision is `412` before the token is examined, so a `void` is rare',
+    );
   });
 });
 

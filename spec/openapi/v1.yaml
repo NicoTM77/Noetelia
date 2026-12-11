@@ -51,7 +51,9 @@ x-noetelia-item-codes:
   confirmation_invalid:
     status: 409
     description: "The `X-Confirmation-Token` cannot confirm this write. `details.reason`:
-      `expired` (older than 10 minutes), `void` (the target changed since the dry run) or
+      `expired` (older than 10 minutes), `void` (the target's state changed since the dry run in a
+      way that does not change its revision, for instance a new relationship on a claim or a
+      change of a dependent; a changed revision is `412` first) or
       `mismatch` (another operation, target, session or request content than the dry run; the
       response never says which part differs). The client repeats the dry run and shows its result
       again; it never retries the write with the same token."
@@ -76,7 +78,7 @@ x-noetelia-item-codes:
     status: 400
     rule: NDG-E003
     description: "The text before the first heading (the TL;DR, `summary` profile) is longer than 4000
-      characters; located at the TL;DR; `details.max`. Other violations of the summary profile
+      characters (Unicode code points); located at the TL;DR; `details.max`. Other violations of the summary profile
       keep their Markdown code (`profile_violation`)."
   section_ids_mismatch:
     status: 400
@@ -95,7 +97,7 @@ x-noetelia-item-codes:
   heading_too_long:
     status: 400
     rule: NDG-E007
-    description: "The text of a heading is longer than 200 characters (the title limit); located at
+    description: "The text of a heading is longer than 200 characters (Unicode code points; the title limit); located at
       the heading line; `details.max`."
   parent_trashed:
     status: 409
@@ -1475,7 +1477,12 @@ paths:
         superseded) and is refused with `400` item `change_class_not_applicable` at
         `/change_class` (D-051); use `editorial` or `refined`. The write changes the revision of
         the article (API_SPECIFICATION.md §14.3, "Article revisions"); the new article token is in
-        `affected_articles` of the response, so an editor holding the article continues with it.'
+        `affected_articles` of the response, with the revision it replaced
+        (`previous_revision`): an editor holding the article adopts the new token only if
+        `previous_revision` equals its baseline token and otherwise re-reads the article. A replay
+        of an idempotent request (`Idempotent-Replayed: true`) returns the `affected_articles` of
+        the original answer, which may be stale: the client then re-reads the article instead of
+        adopting them.'
       parameters:
         - $ref: "#/components/parameters/ArticleId"
         - $ref: "#/components/parameters/XCsrfToken"
@@ -1589,8 +1596,10 @@ paths:
         (D-013): this operation compares the revision of the section, not the article. Every
         section write nevertheless changes the revision of every affected article (the article of
         the section and, for a move, the destination article too; API_SPECIFICATION.md §14.3,
-        "Article revisions"), and the response lists the new tokens in `affected_articles`, so
-        an editor that holds the article adopts its new token without a re-read. A whole-article
+        "Article revisions"), and the response lists the new tokens in `affected_articles`, each
+        with the revision it replaced (`previous_revision`): an editor that holds the article
+        adopts the new token only if `previous_revision` equals its baseline token, otherwise it
+        re-reads the article (another session changed it in between). A whole-article
         document save compares the article token: after a concurrent section edit it answers a
         true `412`, never overwriting the edit. `dry_run=true` validates and returns warnings, the
         dependents and a confirmation token; a `superseded` write needs that token in
@@ -1674,7 +1683,8 @@ paths:
         unusable token is item `confirmation_invalid`. The write changes the revision of the
         article that lost the section (API_SPECIFICATION.md §14.3, \"Article revisions\"); the
         `TrashItem` of the answer carries it in `affected_articles`, which is the token the editor
-        saves its next document with (P-1: delete the section, then save again)."
+        saves its next document with (P-1: delete the section, then save again) if
+        `previous_revision` equals the baseline token it holds, otherwise it re-reads the article."
       parameters:
         - $ref: "#/components/parameters/SectionId"
         - $ref: "#/components/parameters/DryRun"
@@ -3251,16 +3261,19 @@ components:
       name: X-Delete-Reason
       in: header
       required: false
-      description: "Optional reason recorded with the trash entry (D-053): at most 500 characters,
-        UTF-8 text sent percent-encoded (RFC 3986) because header values carry no raw non-ASCII.
+      description: "Optional reason recorded with the trash entry (D-053): at most 500 characters
+        (Unicode code points), UTF-8 text sent percent-encoded (RFC 3986) because header values carry no raw non-ASCII.
         It is a header, not a query parameter, because a reason may itself contain sensitive text
         (the purge use case of D-053) and must stay out of URLs (ASVS V14.2.1). The encoded value is
-        at most 2048 octets; a value that does not decode to valid UTF-8 or is longer is `400` item
-        `invalid_format` or `too_long` at `/X-Delete-Reason` (location `header`)."
+        at most 6000 octets (500 Unicode code points of at most 4 UTF-8 bytes each, every byte
+        encoded as `%XX`, is 6000 octets, so a CJK or emoji reason of the full length fits; the
+        total request header limit of 16 KiB, API_SPECIFICATION.md §8.5, still applies); a value
+        that does not decode to valid UTF-8 or is longer is `400` item `invalid_format` or
+        `too_long` at `/X-Delete-Reason` (location `header`)."
       schema:
         type: string
         minLength: 1
-        maxLength: 2048
+        maxLength: 6000
         pattern: ^[A-Za-z0-9._~%!$&'()*+,;=:@/-]+$
     Include:
       name: include
@@ -3841,16 +3854,24 @@ components:
       required:
         - article_id
         - revision
+        - previous_revision
       properties:
         article_id:
           $ref: "#/components/schemas/Id"
         revision:
           $ref: "#/components/schemas/RevisionToken"
+        previous_revision:
+          $ref: "#/components/schemas/RevisionToken"
+          description: "The revision of the article immediately before this write, that is the
+            revision this write was applied on top of. It differs from `revision`."
       additionalProperties: false
       description: "An article and its revision token after a write that changed it (the new `ETag` of
-        `article.get`). A client that holds the article in an editor adopts the token of its
-        article from `affected_articles` instead of re-reading it, then saves with that token as
-        `If-Match` (API_SPECIFICATION.md §14.3, \"Article revisions\")."
+        `article.get`), with the revision it replaced. A client that holds the article in an editor
+        adopts `revision` as its baseline `If-Match` **only if `previous_revision` equals the
+        baseline token it holds**; otherwise another write changed the article in between, the
+        client's copy lacks that change, and it must re-read the article (`article.get`) and merge
+        before its next document save, never adopting the token (API_SPECIFICATION.md §14.3,
+        \"Article revisions\")."
     AffectedArticles:
       type: array
       items:
@@ -3861,7 +3882,9 @@ components:
       description: "Response-only member of every write that changes sections: one entry for each article
         whose revision the write changed, at least one and at most two (a move of a section from one
         article to another changes both). Every article whose section set, section order or section
-        content changed is listed, whether or not the caller holds it."
+        content changed is listed, whether or not the caller holds it. Each entry carries the
+        revision it replaced (`previous_revision`), which is what lets a client tell its own
+        change from someone else's before it adopts the new token."
     DependentSummary:
       type: object
       required:
@@ -4307,7 +4330,7 @@ components:
             not a section of this article `invalid_reference`."
       additionalProperties: false
       description: "Whole-article source (proposal P-1). The text before the first heading is the TL;DR
-        (`summary` profile: at most one paragraph, at most 4000 characters, may be empty). A heading is
+        (`summary` profile: at most one paragraph, at most 4000 characters counted in Unicode code points, may be empty). A heading is
         an ATX line `#`…`######` outside fenced code and math blocks (setext headings are not
         headings here; in a section text they are `heading_not_allowed`). Grammar rules, each a named
         located error with `rule` and `span` (API_SPECIFICATION.md §14.3, \"Document grammar\"): the
@@ -6189,6 +6212,7 @@ components:
         affected_articles:
           - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
             revision: r7Kq3
+            previous_revision: r7Kq2
     SectionMoved:
       summary: A section moved to another article changes the revision of both articles
       value:
@@ -6223,8 +6247,10 @@ components:
         affected_articles:
           - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
             revision: r7Kq4
+            previous_revision: r7Kq3
           - article_id: 0193a5c4-7e20-7a3b-8c2d-4f5e6a7b8caa
             revision: t9Lm1
+            previous_revision: t9Lm0
     SectionDeleted:
       summary: A deleted section; affected_articles is the token the next document save uses (P-1)
       value:
@@ -6247,6 +6273,7 @@ components:
         affected_articles:
           - article_id: 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
             revision: r7Kq5
+            previous_revision: r7Kq4
     PurgeImpactExample:
       summary: "The dry-run disclosure of a purge: withdrawn and retained media, grace period (D-085)"
       value:
