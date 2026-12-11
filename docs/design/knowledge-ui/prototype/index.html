@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Library – Noetelia (design prototype)</title>
+    <!-- Blocking, same-origin, no inline code: applies an explicit Light/Dark choice before paint. -->
+    <script src="theme-init.js"></script>
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="prototype.css" />
+    <script src="prototype.js" defer></script>
+  </head>
+  <body>
+    <svg width="0" height="0" class="visually-hidden" aria-hidden="true" focusable="false">
+      <defs>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2H9l2 2.5h7.5a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" /></symbol>
+        <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.5 12.2V5.5a2 2 0 0 1 2-2h6.7l8.3 8.3a2 2 0 0 1 0 2.8l-6.7 6.7a2 2 0 0 1-2.8 0z" /><circle cx="8.5" cy="8.5" r="1.2" /></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4.5h6V7m-8 0 .8 12.5h8.4L17 7M10 11v5m4-5v5" /></symbol>
+        <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5M12 8v4.5l3 2" /></symbol>
+        <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19zM14.5 6l3.5 3.5" /></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4zM12 10v4.5M12 17v.2" /></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5M12 8v.2" /></symbol>
+        <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15" /></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 15v3.5h14V15" /></symbol>
+        <symbol id="i-restore" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 1 2.2 5.1M5 6v5.5h5.5" /></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4" /></symbol>
+      </defs>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="topbar">
+      <div class="topbar__inner">
+        <button class="btn btn--quiet menu-btn" type="button" data-open="dlg-menu" aria-haspopup="dialog">
+          <svg class="icon" aria-hidden="true"><use href="#i-menu" /></svg>
+          Menu
+        </button>
+        <a class="brand" href="#/library"><span class="brand__mark" aria-hidden="true"></span>Noetelia</a>
+
+        <nav class="primary-nav" aria-label="Primary">
+          <ul>
+            <li><a class="nav-link" href="#/library" data-nav="library"><svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>Library</a></li>
+            <li><a class="nav-link" href="#/trash" data-nav="trash"><svg class="icon" aria-hidden="true"><use href="#i-trash" /></svg>Trash</a></li>
+            <li><a class="nav-link" href="#/settings" data-nav="settings">Settings</a></li>
+          </ul>
+        </nav>
+        <span class="topbar__spacer"></span>
+
+        <form class="search-form" role="search" action="#/search" data-search-form>
+          <label for="q-top">Search</label>
+          <span class="search-form__field">
+            <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+            <input id="q-top" name="q" type="search" placeholder="Titles, text, tags" autocomplete="off" aria-keyshortcuts="/" />
+            <kbd aria-hidden="true">/</kbd>
+          </span>
+        </form>
+        <a class="btn btn--quiet search-btn" href="#/search" data-focus-search>
+          <svg class="icon" aria-hidden="true"><use href="#i-search" /></svg>
+          Search
+        </a>
+      </div>
+    </header>
+
+    <div id="announcer" class="visually-hidden" role="status" aria-live="polite"></div>
+
+    <main id="main" tabindex="-1">
+      <!-- ================= LIBRARY ================= -->
+      <section class="page screen" id="screen-library" data-title="Library" hidden aria-labelledby="h-library">
+        <div class="page__head">
+          <h1 id="h-library">Memory</h1>
+          <button class="btn" type="button" data-open="dlg-browse" data-mobile-only aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-folder" /></svg>
+            Browse folders and tags
+          </button>
+          <button class="btn" type="button" data-pane-toggle="left" aria-expanded="true" aria-controls="browse-pane" data-desktop-only>
+            <svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg>
+            <span>Hide folders and tags</span>
+          </button>
+          <button class="btn btn--primary" type="button" data-open="dlg-new">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
+            New article
+          </button>
+        </div>
+
+        <div class="layout layout--panes" data-pane-left="open">
+          <aside class="pane pane--left" id="browse-pane" aria-label="Folders and tags" data-template="tpl-browse"></aside>
+
+          <div>
+            <nav class="breadcrumb" aria-label="Breadcrumb">
+              <ol>
+                <li><a href="#/library">Library</a></li>
+                <li><a href="#/library">Learning science</a></li>
+                <li aria-current="page">Memory</li>
+              </ol>
+            </nav>
+            <div class="toolbar" role="group" aria-label="List options">
+              <p class="meta" id="lib-count">4 articles, including 1 from a subfolder or cross-listed</p>
+              <span class="topbar__spacer"></span>
+              <div class="field field--inline">
+                <label for="sort">Sort</label>
+                <select id="sort">
+                  <option>Recently updated</option>
+                  <option>Title</option>
+                </select>
+              </div>
+            </div>
+
+            <ul class="rows" aria-label="Articles in Memory">
+              <li>
+                <h2><a href="#/article">Spaced repetition and the forgetting curve</a></h2>
+                <p class="desc">Why reviews spaced out in time beat massed practice, and how forgetting is modelled.</p>
+                <div class="meta">
+                  <span>Memory</span>
+                  <span>English</span>
+                  <span>Updated 2 hours ago</span>
+                  <span class="chip chip--accent">In progress</span>
+                  <ul class="chip-list" aria-label="Tags"><li><a class="chip" href="#/library">memory</a></li><li><a class="chip" href="#/library">retrieval</a></li></ul>
+                </div>
+              </li>
+              <li>
+                <h2><a href="#/article">Retrieval practice versus rereading</a></h2>
+                <p class="desc">Evidence from controlled studies on testing as a learning event.</p>
+                <div class="meta">
+                  <span>Memory</span>
+                  <span>English</span>
+                  <span>Updated yesterday</span>
+                  <ul class="chip-list" aria-label="Tags"><li><a class="chip" href="#/library">retrieval</a></li></ul>
+                </div>
+              </li>
+              <li>
+                <h2><a href="#/article">Wiederholungsintervalle und Vergessen</a></h2>
+                <p class="desc">Überblick über Intervallplanung beim Lernen.</p>
+                <div class="meta">
+                  <span>Memory</span>
+                  <span lang="de">Deutsch</span>
+                  <span>Updated 3 days ago</span>
+                </div>
+              </li>
+              <li>
+                <h2><a href="#/article">Sampling error and confidence intervals</a></h2>
+                <p class="desc">Home folder: Statistics.</p>
+                <div class="meta">
+                  <span class="chip chip--accent">Also listed here</span>
+                  <span>Home: Statistics</span>
+                  <span>English</span>
+                  <span>Updated last week</span>
+                </div>
+              </li>
+            </ul>
+            <p class="meta" id="lib-end"><span>End of list.</span></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ARTICLE ================= -->
+      <section class="page screen" id="screen-article" data-title="Spaced repetition and the forgetting curve" hidden aria-labelledby="h-article">
+        <div class="reading-layout" id="reading-layout" data-outline="closed" data-context="closed">
+          <aside class="pane pane--outline" id="outline-pane" aria-label="Outline" data-template="tpl-outline"></aside>
+
+          <article class="reader-col">
+            <div class="article-head">
+              <nav class="breadcrumb" aria-label="Breadcrumb">
+                <ol>
+                  <li><a href="#/library">Library</a></li>
+                  <li><a href="#/library">Learning science</a></li>
+                  <li><a href="#/library">Memory</a></li>
+                </ol>
+              </nav>
+              <h1 id="h-article" class="reader-title">Spaced repetition and the forgetting curve</h1>
+              <p class="meta">
+                <span>Edited 2 hours ago by Axiom</span>
+                <span>Revision 14</span>
+                <span>English</span>
+              </p>
+              <div class="toolbar" role="group" aria-label="Article actions">
+                <a class="btn btn--primary" href="#/editor"><svg class="icon" aria-hidden="true"><use href="#i-edit" /></svg>Edit</a>
+                <a class="btn" href="#/history"><svg class="icon" aria-hidden="true"><use href="#i-history" /></svg>History</a>
+                <button class="btn" type="button" data-pane-toggle="outline" aria-expanded="false" aria-controls="outline-pane"><svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg><span>Outline</span></button>
+                <button class="btn" type="button" data-pane-toggle="context" aria-expanded="false" aria-controls="context-pane"><svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg><span>Related and sources</span></button>
+              </div>
+              <div class="toolbar" role="group" aria-label="Level of detail">
+                <span class="meta" id="detail-label">Show</span>
+                <span class="segmented" role="group" aria-labelledby="detail-label">
+                  <button type="button" aria-pressed="false" data-detail="summary">Summaries</button>
+                  <button type="button" aria-pressed="true" data-detail="full">Full detail</button>
+                </span>
+              </div>
+            </div>
+
+            <div class="reader" id="reader" data-detail="full" lang="en">
+              <section class="tldr" aria-labelledby="tldr-h">
+                <h2 id="tldr-h">TL;DR</h2>
+                <p>Memory fades along a predictable curve. Reviewing a fact just before it is forgotten flattens the curve, so each later review can wait longer.</p>
+              </section>
+
+              <section aria-labelledby="s1">
+                <h2 id="s1">The forgetting curve</h2>
+                <p class="summary">Retention drops quickly at first, then slowly.</p>
+                <div class="detail">
+                  <p>Ebbinghaus measured how many nonsense syllables he could relearn after delays of minutes to days. Retention <span class="math">R</span> falls roughly exponentially with time <span class="math">t</span>, scaled by the memory’s stability <span class="math">S</span>:<button class="btn btn--quiet btn--sm cite" type="button" aria-label="Citation 1: Ebbinghaus 1885, chapter 7">[1]</button></p>
+                  <p class="math-block" role="math" aria-label="R equals e to the power of minus t over S">R = e<sup>−t / S</sup></p>
+                  <div class="callout" role="note">
+                    <p class="callout__title"><svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>Note</p>
+                    <p>The exponential form is a model. Later work fits power laws better for some material.<button class="btn btn--quiet btn--sm cite" type="button" aria-label="Citation 2: Wixted and Ebbesen 1991">[2]</button></p>
+                  </div>
+                  <figure>
+                    <div class="media-ph" role="img" aria-label="Line chart: retention falling from 100 percent to about 20 percent over six days, with steeper drops after each missed review">Chart placeholder: forgetting curve with and without reviews</div>
+                    <figcaption>Retention over six days, with and without reviews. Source: redrawn from <a href="#/article">Ebbinghaus (1885)</a>.</figcaption>
+                  </figure>
+                </div>
+              </section>
+
+              <section aria-labelledby="s2">
+                <h2 id="s2">Why spacing works</h2>
+                <p class="summary">Each successful recall increases stability, so the next review can wait longer.</p>
+                <div class="detail">
+                  <p>When a memory is retrieved at the edge of forgetting, its stability grows more than after an easy repetition. Schedulers such as <a href="#/article">FSRS</a> use this to place the next review at a target retention, for example 90 %.<button class="btn btn--quiet btn--sm cite" type="button" aria-label="Citation 3: Cepeda et al. 2006">[3]</button> See also <a class="link-broken" href="#/article">Interleaving (unavailable: moved to Trash)</a>.</p>
+                  <pre tabindex="0" role="region" aria-label="Code: interval formula"><code>interval = stability * ln(target) / ln(0.9)</code></pre>
+                  <figure>
+                    <div class="media-ph media-ph--unavailable">
+                      <span><strong>Image unavailable.</strong> The file could not be loaded.<br />Review calendar with intervals of 1, 3, 7 and 16 days.<br /><button class="btn btn--sm" type="button">Try again</button></span>
+                    </div>
+                    <figcaption>Example intervals for a card answered correctly every time.</figcaption>
+                  </figure>
+                </div>
+              </section>
+
+              <section aria-labelledby="refs">
+                <h2 id="refs">Sources</h2>
+                <p class="meta">4 of 5 claims in this article cite a source.</p>
+                <ol>
+                  <li id="ref1">Ebbinghaus, H. (1885). <i>Über das Gedächtnis</i>. Duncker &amp; Humblot.</li>
+                  <li>Wixted, J. T., &amp; Ebbesen, E. B. (1991). On the form of forgetting. <i>Psychological Science</i>, 2(6).</li>
+                  <li>Cepeda, N. J., et al. (2006). Distributed practice in verbal recall tasks. <i>Psychological Bulletin</i>, 132(3).</li>
+                </ol>
+              </section>
+            </div>
+          </article>
+
+          <aside class="pane pane--context" id="context-pane" aria-label="Related and sources" data-template="tpl-context"></aside>
+        </div>
+      </section>
+
+      <!-- ================= EDITOR ================= -->
+      <section class="page screen" id="screen-editor" data-title="Edit: Spaced repetition and the forgetting curve" hidden aria-labelledby="h-editor">
+        <div class="page__head">
+          <h1 id="h-editor">Edit article</h1>
+        </div>
+        <div class="editor-bar" role="group" aria-label="Editor actions">
+          <p class="status" id="editor-status"><svg class="icon" aria-hidden="true"><use href="#i-info" /></svg><span>Unsaved changes</span></p>
+          <button class="btn" type="button" popovertarget="insert-menu">
+            <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>Insert<svg class="icon" aria-hidden="true"><use href="#i-chevron" /></svg>
+          </button>
+          <button class="btn" type="button" data-pane-toggle="editor-outline" aria-expanded="false" aria-controls="editor-outline" data-desktop-only><svg class="icon" aria-hidden="true"><use href="#i-panel" /></svg><span>Outline</span></button>
+          <button class="btn" type="button" data-open="dlg-upload"><svg class="icon" aria-hidden="true"><use href="#i-upload" /></svg>Upload media</button>
+          <a class="btn" href="#/article">Discard changes</a>
+          <button class="btn btn--primary" type="button" data-open="dlg-save" aria-keyshortcuts="Control+S Meta+S">Save…</button>
+          <div id="insert-menu" popover class="card">
+            <button class="btn btn--quiet" type="button">Internal link…</button>
+            <button class="btn btn--quiet" type="button">Citation…</button>
+            <button class="btn btn--quiet" type="button">Claim</button>
+            <button class="btn btn--quiet" type="button">Image or media…</button>
+            <button class="btn btn--quiet" type="button">Callout</button>
+          </div>
+        </div>
+
+        <div class="banner banner--warning" role="alert" id="conflict-banner" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>
+          <div class="banner__body">
+            <p class="banner__title">This article changed since you opened it.</p>
+            <p>Axiom saved revision 15 a minute ago. Your edits are still here and have not been saved.</p>
+            <div class="banner__actions">
+              <button class="btn btn--sm" type="button">Compare with revision 15</button>
+              <button class="btn btn--sm" type="button">Copy my text</button>
+              <button class="btn btn--sm" type="button">Discard my edits and reload</button>
+            </div>
+          </div>
+        </div>
+
+        <div role="tablist" aria-label="Editor panels" class="tabs" id="editor-tabs">
+          <button role="tab" id="tab-write" aria-controls="panel-write" aria-selected="true" type="button">Write</button>
+          <button role="tab" id="tab-preview" aria-controls="panel-preview" aria-selected="false" tabindex="-1" type="button">Preview</button>
+          <button role="tab" id="tab-outline" aria-controls="panel-outline" aria-selected="false" tabindex="-1" type="button">Outline</button>
+        </div>
+
+        <div class="editor-grid" id="editor-grid" data-outline="closed">
+          <div role="tabpanel" id="panel-outline" aria-labelledby="tab-outline" class="editor-outline pane--editor" hidden>
+            <aside id="editor-outline" aria-label="Outline" class="card">
+              <h2 class="visually-hidden">Outline</h2>
+              <ul class="tree">
+                <li><a href="#/editor" aria-current="true">Spaced repetition and the forgetting curve</a>
+                  <ul>
+                    <li><a href="#/editor">The forgetting curve</a></li>
+                    <li><a href="#/editor">Why spacing works</a></li>
+                    <li><a href="#/editor">Sources</a></li>
+                  </ul>
+                </li>
+              </ul>
+              <p class="meta">Section IDs are kept for you. Moving a heading keeps its links, citations and progress.</p>
+            </aside>
+          </div>
+
+          <div role="tabpanel" id="panel-write" aria-labelledby="tab-write">
+            <h2 class="visually-hidden">Markdown source</h2>
+            <div class="cm" id="source-editor">
+              
+              <pre class="cm__content" tabindex="0" role="textbox" aria-multiline="true" aria-label="Article source, Noetelia Markdown (design specimen of the editor colours; the real editor is CodeMirror 6)" aria-describedby="source-help"><span class="cm__line"><span class="t-heading">## The forgetting curve</span></span><span class="cm__line cm__line--active">Retention <span class="t-math">$R$</span> falls with time <span class="t-math">$t$</span> <span class="t-cursor" aria-hidden="true"></span></span><span class="cm__line"></span><span class="cm__line"><span class="t-mark">:::</span><span class="t-dir">callout</span> <span class="t-attr">kind=note</span></span><span class="cm__line">The <span class="t-match">exponential</span> form is a model.<span class="t-mark">:</span><span class="t-dir">cite</span><span class="t-link">[2]</span><span class="t-attr">{kind=<span class="t-bad">guess</span> src=wixted1991}</span></span><span class="cm__line"><span class="t-mark">:::</span></span><span class="cm__line"></span><span class="cm__line"><span class="t-quote">&gt; Reviews just before forgetting are worth the most.</span></span><span class="cm__line"><span class="t-mark">-</span> See <span class="t-link">[FSRS]</span><span class="t-url">(noetelia:article/0192…)</span> and the <span class="t-sel">scheduler notes</span></span><span class="cm__line"><span class="t-code">`interval = <span class="t-match">stability</span>`</span> and <span class="t-match-active">exponential</span> again.</span><span class="cm__line"><span class="t-dir">::image</span> <span class="t-attr">media=0192…</span> <span class="t-bad">alt=</span></span></pre>
+            </div>
+            <p class="meta" id="source-help">Tab moves to the next control. Press Control+Shift+M to turn on Tab for indenting.</p>
+            <section class="problems" aria-labelledby="problems-h">
+              <h3 id="problems-h"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>2 problems</h3>
+              <ul>
+                <li><button type="button"><code>line 5</code><span><strong>Citation kind “guess” is not allowed.</strong> Use quote, paraphrase or synthesis.</span></button></li>
+                <li><button type="button"><code>line 11</code><span><strong>Image needs alt text or “decorative”.</strong></span></button></li>
+              </ul>
+            </section>
+          </div>
+
+          <div role="tabpanel" id="panel-preview" aria-labelledby="tab-preview" class="editor-preview" hidden>
+            <h2 class="visually-hidden">Preview</h2>
+            <div class="reader" lang="en" data-detail="full">
+              <h2>The forgetting curve</h2>
+              <p>Retention <span class="math">R</span> falls with time <span class="math">t</span>.</p>
+              <div class="callout" role="note">
+                <p class="callout__title"><svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>Note</p>
+                <p>The exponential form is a model.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SEARCH ================= -->
+      <section class="page screen" id="screen-search" data-title="Search" hidden aria-labelledby="h-search">
+        <div class="page__head"><h1 id="h-search">Search</h1></div>
+        <form role="search" aria-label="Search the library" class="filters" data-search-form>
+          <div class="field">
+            <label for="q-page">Search for</label>
+            <input id="q-page" name="q" type="search" value="forgetting curve -interleaving" autocomplete="off" aria-describedby="q-help" />
+            <p class="hint" id="q-help">Use “quotes” for phrases, OR, and -word to exclude.</p>
+          </div>
+          <div class="field">
+            <label for="f-folder">Folder</label>
+            <select id="f-folder"><option>All folders</option><option>Learning science › Memory</option></select>
+          </div>
+          <div class="field">
+            <label for="f-type">Type</label>
+            <select id="f-type"><option>All types</option><option>Articles</option><option>Sections</option><option>Sources</option></select>
+          </div>
+          <button class="btn btn--primary" type="submit">Search</button>
+        </form>
+        <p class="meta" id="result-count" role="status">3 results for “forgetting curve -interleaving”</p>
+        <ol class="rows" aria-label="Search results">
+          <li>
+            <h2><a href="#/article">Spaced repetition and the forgetting curve</a></h2>
+            <p class="meta"><span>Article</span><span>Learning science › Memory</span><span>Matched in the TL;DR</span></p>
+            <p class="snippet">Memory fades along a predictable <mark>curve</mark>. Reviewing a fact just before it is <mark>forgotten</mark> flattens the <mark>curve</mark>…</p>
+          </li>
+          <li>
+            <h2><a href="#/article">The forgetting curve</a></h2>
+            <p class="meta"><span>Section</span><span>in Spaced repetition and the forgetting curve</span></p>
+            <p class="snippet">Retention drops quickly at first, then slowly. Ebbinghaus measured how many nonsense syllables he could relearn…</p>
+          </li>
+          <li>
+            <h2><a href="#/article">Ebbinghaus (1885), Über das Gedächtnis</a></h2>
+            <p class="meta"><span>Source</span><span lang="de">Deutsch</span></p>
+          </li>
+        </ol>
+        <p class="meta"><span>End of results.</span></p>
+      </section>
+
+      <!-- ================= HISTORY ================= -->
+      <section class="page screen" id="screen-history" data-title="History: Spaced repetition and the forgetting curve" hidden aria-labelledby="h-history">
+        <div class="page__head">
+          <h1 id="h-history">History</h1>
+          <a class="btn" href="#/article">Back to article</a>
+        </div>
+        <p class="meta">Spaced repetition and the forgetting curve · 14 revisions. Reverting adds a new revision and keeps everything else.</p>
+        <div class="history">
+          <div>
+            <h2 class="visually-hidden">Revisions</h2>
+            <div class="toolbar" role="group" aria-label="Filter revisions">
+              <div class="field"><label for="h-class">Change class</label><select id="h-class"><option>Any</option><option>Editorial</option><option>Refined</option><option>Superseded</option></select></div>
+              <div class="field"><label for="h-by">Changed by</label><select id="h-by"><option>Anyone</option><option>You</option><option>Agents</option></select></div>
+            </div>
+            <ol class="rev-list" aria-label="Revisions, newest first">
+              <li><a href="#/history" aria-current="true"><span><strong>Revision 14</strong> · Refined</span><span class="meta">2 hours ago · Axiom · “Corrected the stability definition”</span></a></li>
+              <li><a href="#/history"><span><strong>Revision 13</strong> · Editorial</span><span class="meta">Yesterday · You</span></a></li>
+              <li><a href="#/history"><span><strong>Revision 12</strong> · Restores revision 10</span><span class="meta">3 days ago · You</span></a></li>
+              <li><a href="#/history"><span><strong>Revision 11</strong> · Superseded</span><span class="meta">3 days ago · Axiom · “FSRS replaces SM-2 in the example”</span></a></li>
+            </ol>
+            <p class="meta">End of history.</p>
+          </div>
+          <section aria-labelledby="cmp-h">
+            <div class="page__head">
+              <h2 id="cmp-h">Revision 14 compared with revision 13</h2>
+              <button class="btn" type="button" data-open="dlg-revert"><svg class="icon" aria-hidden="true"><use href="#i-restore" /></svg>Restore revision 14…</button>
+            </div>
+            <p class="meta">Changed: section “The forgetting curve”. Added lines have a plus sign, removed lines a minus sign.</p>
+            <div class="diff" role="group" aria-label="Changes">
+              <div class="ctx"><span class="sign"> </span><span>Retention drops quickly at first, then slowly.</span></div>
+              <div class="del"><span class="sign">−</span><span>Stability is how long a memory lasts.</span></div>
+              <div class="add"><span class="sign">+</span><span>Stability is the time for retention to fall to 90 %.</span></div>
+              <div class="ctx"><span class="sign"> </span><span>Each successful review increases stability.</span></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= TRASH ================= -->
+      <section class="page screen" id="screen-trash" data-title="Trash" hidden aria-labelledby="h-trash">
+        <div class="page__head"><h1 id="h-trash">Trash</h1></div>
+        <p class="meta">Items stay here until you restore or permanently delete them. Nothing is emptied automatically.</p>
+        <ul class="rows" aria-label="Items in Trash">
+          <li>
+            <div class="trash-row">
+              <div class="trash-row__main">
+                <h2>Interleaving and discrimination learning</h2>
+                <p class="meta"><span class="chip">Article</span><span>Deleted 2 days ago by you</span><span>Reason: merged into another article</span></p>
+              </div>
+              <div class="trash-row__actions">
+                <button class="btn" type="button" data-restore><svg class="icon" aria-hidden="true"><use href="#i-restore" /></svg>Restore<span class="visually-hidden"> Interleaving and discrimination learning</span></button>
+                <button class="btn" type="button" data-open="dlg-purge">Delete permanently…<span class="visually-hidden"> Interleaving and discrimination learning</span></button>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div class="trash-row">
+              <div class="trash-row__main">
+                <h2>Section: Common mistakes</h2>
+                <p class="meta"><span class="chip">Section</span><span>in Retrieval practice versus rereading</span><span>Deleted last week by Axiom</span></p>
+              </div>
+              <div class="trash-row__actions">
+                <button class="btn" type="button" data-restore>Restore<span class="visually-hidden"> Section: Common mistakes</span></button>
+                <button class="btn" type="button" data-open="dlg-purge">Delete permanently…<span class="visually-hidden"> Section: Common mistakes</span></button>
+              </div>
+            </div>
+          </li>
+        </ul>
+        <p class="meta"><span>End of list.</span></p>
+      </section>
+
+      <!-- ================= SETTINGS ================= -->
+      <section class="page screen" id="screen-settings" data-title="Settings" hidden aria-labelledby="h-settings">
+        <div class="page__head"><h1 id="h-settings">Settings</h1></div>
+        <div class="settings">
+          <section class="card" aria-labelledby="appearance-h">
+            <h2 id="appearance-h">Appearance</h2>
+            <fieldset data-theme-group>
+              <legend class="visually-hidden">Colour theme</legend>
+              <label class="choice"><input type="radio" name="theme" value="system" checked /><span><strong>System</strong></span><span class="hint">Follows your device and changes with it. Default.</span></label>
+              <label class="choice"><input type="radio" name="theme" value="light" /><span><strong>Light</strong></span><span class="hint">Always light.</span></label>
+              <label class="choice"><input type="radio" name="theme" value="dark" /><span><strong>Dark</strong></span><span class="hint">Always dark.</span></label>
+            </fieldset>
+            <p class="meta" id="theme-status" role="status">Saved on this device only.</p>
+          </section>
+          <section class="card" aria-labelledby="kb-h">
+            <h2 id="kb-h">Keyboard</h2>
+            <label class="choice"><input type="checkbox" id="single-key" checked /><span><strong>Single-key shortcuts</strong></span><span class="hint">“/” focuses Search and “?” shows the shortcut list. Turn off if they clash with your assistive technology.</span></label>
+            <label class="choice"><input type="checkbox" id="tab-indent" /><span><strong>Tab indents text in the editor</strong></span><span class="hint">Off by default, so Tab always moves focus out of the editor.</span></label>
+            <button class="btn" type="button" data-open="dlg-shortcuts">Show all shortcuts</button>
+          </section>
+        </div>
+      </section>
+
+      <!-- ================= STATES ================= -->
+      <section class="page screen" id="screen-states" data-title="States" hidden aria-labelledby="h-states">
+        <div class="page__head"><h1 id="h-states">States gallery</h1></div>
+        <p class="meta">Design reference for loading, empty and error states shared by Library, Search, History and Trash.</p>
+        <div class="states-grid">
+          <section aria-labelledby="st-load">
+            <h2 id="st-load">Loading (after 150 ms, keeps layout)</h2>
+            <div aria-busy="true"><p class="visually-hidden" role="status">Loading articles…</p>
+              <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+            </div>
+          </section>
+          <section aria-labelledby="st-empty-lib">
+            <h2 id="st-empty-lib">Empty library</h2>
+            <div class="empty"><h3>Your library is empty</h3><p>Create your first article, or ask an agent to add one.</p><button class="btn btn--primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>New article</button></div>
+          </section>
+          <section aria-labelledby="st-empty-search">
+            <h2 id="st-empty-search">No search results</h2>
+            <div class="empty"><h3>No results for “forgettin curv”</h3><p>Check the spelling or remove a filter.</p><p>Did you mean <a href="#/search">forgetting curve</a>?</p></div>
+          </section>
+          <section aria-labelledby="st-empty-trash">
+            <h2 id="st-empty-trash">Empty Trash</h2>
+            <div class="empty"><h3>Trash is empty</h3><p>Deleted articles and sections appear here, and you can restore them.</p></div>
+          </section>
+          <section aria-labelledby="st-error">
+            <h2 id="st-error">Could not load (retryable)</h2>
+            <div class="banner banner--danger" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><div class="banner__body"><p class="banner__title">Couldn’t load the library.</p><p>The server didn’t answer. Your changes are safe.</p><div class="banner__actions"><button class="btn btn--sm" type="button">Try again</button><details><summary>Details</summary><p>Request ID 01JD…, error unavailable</p></details></div></div></div>
+          </section>
+          <section aria-labelledby="st-nf">
+            <h2 id="st-nf">Not found / no access</h2>
+            <div class="empty"><h3>This article isn’t available</h3><p>It may have been deleted or the link is wrong.</p><a class="btn" href="#/library">Back to Library</a></div>
+          </section>
+          <section aria-labelledby="st-stale">
+            <h2 id="st-stale">Changed elsewhere (412, no auto-retry)</h2>
+            <div class="banner banner--warning" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><div class="banner__body"><p class="banner__title">This item changed since you opened the page.</p><p>Nothing was changed. Reload to see the current version.</p><div class="banner__actions"><button class="btn btn--sm" type="button">Reload list</button></div></div></div>
+          </section>
+          <section aria-labelledby="st-saved">
+            <h2 id="st-saved">Success feedback</h2>
+            <div class="banner banner--success" role="status"><svg class="icon" aria-hidden="true"><use href="#i-check" /></svg><div class="banner__body"><p class="banner__title">Saved as revision 15.</p></div></div>
+          </section>
+        </div>
+      </section>
+
+      <p class="page screen-note" id="proto-note"><span class="visually-hidden">Prototype note: </span>Design prototype. Screens: <a href="#/library">Library</a>, <a href="#/article">Article</a>, <a href="#/editor">Editor</a>, <a href="#/search">Search</a>, <a href="#/history">History</a>, <a href="#/trash">Trash</a>, <a href="#/settings">Settings</a>, <a href="#/states">States</a>. It is static: no data, no network.</p>
+    </main>
+
+    <!-- ================= TEMPLATES ================= -->
+    <template id="tpl-browse">
+      <h2>Folders</h2>
+      <ul class="tree">
+        <li><a href="#/library"><span>All articles</span><span class="count">142</span></a></li>
+        <li><a href="#/library"><span>Learning science</span><span class="count">31</span></a>
+          <ul>
+            <li><a href="#/library" aria-current="true"><span>Memory</span><span class="count">4</span></a></li>
+            <li><a href="#/library"><span>Motivation</span><span class="count">9</span></a></li>
+          </ul>
+        </li>
+        <li><a href="#/library"><span>Statistics</span><span class="count">18</span></a></li>
+      </ul>
+      <label class="choice"><input type="checkbox" checked /><span>Include subfolders</span></label>
+      <h2>Tags</h2>
+      <ul class="tree">
+        <li><a href="#/library"><span>memory</span><span class="count">12</span></a></li>
+        <li><a href="#/library"><span>retrieval</span><span class="count">7</span></a></li>
+        <li><a href="#/library"><span>statistics</span><span class="count">15</span></a></li>
+      </ul>
+      <h2>More</h2>
+      <ul class="tree">
+        <li><a href="#/history"><span>Recent changes</span></a></li>
+        <li><a href="#/trash"><span>Trash</span><span class="count">2</span></a></li>
+      </ul>
+    </template>
+
+    <template id="tpl-outline">
+      <h2>On this page</h2>
+      <ul class="tree">
+        <li><a href="#s1" aria-current="true">The forgetting curve</a></li>
+        <li><a href="#s2">Why spacing works</a></li>
+        <li><a href="#refs">Sources</a></li>
+      </ul>
+    </template>
+
+    <template id="tpl-context">
+      <h2>Prerequisites</h2>
+      <ul class="tree"><li><a href="#/article"><span>Working memory basics</span><span class="chip">essential</span></a></li></ul>
+      <h2>Related</h2>
+      <ul class="tree">
+        <li><a href="#/article"><span>Retrieval practice</span></a></li>
+        <li><a href="#/article"><span>FSRS scheduling</span><span class="chip">follow-up</span></a></li>
+      </ul>
+      <h2>Linked from</h2>
+      <ul class="tree"><li><a href="#/article"><span>Study planning</span></a></li></ul>
+      <h2>Sources</h2>
+      <ul class="tree">
+        <li><a href="#refs"><span>Ebbinghaus (1885)</span></a></li>
+        <li><a href="#refs"><span>Cepeda et al. (2006)</span></a></li>
+      </ul>
+    </template>
+
+    <!-- ================= DIALOGS ================= -->
+    <dialog id="dlg-menu" class="sheet" aria-labelledby="dlg-menu-h">
+      <div class="dialog__head"><h2 id="dlg-menu-h">Menu</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> menu</span></button></div>
+      <div class="dialog__body">
+        <nav aria-label="Primary (menu)">
+          <ul class="tree">
+            <li><a href="#/library" data-nav="library" data-close-on-click><span>Library</span></a></li>
+            <li><a href="#/trash" data-nav="trash" data-close-on-click><span>Trash</span></a></li>
+            <li><a href="#/settings" data-nav="settings" data-close-on-click><span>Settings</span></a></li>
+          </ul>
+        </nav>
+        <fieldset data-theme-group>
+          <legend><strong>Appearance</strong></legend>
+          <label class="choice"><input type="radio" name="theme-menu" value="system" checked /><span><strong>System</strong></span></label>
+          <label class="choice"><input type="radio" name="theme-menu" value="light" /><span><strong>Light</strong></span></label>
+          <label class="choice"><input type="radio" name="theme-menu" value="dark" /><span><strong>Dark</strong></span></label>
+        </fieldset>
+      </div>
+    </dialog>
+
+    <dialog id="dlg-browse" class="sheet" aria-labelledby="dlg-browse-h">
+      <div class="dialog__head"><h2 id="dlg-browse-h">Folders and tags</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> folders and tags</span></button></div>
+      <div class="dialog__body" data-template="tpl-browse"></div>
+    </dialog>
+
+    <dialog id="dlg-outline" class="drawer drawer--start" aria-labelledby="dlg-outline-h">
+      <div class="dialog__head"><h2 id="dlg-outline-h">Outline</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> outline</span></button></div>
+      <div class="dialog__body" data-template="tpl-outline"></div>
+    </dialog>
+
+    <dialog id="dlg-context" class="drawer" aria-labelledby="dlg-context-h">
+      <div class="dialog__head"><h2 id="dlg-context-h">Related and sources</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> related and sources</span></button></div>
+      <div class="dialog__body" data-template="tpl-context"></div>
+    </dialog>
+
+    <dialog id="dlg-new" aria-labelledby="dlg-new-h">
+      <form method="dialog">
+        <div class="dialog__head"><h2 id="dlg-new-h">New article</h2></div>
+        <div class="dialog__body">
+          <div class="field"><label for="n-title">Title</label><input id="n-title" required aria-invalid="true" aria-describedby="n-title-err" /><p class="error" id="n-title-err"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg>Enter a title.</p></div>
+          <div class="field"><label for="n-folder">Folder</label><select id="n-folder"><option>Learning science › Memory</option></select></div>
+          <div class="field"><label for="n-lang">Language</label><select id="n-lang"><option>English</option><option>Deutsch</option></select></div>
+        </div>
+        <div class="dialog__foot"><button class="btn" value="cancel" formnovalidate>Cancel</button><button class="btn btn--primary" value="create">Create article</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-save" aria-labelledby="dlg-save-h">
+      <form method="dialog">
+        <div class="dialog__head"><h2 id="dlg-save-h">Save changes</h2></div>
+        <div class="dialog__body">
+          <fieldset>
+            <legend><strong>What kind of change is this?</strong></legend>
+            <label class="choice"><input type="radio" name="class" value="editorial" checked /><span><strong>Editorial</strong></span><span class="hint">Wording, typos or formatting. Learning progress stays.</span></label>
+            <label class="choice"><input type="radio" name="class" value="refined" /><span><strong>Refined</strong></span><span class="hint">Clearer or more precise. Reason required.</span></label>
+            <label class="choice"><input type="radio" name="class" value="superseded" /><span><strong>Superseded</strong></span><span class="hint">The facts changed. Linked objectives are flagged for relearning. Reason required.</span></label>
+          </fieldset>
+          <div class="field"><label for="reason">Reason <span class="hint">(required for Refined and Superseded)</span></label><input id="reason" /></div>
+          <details open><summary><strong>Changes (2 lines)</strong></summary>
+            <div class="diff" role="group" aria-label="Changes to be saved"><div class="del"><span class="sign">−</span><span>The exponential form is a fact.</span></div><div class="add"><span class="sign">+</span><span>The exponential form is a model.</span></div></div>
+          </details>
+        </div>
+        <div class="dialog__foot"><button class="btn" value="cancel" formnovalidate>Keep editing</button><button class="btn btn--primary" value="save">Save</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-revert" aria-labelledby="dlg-revert-h">
+      <form method="dialog">
+        <div class="dialog__head"><h2 id="dlg-revert-h">Restore revision 14?</h2></div>
+        <div class="dialog__body">
+          <p>This adds a new revision with the content of revision 14. Nothing is deleted: you can restore any revision again.</p>
+        </div>
+        <div class="dialog__foot"><button class="btn" value="cancel">Cancel</button><button class="btn btn--primary" value="restore">Restore revision</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-purge" role="alertdialog" aria-labelledby="dlg-purge-h" aria-describedby="dlg-purge-d">
+      <form method="dialog">
+        <div class="dialog__head"><h2 id="dlg-purge-h">Delete permanently?</h2></div>
+        <div class="dialog__body">
+          <p id="dlg-purge-d"><strong>This cannot be undone.</strong> “Interleaving and discrimination learning” and its history will be removed from Noetelia.</p>
+          <ul class="impact" aria-label="What will be removed">
+            <li>9 revisions</li>
+            <li>3 relationships</li>
+            <li>2 images no other article uses</li>
+          </ul>
+          <div class="field"><label for="purge-confirm">Type the title to confirm</label><input id="purge-confirm" autocomplete="off" aria-describedby="purge-hint" /><p class="hint" id="purge-hint">Interleaving and discrimination learning</p></div>
+        </div>
+        <div class="dialog__foot"><button class="btn" value="cancel" autofocus>Cancel</button><button class="btn btn--danger" value="purge" id="purge-go" aria-disabled="true">Delete permanently</button></div>
+      </form>
+    </dialog>
+
+    <dialog id="dlg-upload" aria-labelledby="dlg-upload-h">
+      <div class="dialog__head"><h2 id="dlg-upload-h">Upload media</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> upload</span></button></div>
+      <div class="dialog__body">
+        <div class="field"><label for="file">Media file</label><input id="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml,video/mp4,audio/mp4,application/pdf" aria-describedby="file-hint" /><p class="hint" id="file-hint">PNG, JPEG, WebP, GIF, SVG, MP4, M4A or PDF.</p></div>
+        <ul class="upload" aria-label="Uploads">
+          <li>
+            <strong>review-calendar.png</strong>
+            <div class="progress" role="progressbar" aria-label="Uploading review-calendar.png" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62"><span class="w-62"></span></div>
+            <span class="meta">62 % · uploading</span>
+          </li>
+          <li id="up-fail">
+            <strong>forgetting-curve.png</strong>
+            <p class="error banner banner--danger" id="up-fail-msg" role="alert"><svg class="icon" aria-hidden="true"><use href="#i-alert" /></svg><span class="banner__body"><span class="banner__title">Upload failed: the connection timed out.</span><span>Nothing was added. You can try again.</span></span></p>
+            <div class="toolbar"><button class="btn btn--sm" type="button" id="up-retry">Retry upload</button><button class="btn btn--sm btn--quiet" type="button">Remove</button></div>
+          </li>
+        </ul>
+        <div class="field"><label for="alt">Alternative text</label><input id="alt" aria-describedby="alt-hint" /><p class="hint" id="alt-hint">Describe the image for people who can’t see it, or choose “Decorative”.</p></div>
+        <label class="choice"><input type="checkbox" /><span>Decorative image (no alternative text)</span></label>
+      </div>
+      <div class="dialog__foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn--primary" type="button" aria-disabled="true">Insert media</button></div>
+    </dialog>
+
+    <dialog id="dlg-shortcuts" aria-labelledby="dlg-shortcuts-h">
+      <div class="dialog__head"><h2 id="dlg-shortcuts-h">Keyboard shortcuts</h2><button class="btn btn--quiet" type="button" data-close><svg class="icon" aria-hidden="true"><use href="#i-x" /></svg>Close<span class="visually-hidden"> shortcuts</span></button></div>
+      <div class="dialog__body">
+        <dl class="shortcuts">
+          <dt><kbd>/</kbd></dt><dd>Go to Search (single-key shortcut, can be turned off)</dd>
+          <dt><kbd>?</kbd></dt><dd>Show this list (single-key shortcut)</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>S</kbd></dt><dd>Save the article (opens the save dialog)</dd>
+          <dt><kbd>Esc</kbd></dt><dd>Close a dialog, drawer or menu</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>K</kbd></dt><dd>Insert an internal link (editor)</dd>
+          <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>M</kbd></dt><dd>Tab indents text / Tab moves focus (editor)</dd>
+        </dl>
+      </div>
+    </dialog>
+
+    <div class="toast-region"><p class="toast" id="toast" role="status" hidden></p></div>
+  </body>
+</html>
