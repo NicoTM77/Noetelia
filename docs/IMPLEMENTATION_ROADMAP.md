@@ -2,7 +2,7 @@
 
 > **Status:** Draft for baseline review (2026-12-08).
 > Release allocation follows owner-approved scope (D-065…D-067); only the detailed decomposition is proposed. Planning only; no implementation or implementation-task creation is authorized before explicit owner authorization (CON-012, PRC-PM-004).
-> **Last updated:** 2026-12-08
+> **Last updated:** 2026-12-11
 
 **Owns:** Release phases, milestone scope, dependencies, initial-release scope, and proposed candidate work packages. Requirements and detailed designs remain in their owning documents; this roadmap references IDs rather than copying specifications.
 
@@ -21,14 +21,14 @@
 
 ## 2. Approved milestone sequence
 
-The milestone order, names, and scope below are **[Approved at the scope level, D-065, amended by D-068]**. Candidate work packages in §3 are planning decomposition proposals, not approved implementation cards. Detailed acceptance evidence belongs in task cards and owning specifications.
+The milestone order, names, and baseline scope below are **[Approved at the scope level, D-065, amended by D-068]**. Later owner-approved roadmap additions are identified separately. Candidate work packages in §3 are planning decomposition proposals, not approved implementation cards. Detailed acceptance evidence belongs in task cards and owning specifications.
 
 | Milestone | Outcome and included scope | Dependency / exit intent |
 |---|---|---|
 | **v0.1.0 — Foundation** | A deployable foundation: workspace/monorepo; CI/CD including `:dev` and release pipelines; database and migrations; local authentication with CLI setup/recovery; audit log and health checks; Compose deployment; Noetelia-Markdown parser; `spec/` skeleton. (D-040…D-042, D-047…D-048, D-057…D-059, D-065) | First. Establishes runtime, persistence, security, deterministic content parsing and release path for subsequent product milestones. |
 | **v0.2.0 — Knowledge base** | Usable knowledge authoring and retrieval: articles, sections, claims, sources/citations and media; editor with live preview; folders, tags and relationships; revisions, change classes and revert with their write safeguards (D-051/D-052), trash; search. (D-012…D-019, D-043…D-046, D-051…D-053, D-065, D-068) | Depends on foundation and accepted content/data contracts. |
 | **v0.3.0 — MCP** | Agent access through agent tokens and scopes; dry-run/confirmation safeguards (D-055); resources and authoring guide; MCP tools for all capabilities existing at this milestone (read, article/source, relationships, organization, delete/restore); **authoring of objectives and exercises** (storage, validation, revisions; wave-1 types) via MCP and web, without scheduling. Further tools ship with their milestones (D-068). (D-035, D-038, D-047, D-054…D-056, D-065, D-068) | Depends on shared application services, knowledge capabilities and authentication/authorization. Enables agent-authored content early; no embedded agent. |
-| **v0.4.0 — Learning engine** | FSRS-6 scheduling and event history, exercise wave 1 evaluation, sessions, reading state, learning effects of material changes (D-030), JSON Schemas for all eleven exercise types (D-028), conformance vectors; MCP learning read tools. Requires BR-10/11/12 decided beforehand (D-068). (D-020…D-030, D-065, D-068) | Depends on knowledge entities, event/data foundations and deterministic test-vector conventions. |
+| **v0.4.0 — Learning engine** | FSRS-6 scheduling and event history, exercise wave 1 evaluation, sessions, reading state, learning effects of material changes (D-030), JSON Schemas for all eleven exercise types (D-028), conformance vectors; MCP learning read tools. Requires BR-10/11/12 decided beforehand (D-068). (D-020…D-030, D-065, D-068) Also includes owner-approved roadmap addition **Focus Reading**, an optional WebUI article reader mode (see §3). | Depends on knowledge entities, event/data foundations and deterministic test-vector conventions. Focus Reading builds on the v0.2.0 article reader and does not depend on the learning scheduler. |
 | **v0.5.0 — Sync API** | Device tokens and authorization flow; offline synchronization protocol; `spec/` v1 frozen per D-068 (no breaking changes from here; later additions minor-only; clients ignore unknown fields/types) so the separate mobile project can start. No mobile implementation in this repository. (D-032…D-034, D-059, D-065; CON-003) | Depends on learning/event semantics and stable API/schema contracts; provides mobile-project integration contracts. |
 | **v0.6.0 — Learning depth** | Exercise wave 2; dashboard/statistics/mastery; learning paths and knowledge graph; corresponding MCP tools. (D-027…D-031, D-046, D-065, D-068) | Depends on learning engine, objective evidence and graph/relationship foundations. |
 | **v0.7.0 — Maintenance and export** | Volatility/verification and maintenance queue with MCP maintenance tools; Markdown and PDF export. (Material-change safeguards already from v0.2/v0.3, learning effects from v0.4 — D-068.) (D-044, D-050, D-053, D-065, D-068) | Depends on revision/provenance model, learning events and shared rendering. |
@@ -77,6 +77,7 @@ These are candidate packages for later decomposition into one implementation car
 | Objective and exercise authoring (wave-1 types, storage/validation/revisions) with MCP tools | v0.3.0 | D-024, D-028, D-051, D-054, D-068; FR-OBJ-*, FR-EX-*. |
 | Learning event, scheduler and objective lifecycle core with vectors | v0.4.0 | D-020…D-027, D-030; FR-OBJ-*, FR-ENG-*, FR-LIFE-*. |
 | Exercise wave 1 and usable study sessions | v0.4.0 | D-022, D-025, D-028…D-029; FR-EX-*, FR-EVAL-*, FR-SES-*. |
+| Focus Reading | v0.4.0 | Optional WebUI article reader mode (ORP-based RSVP: one word at a time with the highlighted letter at a fixed position). Start from the current section, pause or rewind a sentence, and return to the current passage in the normal reader. Adjust words per minute (WPM) during playback without changing the saved default. In Settings → Reading, use the same player to try speeds on an engaging built-in passage with varied sentence lengths, punctuation, and word lengths before explicitly saving a default for new sessions. Leaving without saving preserves the previous default. |
 | Sync/API contract and device authorization package | v0.5.0 | D-032…D-034, D-059; FR-MOB-*, PRC-REL-004; contracts only for mobile. |
 | Exercise wave 2, learning insights, paths and bounded graph | v0.6.0 | D-027…D-031, D-046; FR-DASH-*, FR-PATH-*, FR-GRAPH-*. |
 | Verification, maintenance and material-change workflow | v0.7.0 | D-030, D-050…D-051; FR-MAINT-*, FR-REV-*. |
