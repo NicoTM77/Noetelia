@@ -17,7 +17,7 @@
 - Public repository and image: D-006/D-008/D-009; supply chain: D-007/D-011/D-045/D-058; sensitive-path review and outside contributions: D-061/D-063.
 - Release phasing: D-065. Backup and raw-event retention: D-067.
 
-This is a design baseline, not evidence that an application has passed verification. Local control IDs `SEC-C*` below are Noetelia traceability labels, **not ASVS requirement numbers**. `TESTING_STRATEGY.md` owns execution/gates; `DEPLOYMENT.md` owns operator configuration. Only inline **[Proposed]** details require the additional owner decisions listed in the final section.
+This is a design baseline, not evidence that an application has passed verification. Local control IDs `SEC-C*` below are Noetelia traceability labels, **not ASVS requirement numbers**. `TESTING_STRATEGY.md` owns execution/gates; `DEPLOYMENT.md` owns operator configuration. Only inline **[Proposed]** details require the additional owner decisions listed in the final section; §4.3 (SEC-P4, BR-20) was adopted by D-084 and its two formerly proposed parts are approved there with conditions (§4.3.3, §4.3.6).
 
 ## 1. Threat model and trust boundaries
 
@@ -144,7 +144,7 @@ Presets: device = `knowledge:read`, `learning:read`, `learning:write`; Axiom cur
 
 **[Approved, D-083] SEC-P4 — sign-in pages only.** The four URLs of the v0.1.0 sign-in pages (`/login`, `/auth/link`, `/auth/assets/auth.js`, `/auth/assets/auth.css`; §2.1) are answered with exactly: `Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and (as on every response) `X-Content-Type-Options: nosniff`. The application sets these headers itself (`apps/server/src/auth/pages.ts`); they are not delegated to the proxy. Everything below remains proposed for all other responses.
 
-**[Proposed] SEC-P4 — browser/outbound hardening profile:** Specify the concrete CSP/security-header policy compatible with bundled assets, KaTeX and allowed videos; protect framing and MIME interpretation. If link checking makes server-side requests, restrict protocols/destinations and revalidate redirects/resolved addresses; block local/internal/metadata destinations and apply time/size limits without turning source URLs into a general fetch proxy. Exact allow-list and link-check behavior need review. The proxy HTTPS/header contract must identify which headers the application sets and which the operator supplies.
+**[Approved, D-084] SEC-P4 — application UI and outbound requests:** the policy for every other browser-facing response (CSP, headers, proxy ownership), safe rendering of the AST, the outbound-request boundaries, the CodeMirror style mechanism, the theme bootstrap and the supported browser matrix are specified in §4.3 and were adopted by the owner in D-084 (the matrix with the refinements recorded in §4.3.6; the server-side link-check profile of §4.3.3 only as the minimum policy of a future, owner-opted-in feature). A CSP reporting endpoint and Trusted Types are not specified.
 
 ### 4.2 MCP boundary and destructive operations
 
@@ -159,6 +159,154 @@ Presets: device = `knowledge:read`, `learning:read`, `learning:write`; Axiom cur
 - Soft deletion has restore, merge has unmerge, and content changes have revert. Purge is never agent-accessible. Owner web actions can exceed the MCP blast-radius limit but cannot bypass shared integrity/dependency rules.
 
 Residual risk: a valid agent can write false knowledge or follow malicious text within its granted scopes. Technical controls bound and attribute damage; they do not prove factual correctness or enforce all behavioral autonomy policy. External agent configuration must treat knowledge/public contribution text as data (D-063; R-006/007/016; NFR-SEC-011 reflects the approved stored-content trust boundary in D-039/D-063).
+
+### 4.3 Browser security profile of the application UI (SEC-P4)
+
+**[Approved, D-084]** Card v0.2-1 (issue #32) completes SEC-P4 for the application UI delivered from v0.2.0: safe rendering of the canonical AST, the Content-Security-Policy and the other response headers, the outbound-request boundaries, the style mechanism of the CodeMirror editor and the theme bootstrap. The owner adopted it in D-084; the specification PR remains subject to review, exact-head CI and the owner's GitHub code-owner approval (D-079). The four sign-in page URLs keep their narrower profile (§4.1, D-083) unchanged. The browser matrix (§4.3.6) and the link-check minimum policy (§4.3.3) are approved with the conditions stated there. The executable form of this profile and the evidence behind it are `packages/browser-security` (`src/headers.ts`; `e2e/`, run with `pnpm --filter @noetelia/browser-security run test:browsers`); the measured results are in [`research/2026-12-11-browser-csp-evidence.md`](research/2026-12-11-browser-csp-evidence.md). Nothing here relies on `'unsafe-inline'`, `'unsafe-eval'`, `'unsafe-hashes'` or a `data:` source anywhere in the document policy.
+
+#### 4.3.1 Rendering the canonical AST safely (NFR-SEC-005, SEC-C01/03)
+
+The parser is shared by browser and server (D-040); the renderer in `apps/web` consumes the normalized AST, never Markdown source or an HTML string (`spec/markdown/noetelia-markdown-1.md` §8). The following rules apply to every text that reaches the DOM, including titles, summaries, source metadata, citation passages and notes, diffs, history and search highlights (§4.1):
+
+1. **Text is text.** Every string of the AST is inserted with `createTextNode`/`textContent` (React: as a child or prop value). The web application never uses a markup sink or a markup-parsing API: `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write`/`writeln`, `dangerouslySetInnerHTML`, the `srcdoc` property or `srcDoc` prop, `DOMParser`, `Range.createContextualFragment`, `setHTMLUnsafe`/`Document.parseHTMLUnsafe` or `katex.renderToString`; never sets `style`, `srcdoc` or `on*` attributes by name (`setAttribute`, `setAttributeNS`); and never evaluates strings (`eval`, `Function(…)`/`new Function`, string, template-literal or concatenated timers). `eslint-web-sinks.js` (used by `eslint.config.js` for `apps/web/**`) reports these in the dotted, bracketed (`el['innerHTML']`), template-literal-named and `window.`/`globalThis`-qualified spellings; `scripts/eslint-web-sinks.test.js` proves one reported case per spelling and that the safe forms are not reported. Lint is a syntactic gate: it cannot follow aliases or dynamically built names (`const w = window; w[name]`), which the enforced CSP refuses at run time (§4.3.2) and code review covers, so a new spelling found in review extends the rule and its test.
+2. **Fixed vocabulary.** Element and attribute *names* are fixed by the renderer. Attribute *values* that come from the AST belong to exactly one of two classes; anything else is dropped, not escaped:
+   - **Plain-text attributes**, which the browser never interprets as URL, markup, style or code: `alt`, `title` and `aria-label`. They are set with `setAttribute` and are the only attributes that carry free AST text.
+   - **Checked values**: a URL accepted by item 3, a lower-case UUID (media and internal-link ids), or a member of an enumeration re-checked at render time (callout kind, table alignment, code language `[a-z0-9_+-]{1,32}`, list start integer, citation `kind` and `stance`, internal-link `kind`). The enumerations are those of `@noetelia/content`; a stored AST may not have passed through the parser, so the renderer repeats the check.
+
+   An attribute that can carry a URL, event-handler code, style or markup (`href`, `src`, `srcset`, `style`, `srcdoc`, `on*`, `formaction`, `ping`, `data`) receives only a checked value, never free text. AST values never reach a style: presentation uses classes and `data-*` values with the one static style sheet, and the application writes no inline `style` *attribute* (it is refused, §4.3.2). Styles that code sets through the CSSOM (React `style` props, React Aria positioning, KaTeX, CodeMirror) are allowed, because `style-src` does not restrict the CSSOM; the values written come from code and tokens, not from AST text.
+3. **Links.** The renderer re-parses each destination with `URL` and makes an anchor only for `http:`, `https:` and `mailto:` (the parser already refuses other schemes; a stored AST may not be trusted to have passed through it). A refused destination keeps its label and loses the link; this holds for internal links too (invalid id or unknown `kind`: the label, including its formatted children, is shown without an anchor). External anchors carry `rel="noopener noreferrer"`, `referrerpolicy="no-referrer"` and `target="_blank"`; `internal_link` goes through the application router after a UUID and `kind` check.
+4. **Math.** `tex` is rendered with `katex.render` (DOM construction), `trust: false`, `strict: 'error'`, `maxExpand: 1000`, `maxSize: 50`, `throwOnError: true`; a formula that throws is shown as its source in a `<code>` element. `renderToString` is forbidden because its markup carries `style` attributes, which the policy refuses (measured in all three engines: `style-src-attr` violations and unstyled struts for `x^2 + \frac{a}{b}`, 16 violations in Chromium). With `trust: false`, `\href`, `\url` and `\includegraphics` stay inert text and `\htmlStyle`, `\htmlClass`, `\htmlId`, `\htmlData`, `\input` and a macro bomb are rejected. KaTeX's own colour and layout styles are set through the CSSOM (`element.style.x = …`), which `style-src` does not restrict. KaTeX style sheet and fonts are bundled and served from the same origin.
+5. **Media.** `media_id` is checked as a UUID before it becomes `/…/media/{id}` (the media route of the REST contract); an invalid id renders "unavailable". Images use the mandatory alternative text or an empty `alt` for decorative images; audio and video use `preload="none"`. No media element ever points to another origin.
+6. **External video** (D-016). `video` with `url` renders a button (the facade). Until it is activated there is no request, DNS lookup or connection to the provider. Activation creates one `<iframe>` with `sandbox="allow-scripts allow-same-origin allow-presentation"`, `referrerpolicy="no-referrer"` and `allow="fullscreen"` for an origin on the server-supplied provider allow-list only; any other URL, including an unparsable one, renders a disabled button. The same list drives layer-2 validation (`video_provider_not_allowed`) and the CSP `frame-src` (§4.3.2), so the three can never disagree.
+7. **Failure.** An unknown node type is an error of that block (the reference renderer throws from an exhaustive `switch`; the application catches it per block and shows a "cannot display" notice), never a silent fallback to markup.
+8. **Search highlights and diffs** are returned and rendered as plain text with match ranges or segments, never as markup. The REST contract of card v0.2-14 must say so for every operation that returns highlights.
+
+#### 4.3.2 Content-Security-Policy and other headers
+
+The application sets these headers itself (the code is `packages/browser-security/src/headers.ts`, tested by `headers.test` and, against real browsers, by every spec in `e2e/`); they are not delegated to the proxy.
+
+**Application document** (the HTML shell, answered for `/` and every client-side route; D-083 pages excepted):
+
+```
+Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-<per-response>';
+  img-src 'self'; font-src 'self'; media-src 'self'; connect-src 'self'; frame-src <video origins | 'none'>;
+  object-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'
+Referrer-Policy: no-referrer
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Permissions-Policy: accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()
+X-Content-Type-Options: nosniff
+Cache-Control: no-store
+```
+
+| Directive / header | Reason |
+|---|---|
+| `default-src 'none'` | Every fetch type is opted in explicitly; a new resource type is refused until someone decides. |
+| `script-src 'self'` | All code is a same-origin built file, including the theme bootstrap (§4.3.5). No nonce, hash, `unsafe-inline` or `unsafe-eval`. A nonce is **never** added to `script-src`. |
+| `style-src 'self' 'nonce-…'` | Static style sheet plus the one `<style>` element that CodeMirror appends (§4.3.4). The nonce is 128 random bits per response (`crypto.getRandomValues`), appears only in the header, in the `nonce` attributes and in `<meta property="csp-nonce">`, and is never logged. Style *attributes* are refused (`style-src-attr` falls back to this directive); the CSSOM is not restricted. |
+| `img-src 'self'`, `font-src 'self'`, `media-src 'self'` | Media come from the application's media route; no `data:` and no `blob:`. The build keeps small assets as files (`build.assetsInlineLimit: 0`) because Vite would otherwise inline them as `data:` URLs. A card that needs `blob:` (for example an upload preview) must propose the addition with its own evidence. |
+| `connect-src 'self'` | REST and MCP-adjacent calls only; blocks `fetch`, XHR, `sendBeacon`, WebSocket and EventSource to any other origin. |
+| `frame-src` | The origins of the configured video providers (D-016), each a bare `https` origin; `'none'` by default. Listing an origin in a CSP does not cause a request. Validation refuses wildcards, paths, schemes other than `https` (loopback `http` only when the caller opts in, for tests and development; never in production), the application's own origin (`PUBLIC_ORIGIN`: the frame's sandbox carries `allow-scripts allow-same-origin`, which would let a same-origin frame remove its own sandbox) and anything that could inject another directive. |
+| `object-src 'none'`, `base-uri 'none'`, `form-action 'none'` | No plug-ins; no `<base>` rewriting; the SPA never submits a form natively. |
+| `frame-ancestors 'none'` | The UI cannot be framed (V3.4.6). |
+| `Referrer-Policy: no-referrer` | Same as D-083; external links additionally carry `rel="noopener noreferrer"`. |
+| `Cross-Origin-Opener-Policy: same-origin` | Isolates the browsing context group. WebKit prints an informational console note that the document is not cross-origin isolated because `Cross-Origin-Embedder-Policy` is absent; COEP is deliberately not set because it would break the provider iframes. |
+| `Cross-Origin-Resource-Policy: same-origin` | Other origins cannot embed the application's responses. |
+| `Permissions-Policy` | Disables powerful features the application never uses. A feature name that produced a console warning in any of the three engines was left out (`bluetooth`: unrecognised in Chromium). |
+| `Cache-Control: no-store` | The document carries a per-response nonce. Hashed build assets under `/assets/` are `public, max-age=31536000, immutable`; the unhashed `/theme-init.js` is `no-cache`. |
+
+Not specified, on purpose: `upgrade-insecure-requests` (`PUBLIC_ORIGIN` already requires `https` outside localhost, so no mixed content exists); `report-to`/`report-uri` (no report endpoint exists; the tests use the `securitypolicyviolation` event; a reporting endpoint is a possible later addition, **[Proposed]**); Trusted Types and `require-trusted-types-for` (not evaluated by this card); `Cross-Origin-Embedder-Policy` (see above).
+
+**Other response classes**
+
+| Response | Headers |
+|---|---|
+| REST/JSON and problem responses | `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`, `Referrer-Policy: no-referrer`, `Cross-Origin-Resource-Policy: same-origin`, `X-Content-Type-Options: nosniff`. `Cache-Control` stays with `API_SPECIFICATION.md` §2. |
+| Media files (D-077) | `X-Content-Type-Options: nosniff`, `Cross-Origin-Resource-Policy: same-origin` and the sandboxing policy `Content-Security-Policy: default-src 'none'; sandbox`; all other file controls remain SEC-P5. |
+| Sign-in pages (`/login`, `/auth/link`, their script and style sheet) | Exactly the D-083 profile of §4.1. |
+
+**Ownership.** The application sets every header above. The TLS-terminating proxy owns `Strict-Transport-Security` (V3.4.1; recommended `max-age=31536000; includeSubDomains`, without `preload` unless the operator knowingly opts in) and TLS itself. The proxy MAY add headers, MUST NOT remove or rewrite the application's security headers, MUST NOT inject scripts, styles or frames, and MUST NOT cache `no-store` documents; a second `Content-Security-Policy` added by the operator can only tighten the policy because browsers enforce every policy they receive. `DEPLOYMENT.md` §5 carries the operator-facing statement.
+
+#### 4.3.3 Outbound-request boundaries
+
+**Browser.** With §4.3.2 the page can contact only its own origin, plus a provider origin after an explicit click. Measured with 18 vectors against an unlisted origin (`e2e/csp-render.spec.ts`: `fetch`, XHR, `sendBeacon`, WebSocket, EventSource, `<img>`, `<script>`, `<link rel=stylesheet>`, `<link rel=prefetch>`, `<iframe>`, `<object>`, `<embed>`, `<video>`, `<audio>`, `<a ping>`, `<form>` post, `<base>`, dynamic `import()`): on a page without a policy 17 (Chromium), 15 (Firefox) and 16 (WebKit) of them delivered a request to that origin (the rest send nothing by themselves or are not sent by that engine headless); on the application document none delivered one, and the violation reports covered `connect-src`, `img-src`, `script-src`, `style-src`, `frame-src`, `object-src`, `media-src`, `form-action` and `base-uri`. There is no analytics, font, script or style CDN and the build must not introduce one. What CSP cannot stop is top-level navigation (a link the user clicks, or script-initiated `location` changes): safe rendering (§4.3.1) is the primary control, the policy the second.
+
+**Server.** This profile assumes that no v0.2.0 card makes a server-side request for a URL derived from content: no endpoint accepts a URL to fetch, exports cannot fetch external resources (§5), and source URLs are only stored and displayed. A card that needs such a request must first extend this section. If a later card adds server-side link checking (maintenance queue, FR-MAINT-*; `KNOWLEDGE_MAINTENANCE.md`), that card must implement at least the following profile, with its own tests. **[Approved, D-084]** only as the *minimum policy* of such a future feature: v0.2 never fetches a URL derived from content; before any server-side fetching exists the owner must opt in to the feature, a separate security review must be completed and an owner-approved spec PR must extend this section (the profile below does not authorise any fetching by itself), and the feature stays off unless the owner enables it:
+
+1. Only a background job over *stored* source URLs, never a request-time fetch and never an endpoint that takes a URL; result stored is a status class and a time, never a body or headers; nothing is returned to a client that was fetched from the target.
+2. `http` and `https` only, ports 80 and 443 only, no credentials in the URL, no cookies, no `Authorization`, no `Referer`, a fixed `User-Agent`.
+3. Resolve the host once, reject the request if **any** resolved address is loopback, unspecified, private (RFC 1918, `fc00::/7`), link-local (`169.254.0.0/16` including the metadata address, `fe80::/10`), carrier-grade NAT (`100.64.0.0/10`), multicast, reserved or documentation space, or an IPv4-mapped/compatible IPv6 form of any of them, then connect to the validated address (pinned, so a second lookup cannot rebind it) with the original `Host` and SNI.
+4. Redirects are followed manually, at most 5, and every hop repeats rules 2 and 3.
+5. Connect timeout 5 s, total 10 s, response read capped at 64 KiB and then discarded, at most 4 concurrent requests and one per host at a time; `HEAD` first, `GET` only as the fallback.
+6. Test cases that must exist before the feature is accepted: each blocked address class in decimal, hex, octal, IPv6 and mapped forms; a hostname resolving to both a public and a private address; DNS rebinding between check and connect; redirect to a private address, to a non-HTTP scheme and to a different port; redirect loop; slow-loris and oversized body; credentials in the URL.
+
+#### 4.3.4 CodeMirror 6 style mechanism under the enforced CSP
+
+`@codemirror/view` mounts its base theme, our theme, the highlight style, the search panel and the autocomplete tooltip through `style-mod`. For a **document** root `style-mod` creates one `<style>` element and rewrites its text whenever a module is added (for example when the theme facet is reconfigured); for a **shadow** root it adopts one constructable style sheet instead. Under `style-src 'self'` the `<style>` element is refused: measured in all three engines, the editor then has no CodeMirror styling at all (the scroller is `display: block` instead of `flex`) and `style-src-elem` violations are reported (`e2e/csp-controls.spec.ts`, negative control). No other editor feature needs a style attribute: CodeMirror sets inline styles through `element.style.cssText` and property assignment, which are CSSOM operations and are not restricted.
+
+| Candidate | Result | Decision |
+|---|---|---|
+| **A. Nonce**: editor in the light DOM, `style-src 'self' 'nonce-N'`, `EditorView.cspNonce.of(N)` | Passes the full interaction test in Chromium, Firefox and WebKit; exactly one nonced `<style>` element; zero violations; the `nonce` attribute is hidden from the DOM and `<meta property="csp-nonce">`'s `.nonce` property still returns it, which is how the editor receives it, in all three | **Chosen** |
+| **B. Shadow DOM**: editor in an open shadow root, `style-src 'self'` | Passes the same test in all three engines with no nonce and no `<style>` element (adopted style sheet) | **Verified alternative.** Not chosen: the document, the nonce-free shell and its caching are attractive, but global CSS (Tailwind utilities, tokens as classes) and React Aria portals do not cross the shadow boundary, and selection/IME/assistive-technology behaviour in shadow roots is the least-exercised path |
+| `'unsafe-inline'` in `style-src` | Not tested, not allowed | Rejected: the card forbids assuming it; it would also allow injected `<style>` and style attributes |
+| Hash of the `<style>` text | Not tested | Rejected: the text depends on the loaded extensions and changes on every reconfiguration, so no stable hash exists |
+
+Requirements that follow from the choice:
+
+- The document is generated per response: `no-store`, a fresh nonce, and **every** occurrence of the placeholder replaced (Vite: `html: { cspNonce: '__CSP_NONCE__' }` puts the placeholder on the tags it emits and writes `<meta property="csp-nonce">`; the server does `replaceAll`). The editor reads `document.querySelector('meta[property="csp-nonce"]').nonce` and passes it to `EditorView.cspNonce`; Vite's preload helper reads the same tag for lazily loaded chunks (the editor is a lazy chunk, D-078, and loads under the policy).
+- Colours come from CSS custom properties in the one static style sheet (`:root[data-theme=…]`, §4.3.5), and the CodeMirror theme and `HighlightStyle` refer to them with `var(--…)`. A theme change then swaps variable values and injects nothing. The editor's only theme-dependent code is the `EditorView.darkTheme` facet (CodeMirror's `&light`/`&dark` base rules), reconfigured through a `Compartment`; measured: it works under the nonce (and in the shadow root) and flips the gutter border and the other `&dark` rules.
+- A `<style>` without the nonce is refused even though the page has a nonce (`csp-controls.spec.ts` › enforcement): injected styles do not apply.
+- An autocomplete popup, the completion info panel and the search panel are positioned and styled in all three engines; selected-option, search-match and panel colours are computed from the tokens (`csp-editor.spec.ts` asserts the computed values, WCAG contrast of the editor text and gutter, and that no violation, page error, console error or console warning occurred).
+- Other libraries: a static scan of the production code of `react-aria-components` 1.23.0, `@tanstack/react-router`, `@tanstack/react-query` and `react-dom` found no runtime `<style>` creation. Findings for the UI card to keep in mind: `react-aria-components` `TokenField` adopts a constructable style sheet (CSSOM, allowed; not used by the planned screens); TanStack Router's SSR `<Scripts>`/`ScriptOnce`/head assets use `dangerouslySetInnerHTML` and must not be used (no SSR, D-041). This is a source scan, not a runtime test; card v0.2-11 reruns the editor test with the real UI (§4.3.7).
+
+#### 4.3.5 Theme bootstrap
+
+Preference values are Light, Dark and System (card v0.2-11). Specification:
+
+1. **System is the absence of `data-theme`.** The static style sheet defines the dark tokens in `@media (prefers-color-scheme: dark) { :root:not([data-theme]) { … } }` and `color-scheme: light dark`, so System follows operating-system changes live with no script, and with scripting disabled (measured with JavaScript off).
+2. **Light and Dark** are `data-theme="light|dark"` on `<html>`, stored by the application under the key `noetelia.theme` in `localStorage`, and applied **before the first paint** by a classic, blocking, same-origin script in `<head>` before the style sheet: `<script src="/theme-init.js"></script>`. It reads the key in a `try`/`catch` and sets one attribute through the DOM. It has no inline code, so `script-src` needs no nonce or hash. It is served `Cache-Control: no-cache` (revalidated, tiny); the hashed application bundle is not involved, so a slow or failing bundle cannot cause a flash.
+3. **Unavailable storage** (blocked, private mode, quota): the script and the application catch the error, System applies, the choice made on the page lasts for that page view only, and there is no page error (measured with `Storage` methods that throw).
+4. **Only System reacts to the operating system**: an explicit Light or Dark ignores later `prefers-color-scheme` changes; the application listens to the media query only to reconfigure widgets that need an explicit flag (the editor).
+5. **Rejected:** an inline bootstrap (needs a per-response script nonce or a build-time hash in `script-src`; refused without one in all three engines, `csp-controls.spec.ts`) and applying the stored preference from the application bundle (flashes: control test `theme.spec.ts` shows the attribute arriving after the first paint when the module is late).
+6. **No-flash test:** `theme.spec.ts` records `data-theme` mutations and paint timing from before the first script and asserts the attribute precedes the first paint, with the application module delayed by 600 ms; the control variant proves the detector sees a late attribute.
+
+#### 4.3.6 Supported browser matrix
+
+**[Approved, D-084]** No browser matrix existed in the baseline; the owner adopted the following one on 2026-12-11. Nothing outside Tier 1 is promised unless it is verified and recorded.
+
+| Tier | Browsers | Evidence required |
+|---|---|---|
+| 1 — automated on every PR | The engines Playwright ships, at the version pinned by `@noetelia/browser-security`: Chromium (Chrome/Edge), Firefox, WebKit (Safari engine) | The enforced-CSP editor, rendering, outbound and theme tests of `e2e/` pass in all three (the CI job `Browser security tests`) |
+| 2 — manual smoke before each minor release | Real Safari on macOS and on iOS/iPadOS, always. Chrome on Android only if Android support is promised for that release | The manual smoke list of §4.3.7, item 6, recorded with browser and OS versions and the browser console; Playwright WebKit on Linux is not Safari, so this tier is the only evidence for real Safari |
+| Best-effort, not promised | Previous major versions of desktop Chrome, Edge and Firefox (and Firefox ESR) | Not promised until consistently verified; a defect is handled on its merits. Do not state support for a version that has not been verified and recorded |
+| Out of scope | Browsers without constructable style sheets, `Intl`-complete ES2024 or CSS custom properties | Not tested; no support promise |
+
+Evidence of this card (Playwright 1.65.2, Linux x86-64, headless): **Chromium 159.0.8154.6, Firefox 159.0, WebKit 27.2**, 63 browser tests = 21 per engine, all passed, zero CSP violations, page errors or console errors/warnings in the positive cases; run details and per-test results are in the evidence note. Floor versions are not claimed from this run (only the current engines were exercised); Tailwind CSS's published minimum for the version chosen by card v0.2-11 must be compared with this matrix before that card claims a floor.
+
+#### 4.3.7 Hand-off and acceptance for the UI card (v0.2-11)
+
+Card v0.2-11 starts from `packages/browser-security` and must keep this profile:
+
+1. Serve the document with `documentHeaders({ styleNonce, videoFrameOrigins, publicOrigin })` (or an exact port), assets with `assetHeaders()`, `/theme-init.js` (or its hashed build output) as a blocking head script without a nonce, and the API with `apiHeaders()`; generate a fresh nonce per document response and replace the Vite placeholder everywhere.
+2. Mount CodeMirror in the light DOM with `EditorView.cspNonce` (candidate A). Use candidate B only if a later card documents a reason and repeats the evidence.
+3. Use `katex.render` and the renderer rules of §4.3.1; no `style` attributes, `dangerouslySetInnerHTML` or `renderToString`; `build.assetsInlineLimit: 0`; no third-party origin in any directive.
+4. Move the evidence tests onto the real UI: the same typing, autocomplete (internal-link, source and directive pickers), search and theme steps, with the same assertions of computed styling, zero `securitypolicyviolation` events, zero page errors and zero console errors/warnings, in all Tier 1 engines; keep the negative controls running against the real shell (the real build must also *fail* the control when the nonce is removed).
+5. Rerun axe and the contrast checks on the real editor colours (the tokens of the evidence page are a placeholder, not a design).
+6. Manual Tier 2 smoke before each minor release on real Safari (macOS and iOS/iPadOS), and on Chrome for Android only if Android support is promised for that release: sign in, open an article, type in the editor, accept an autocomplete suggestion, search in the editor, switch Light/Dark/System, load an allow-listed video; record browser and OS versions and the browser console (no CSP message).
+7. Own the fail-closed handling of `publicOrigin` (D-084): the production wiring must refuse to start, or refuse to serve the document, when `PUBLIC_ORIGIN` is missing or invalid, instead of silently skipping the own-origin refusal of `assertFrameOrigin` (the parameter is optional in `packages/browser-security` only because it is a library; the product must not treat "not supplied" as "allowed"), and test it.
+
+#### 4.3.8 Test map
+
+| Claim | Test |
+|---|---|
+| Exact policies, nonce handling, origin validation, no `unsafe-*` | `packages/browser-security/src/headers.test.ts` (23 tests) |
+| Forbidden DOM sinks are reported by lint, one case per spelling (§4.3.1 item 1) | `scripts/eslint-web-sinks.test.js` (46 tests) |
+| Typing, autocomplete, search and theme under the enforced CSP; computed styling; zero violations; same-origin requests only | `e2e/csp-editor.spec.ts` (nonce and shadow, each engine) |
+| The recorder detects violations; policy enforced (inline script/style/handler/eval/`javascript:`/un-nonced style); nonce freshness; one `<style>` element | `e2e/csp-controls.spec.ts` |
+| Hostile text, links, ids, code language, media, callout kind, citation kind/stance, internal-link kind, `alt`/`title` text and TeX render inert (a refused internal link keeps its label); KaTeX styled through the CSSOM; `renderToString` refused; click-to-load video; every outbound vector refused, with a no-policy control that shows the vectors do fire | `e2e/csp-render.spec.ts` |
+| Theme: no flash, System without script, Light ignores the OS, unavailable storage, persistence | `e2e/theme.spec.ts` |
+
+Remaining limits, stated plainly: the evidence page is a harness, not the product UI; the renderer there is a reference, not the production renderer; Playwright WebKit and Firefox on Linux are not Safari or Firefox on the owner's devices; no assistive-technology or IME test was run; the server-side link-check minimum policy (§4.3.3) is specified, not implemented or tested, and v0.2 does not fetch URLs.
 
 ## 5. Files, exports and recovery boundaries
 
@@ -287,8 +435,8 @@ Chapter names were checked against OWASP's 5.0.0 release CSV. Durable source loc
 | V7.4.3 | Option to end other sessions after a password change | `session.integration` › changes the password and, by default, ends every other session; keeps the other sessions when asked to |
 | V7.4.4 | Logout reachable from every authenticated page | v0.1.0 has one authenticated page, `/login`: `pages.test` › login page script › signs out with the CSRF token and returns to the form; the application UI follows with the web application card |
 | V3.2.1, V3.2.2 | Content is rendered in the right context; text is inserted as text | `pages.test` › auth.css and auth.js make no external request and use no eval-like construct (script uses `textContent` only: no `innerHTML`, `eval`, `document.write`); pages are `text/html` or `text/javascript`/`text/css` with `nosniff` |
-| V3.4.3, V3.4.5, V3.4.6 | `Content-Security-Policy`, referrer policy, `frame-ancestors` on every response of the sign-in pages | `pages.test` › serves each of the four URLs with the approved headers (exact values, D-083); `pages.integration` › serves each of the four URLs without a session, with the approved headers (running server); `scripts/compose-smoke.sh` repeats the check on the deployed stack. Other responses: *later* (SEC-P4 remainder) |
-| V3.4.1 | HSTS on all responses | the TLS-terminating reverse proxy sets it (DEPLOYMENT.md §5); the application does not terminate TLS. Which headers the proxy must send is part of the open SEC-P4 proxy contract |
+| V3.4.3, V3.4.5, V3.4.6 | `Content-Security-Policy`, referrer policy, `frame-ancestors` on every response of the sign-in pages | `pages.test` › serves each of the four URLs with the approved headers (exact values, D-083); `pages.integration` › serves each of the four URLs without a session, with the approved headers (running server); `scripts/compose-smoke.sh` repeats the check on the deployed stack. Application document, assets and API: §4.3.2, `headers.test` and `e2e/*` of `packages/browser-security` (exact values, then enforced by Chromium, Firefox and WebKit); the server wiring is the web-serving card's test |
+| V3.4.1 | HSTS on all responses | the TLS-terminating reverse proxy sets it (DEPLOYMENT.md §5); the application does not terminate TLS. The proxy contract (HSTS only; it must not remove or rewrite the application's headers) is §4.3.2 |
 | V7.4.5, V7.5.2 | View and end sessions | `session.integration` › session administration (list, revoke, pagination, 404/400 handling) |
 | V7.5.1 | Re-authentication before changing authentication data | `session.integration` › requires the current password and never reveals which part was wrong beyond the field |
 | V7.6.2 | A session is created only by an explicit action | `session.integration` › login; `setup.integration` › link exchange; no implicit session creation on any other route |
@@ -355,7 +503,7 @@ Absolute refresh-token expiry is resolved by D-072 (no exception needed). No exc
 - **[Approved, D-082] SEC-P1:** resolved by the owner's disposition recorded in §2.2; the authorization-server library question belongs to SEC-P2 (device tokens, v0.5.0).
 - **[Proposed] SEC-P2:** Select token format/validation/key-rotation and access-token revocation semantics; define absolute refresh-token lifetime to close the ASVS-versus-idle-only D-034 gap.
 - **SEC-P3:** REST v0.1.0–v0.2.0 operations (including restore and revert) are specified in `API_SPECIFICATION.md` §4.2 and await owner approval of the spec PR; still to be specified with their milestones: unmerge, export, feedback and all MCP operations. No implicit scope hierarchy or `admin` wildcard is specified.
-- **[Proposed] SEC-P4:** Approve the browser security-header/CSP and proxy ownership profile plus safe outbound link-check destinations/redirect/timeout policy. Only the header profile of the four v0.1.0 sign-in page URLs is approved (D-083, §4.1); everything else remains open.
+- **[Approved, D-084] SEC-P4:** the application-UI header/CSP profile, proxy ownership, safe rendering, CodeMirror style mechanism, theme bootstrap, browser matrix (§4.3.6) and the minimum policy of a future owner-opt-in link checker (§4.3.3) are adopted (D-084; the sign-in pages stay D-083). Not specified: a CSP reporting endpoint and Trusted Types. Still to come: fail-closed production `publicOrigin` handling (card v0.2-11) and, before any server-side URL fetching, the owner's opt-in, a separate security review and a spec PR.
 - **[Proposed] SEC-P5:** Approve upload/decoded-resource/export limits, revision-aware GC grace, Chromium isolation and offline malicious-file scanning/quarantine/failure/update policy. No scanning dependency is selected here.
 - **[Proposed] SEC-P6:** Approve operational key/secret lifecycle, local secret-file controls, database privileges/authentication, backend-link and at-rest/backup protection, operational-log retention and invalid-config behavior. For purge/audit reconciliation, recommend retaining opaque entity/revision identifiers in audit without dereferenceable purged payload, content excerpts or cascading deletion of audit rows; the exact referential design needs data-model review. ASVS evidence or explicit exceptions remain necessary.
 - **[Proposed] SEC-P7:** Enable, verify and publish a private vulnerability-reporting channel; until then only a confirmed private owner contact may receive details. No contact address or response SLA is invented.

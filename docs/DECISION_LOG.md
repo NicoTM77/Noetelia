@@ -1341,3 +1341,13 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   GitHub approval of the owner-gated PR.
 - **Affects:** FR-AUTH-002/006, NFR-SEC-004/008, D-036, D-082 (item 9), `SECURITY.md` §2.1, §4.1,
   §9.1, `DEPLOYMENT.md` §4.
+
+### D-084 · 2026-12-11 · Browser security profile of the application UI (SEC-P4, BR-20)
+
+- **Decision:** the owner adopts `SECURITY.md` §4.3 (card v0.2-1, issue #32, PR #48) as the browser security profile of the application UI: safe rendering of the canonical AST, the Content-Security-Policy and the other response headers, proxy header ownership, the outbound-request boundaries, the CodeMirror style mechanism (nonce, no `'unsafe-inline'`) and the theme bootstrap (blocking same-origin script). It completes SEC-P4 for the application UI; the four sign-in page URLs keep D-083.
+- **Browser matrix (§4.3.6), with the owner's refinements:** pinned Chromium, Firefox and WebKit run automatically on every PR (Tier 1). Before each minor release real Safari on macOS and on iOS/iPadOS is smoke-tested manually; Chrome on Android is included only if Android support is promised. Previous-major desktop versions are best-effort until consistently verified; unverified coverage is not promised.
+- **Link checker (§4.3.3):** approved only as the *minimum policy* of a possible future owner-opt-in link checker. Before any server-side fetching of URLs derived from content, a separate security review and an owner-approved spec PR are required. v0.2 stores and displays source URLs and never fetches them.
+- **CI:** `Browser security tests` becomes a required check on `develop` only after PR #48 has been merged and the context has been verified on a docs-only PR that targets `develop`; no ruleset change before that evidence. This decision does not make it required on `main`.
+- **Ownership:** card v0.2-11 owns fail-closed handling of the production `publicOrigin`.
+- **Does not waive:** independent review, exact-head CI or the owner's GitHub code-owner approval of the owner-gated PR. A CSP reporting endpoint and Trusted Types remain unspecified.
+- **Affects:** BR-20, SEC-P4, D-041, D-078, D-079, D-083, `SECURITY.md` §4.3/§9, `CI_CD.md`, `TESTING_STRATEGY.md` §7, `UX_REQUIREMENTS.md` §5, `DEPLOYMENT.md` §5.

@@ -58,6 +58,7 @@ matches, so renaming a job without updating the rulesets leaves the PR blocked.
 | `Unit tests` | `ci.yml` / `unit-tests` | `pnpm test` (Vitest in every package, incl. `spec/` contract and vector tests) and `pnpm test:scripts` (tests of the CI scripts) | PRC-CI-001/002, PRC-TEST-001, D-059 |
 | `Build` | `ci.yml` / `build` | `pnpm build` (every package, `vite build` for the web app) | PRC-CI-002 |
 | `Integration tests` | `ci.yml` / `integration-tests` | `pnpm test:integration` against a digest-pinned PostgreSQL 18 service container (`TEST_DATABASE_URL`; CONTRIBUTING.md) | PRC-TEST-001, D-042 |
+| `Browser security tests` | `ci.yml` / `browser-security` | `pnpm --filter @noetelia/browser-security run test:browsers`: Playwright (Chromium, Firefox, WebKit; browsers installed in the job) runs the enforced-CSP editor, rendering, outbound and theme tests against the header profile of `SECURITY.md` §4.3. Not yet a required check. D-084: it becomes required on `develop` only after PR #48 is merged and the context has been verified on a docs-only PR that targets `develop`; the owner applies the ruleset change (S-10, S-11) and none is made before that evidence | SEC-P4 / BR-20, TEST-P1 |
 | `Compose smoke test` | `ci.yml` / `compose-smoke` | `scripts/compose-smoke.sh`: builds the image from the `Dockerfile`, clean `docker compose up`, readiness, restart persistence; never pushes | PRC-CI-002 (container build), NFR-DEP-001/002 |
 | `Licence check` | `policy.yml` / `licence-check` | `scripts/check-licenses.js`: production dependencies must be on the D-007 allow-list; `citeproc` is the only exception (D-045, ADR-0005). Development-only tooling is not checked (D-007) | D-007, D-045, NFR-SEC-007 |
 | `Dependency audit` | `policy.yml` / `dependency-audit` | `pnpm audit --prod --audit-level high`. Reads the live advisory database, so it can turn red on an unchanged commit when a new advisory is published: update or assess the dependency | D-058, PRC-CI-002 |
@@ -66,7 +67,7 @@ matches, so renaming a job without updating the rulesets leaves the PR blocked.
 | `Source branch` | `policy.yml` / `source-branch` | PRs into `main` must come from `develop` or `hotfix/*` of this repository; PRs into `develop` pass | D-008, PRC-GIT-001 |
 | `Workflow analysis` | `policy.yml` / `workflow-analysis` | zizmor (hash-locked by `zizmor-action`) over `.github/`, findings fail the job; configuration in `.github/zizmor.yml` | D-058 |
 
-**Recommended required checks:** all thirteen names above on **both** `develop` and `main`
+**Recommended required checks:** all thirteen names above on **both** `develop` and `main`. The `Browser security tests` check is additional and not yet required; D-084 approves making it required on `develop` only (after the verification described in its row), not on `main`
 (`Source branch` passes trivially for `develop`, so one list serves both rulesets). The owner
 applies them (D-005); this repository change does not alter any ruleset. Per D-008 and
 `GIT_WORKFLOW.md` §5, require them only now that they exist and report.
