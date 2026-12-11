@@ -132,7 +132,7 @@ describe('operations are bound to the scope matrix (§3.4, §4.2)', () => {
       expect(matrixByKey.has(key)).toBe(false);
       expect(operations.some((o) => o.operationId === key)).toBe(false);
     }
-    expect(apiSpec).toMatch(/\| G-1 \|[^\n]*\| decided \(owner approved\) \|/u);
+    expect(apiSpec).toMatch(/\| G-1 \|[^\n]*\| decided \(owner approved, D-086\) \|/u);
   });
 
   it('copies the matrix annotations onto each operation (x-noetelia-*)', () => {
@@ -930,6 +930,154 @@ describe('document grammar errors are named and located (review M5, UX R3; P-1)'
     }
     expect(items[0]?.['span']).toBeDefined();
     expect(items[2]?.['span']).toBeUndefined();
+  });
+});
+
+describe('claim removal by editing the body needs a confirmation (review N1; D-014, G-1, P-2)', () => {
+  /** The operations through which a claim can disappear (claims have no write operation, G-1). */
+  const claimRemovingOperations = ['section.update', 'article.update', 'revision.revert'];
+
+  it('states the rule on every write that can remove a claim', () => {
+    for (const key of claimRemovingOperations) {
+      const text = String(operationOf(key)['description']);
+      expect([key, text.includes('dependents_require_confirmation')]).toEqual([key, true]);
+      expect([key, text.includes('details.claim_ids')]).toEqual([key, true]);
+      expect([key, text.includes('Claim removal')]).toEqual([key, true]);
+      expect([key, headerNames(key).includes('X-Confirmation-Token')]).toEqual([key, true]);
+    }
+  });
+
+  it('answers the 409 conflict response with an example that lists the claims and their dependents', () => {
+    for (const key of claimRemovingOperations) {
+      expect([key, statusCodes(operationOf(key)).includes('409')]).toEqual([key, true]);
+    }
+    const example = exampleValue('ErrorClaimDependents');
+    const items = example['errors'] as JsonRecord[];
+    expect(items).toHaveLength(1);
+    const item = asRecord(items[0], 'item');
+    expect(item['code']).toBe('dependents_require_confirmation');
+    const details = asRecord(item['details'], 'details');
+    expect(details['claim_ids']).toHaveLength(1);
+    const dependents = details['dependents'] as JsonRecord[];
+    expect(dependents.map((d) => d['kind']).sort()).toEqual(['citation', 'relationship']);
+    for (const dependent of dependents) expect(dependent['entity_type']).toBe('claim');
+    const conflictResponse = asRecord(
+      asRecord(components['responses'], 'responses')['Conflict'],
+      'Conflict',
+    );
+    const conflict = asRecord(
+      asRecord(conflictResponse['content'], 'content')['application/problem+json'],
+      'problem',
+    );
+    expect(Object.keys(asRecord(conflict['examples'], 'examples'))).toContain('claim_dependents');
+    const validators = createOpenApiValidators(doc);
+    expect(validators.compile({ $ref: '#/components/schemas/Problem' })(example)).toBe(true);
+    for (const dependent of dependents) {
+      expect(validators.compile({ $ref: '#/components/schemas/DependentSummary' })(dependent)).toBe(
+        true,
+      );
+    }
+  });
+
+  it('says what happens to the relationships and when no confirmation is needed', () => {
+    const start = apiSpec.indexOf('- **Claim removal (D-014, G-1; proposal P-2).**');
+    expect(start).toBeGreaterThan(0);
+    const text = apiSpec.slice(start, apiSpec.indexOf('\n', start));
+    for (const phrase of [
+      '`disputes` or `supports` relationship',
+      'soft-deleted with it',
+      '`trash.restore`',
+      '`details.claim_ids`',
+      '`section.update`',
+      'document save of `article.update`',
+      '`revision.revert`',
+      'A claim without dependents is removed without confirmation',
+    ])
+      expect([phrase, text.includes(phrase)]).toEqual([phrase, true]);
+    expect(apiSpec).toMatch(
+      /\| P-2 \|[^\n]*\| decided \(proposal; owner and UX approve with the PR\) \|/u,
+    );
+  });
+
+  it('lists the claim removal among the cases of the token header and the item code', () => {
+    expect(
+      String(asRecord(componentParameters['ConfirmationTokenHeader'], 'h')['description']),
+    ).toContain('removes a claim with dependents');
+    const entry = asRecord(itemCodes['dependents_require_confirmation'], 'dependents');
+    expect(String(entry['description'])).toContain('details.claim_ids');
+    expect(String(schemaOf('Claim')['description'])).not.toContain('gap G-1');
+  });
+});
+
+describe('the owner decisions D-6 and G-1 are recorded as D-086 (review N2)', () => {
+  const log = readText(join(repoRoot, 'docs', 'DECISION_LOG.md'));
+  const start = log.indexOf('### D-086 ·');
+
+  it('has an entry in the format of D-085 with Decision, Does not waive and Affects', () => {
+    expect(start).toBeGreaterThan(0);
+    const entry = log.slice(start);
+    for (const part of ['- **Decision:**', '- **Does not waive:**', '- **Affects:**'])
+      expect([part, entry.includes(part)]).toEqual([part, true]);
+    for (const part of ['D-6', 'G-1', 'X-Confirmation-Token', 'X-Delete-Reason', '`claim.delete`'])
+      expect([part, entry.includes(part)]).toEqual([part, true]);
+  });
+
+  it('is referenced from §14.4 and from the changelog', () => {
+    const table = apiSpec.slice(apiSpec.indexOf('### 14.4'), apiSpec.indexOf('### 14.5'));
+    expect(table).toMatch(/\| D-6 \|[^\n]*D-086[^\n]*\|/u);
+    expect(table).toMatch(/\| G-1 \|[^\n]*D-086[^\n]*\|/u);
+    expect(readText(join(specRoot, 'CHANGELOG.md'))).toContain('D-086');
+  });
+
+  it('leaves no stale statement that D-6 or G-1 is open', () => {
+    expect(apiSpec).not.toContain('wire form is not specified yet');
+    expect(apiSpec).not.toContain('(D-6, open)');
+  });
+});
+
+describe('the confirmation fingerprint and the purge result invariants (review L2, L3)', () => {
+  it('states that headers, including X-Delete-Reason, are outside the fingerprint', () => {
+    expect(apiSpec).toContain('headers are not part of the fingerprint');
+    expect(apiSpec).toContain('`X-Delete-Reason` is recorded with the trash entry');
+    expect(
+      String(asRecord(componentParameters['ConfirmationTokenHeader'], 'h')['description']),
+    ).toContain('`X-Delete-Reason` are excluded');
+  });
+
+  it('enforces in the schema that the purge instants are null exactly when no media was withdrawn', () => {
+    const validators = createOpenApiValidators(doc);
+    const result = validators.compile({ $ref: '#/components/schemas/PurgeResult' });
+    const withMedia = exampleValue('PurgeResultExample');
+    expect(result(withMedia)).toBe(true);
+
+    const noMedia = clone(withMedia);
+    asRecord(noMedia['counts'], 'counts')['media_withdrawn'] = 0;
+    noMedia['media_withdrawn_at'] = null;
+    noMedia['earliest_unlink_at'] = null;
+    expect(result(noMedia)).toBe(true);
+
+    const nullDespiteMedia = clone(withMedia);
+    nullDespiteMedia['media_withdrawn_at'] = null;
+    expect(result(nullDespiteMedia)).toBe(false);
+    const earliestNullDespiteMedia = clone(withMedia);
+    earliestNullDespiteMedia['earliest_unlink_at'] = null;
+    expect(result(earliestNullDespiteMedia)).toBe(false);
+
+    const instantDespiteNoMedia = clone(noMedia);
+    instantDespiteNoMedia['media_withdrawn_at'] = withMedia['purged_at'];
+    expect(result(instantDespiteNoMedia)).toBe(false);
+    const earliestDespiteNoMedia = clone(noMedia);
+    earliestDespiteNoMedia['earliest_unlink_at'] = withMedia['earliest_unlink_at'];
+    expect(result(earliestDespiteNoMedia)).toBe(false);
+  });
+
+  it('keeps the equalities the schema cannot express true in the example', () => {
+    const example = exampleValue('PurgeResultExample');
+    expect(example['media_withdrawn_at']).toBe(example['purged_at']);
+    const withdrawn = Date.parse(String(example['media_withdrawn_at']));
+    const graceMs = Number(example['gc_grace_seconds']) * 1000;
+    expect(Date.parse(String(example['earliest_unlink_at']))).toBe(withdrawn + graceMs);
+    expect(String(schemaOf('PurgeResult')['description'])).toContain('exactly when');
   });
 });
 

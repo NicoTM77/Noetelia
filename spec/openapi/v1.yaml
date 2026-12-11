@@ -37,8 +37,13 @@ x-noetelia-item-codes:
     description: The ordered (source, target, type) relationship already exists.
   dependents_require_confirmation:
     status: 409
-    description: The delete has dependents; `details.dependents` lists them; repeat with the
-      `X-Confirmation-Token` of a dry run (D-013/D-014).
+    description: "The write has dependents; `details.dependents` lists them; repeat with the
+      `X-Confirmation-Token` of a dry run (D-013/D-014). For a delete the dependents are those of
+      the deleted entity. For a section write that removes a claim (`section.update`, the document
+      save of `article.update`, `revision.revert`; API_SPECIFICATION.md §14.3, \"Claim removal\")
+      `details.claim_ids` lists the removed claims that have dependents and `details.dependents`
+      the `disputes`/`supports` relationships and citations of entity type `claim`; nothing is
+      written."
   confirmation_required:
     status: 409
     description: A `superseded` write (`article.update`, `section.update`, `source.update`,
@@ -1288,7 +1293,12 @@ paths:
         document save is conditional on the article `If-Match`; because every section write changes
         the article revision (API_SPECIFICATION.md §14.3, "Article revisions"), a document save
         after a concurrent section edit is a real `412 stale_revision` and never overwrites that
-        edit. Session principal only until the change-class wire form is shared with MCP
+        edit. A document save that removes a claim with dependents (`disputes`/`supports`
+        relationships, citations; claims have no write operation, G-1) answers `409
+        dependents_require_confirmation` with `details.claim_ids` and `details.dependents` unless
+        the matching `X-Confirmation-Token` is sent; with it the relationships of the removed
+        claim are soft-deleted in the same transaction (API_SPECIFICATION.md §14.3, \"Claim
+        removal\"). Session principal only until the change-class wire form is shared with MCP
         (API_SPECIFICATION.md §4.2 R7).
       parameters:
         - $ref: "#/components/parameters/ArticleId"
@@ -1582,8 +1592,14 @@ paths:
         "Article revisions"), and the response lists the new tokens in `affected_articles`, so
         an editor that holds the article adopts its new token without a re-read. A whole-article
         document save compares the article token: after a concurrent section edit it answers a
-        true `412`, never overwriting the edit. `dry_run=true` validates and returns warnings and a
-        confirmation token; a `superseded` write needs that token in `X-Confirmation-Token`.'
+        true `412`, never overwriting the edit. `dry_run=true` validates and returns warnings, the
+        dependents and a confirmation token; a `superseded` write needs that token in
+        `X-Confirmation-Token`. So does an edit that removes a claim with dependents
+        (`disputes`/`supports` relationships, citations; claims have no write operation, G-1):
+        without the token the answer is `409 dependents_require_confirmation` with
+        `details.claim_ids` and `details.dependents` and nothing is written; with it the
+        relationships of the removed claim are soft-deleted in the same transaction
+        (API_SPECIFICATION.md §14.3, "Claim removal").'
       parameters:
         - $ref: "#/components/parameters/SectionId"
         - $ref: "#/components/parameters/DryRun"
@@ -2707,7 +2723,11 @@ paths:
         "Change class"): a revert with class `superseded` needs a `reason` and the
         `X-Confirmation-Token` of a matching dry run. Reverting a section is a section write: it
         changes the revision of every affected article and the response lists them in
-        `affected_articles` (API_SPECIFICATION.md §14.3, "Article revisions").'
+        `affected_articles` (API_SPECIFICATION.md §14.3, "Article revisions"). A revert of a section
+        or an article that removes a claim with dependents is subject to the same rule as any
+        section write: `409 dependents_require_confirmation` with `details.claim_ids` and
+        `details.dependents` unless the matching `X-Confirmation-Token` is sent
+        (API_SPECIFICATION.md §14.3, "Claim removal").'
       parameters:
         - $ref: "#/components/parameters/RevisionId"
         - $ref: "#/components/parameters/DryRun"
@@ -3219,9 +3239,12 @@ components:
       description: "The `confirmation_token` of a matching dry run (API_SPECIFICATION.md §14.3). It
         travels in a header on every operation that takes it, never in the URL or the body, so it
         stays out of access logs, browser history and request fingerprints (ASVS V14.2.1,
-        SECURITY.md). Required for a `superseded` write and for a delete with dependents: absent is
-        `409 confirmation_required` or `409 dependents_require_confirmation`; present but not
-        usable is `409 confirmation_invalid` (`details.reason`: `expired`, `void`, `mismatch`)."
+        SECURITY.md). Required for a `superseded` write, for a delete with dependents and for a
+        section write that removes a claim with dependents (`section.update`, the document save of
+        `article.update`, `revision.revert`): absent is `409 confirmation_required` or `409
+        dependents_require_confirmation`; present but not usable is `409 confirmation_invalid`
+        (`details.reason`: `expired`, `void`, `mismatch`). The header is not part of the request
+        fingerprint the token is bound to (the token itself and `X-Delete-Reason` are excluded)."
       schema:
         $ref: "#/components/schemas/ConfirmationToken"
     DeleteReasonHeader:
@@ -3534,6 +3557,8 @@ components:
           examples:
             dependents:
               $ref: "#/components/examples/ErrorDependents"
+            claim_dependents:
+              $ref: "#/components/examples/ErrorClaimDependents"
             confirmation_invalid:
               $ref: "#/components/examples/ErrorConfirmationInvalid"
             folder_not_empty:
@@ -3849,7 +3874,9 @@ components:
         kind:
           type: string
           description: "Open set: `citation`, `relationship`, `child_section`, `claim`, `article`,
-            `child_folder`, `tag_assignment`."
+            `child_folder`, `tag_assignment`. For a claim removal (API_SPECIFICATION.md §14.3,
+            \"Claim removal\") the entries have entity type `claim` and kind `relationship` or
+            `citation`, with the number of such dependents of the removed claims."
         count:
           type: integer
           minimum: 1
@@ -4782,8 +4809,10 @@ components:
         updated_at:
           $ref: "#/components/schemas/Timestamp"
       description: "Read model derived from the claim directives of section bodies (provenance-1.md §1).
-        v0.2.0 binds no claim write operation (gap G-1): claims are written through
-        `section.update`."
+        v0.2.0 binds no claim write operation (decision G-1, D-086): claims are written through
+        the section body (`section.update`, the document save of `article.update`,
+        `revision.revert`), and removing a claim that has dependents needs a confirmation
+        (API_SPECIFICATION.md §14.3, \"Claim removal\")."
     Source:
       allOf:
         - $ref: "#/components/schemas/SourceSummary"
@@ -5349,10 +5378,34 @@ components:
           description: "`media_withdrawn_at` plus `gc_grace_seconds`: the earliest instant at which the
             next owner-triggered collection may unlink the withdrawn bytes (MEDIA_STORAGE.md §6.3
             item 4(b)). Null when no media was withdrawn."
+      allOf:
+        - if:
+            properties:
+              counts:
+                properties:
+                  media_withdrawn:
+                    const: 0
+          then:
+            properties:
+              media_withdrawn_at:
+                type: "null"
+              earliest_unlink_at:
+                type: "null"
+          else:
+            properties:
+              media_withdrawn_at:
+                $ref: "#/components/schemas/Timestamp"
+              earliest_unlink_at:
+                $ref: "#/components/schemas/Timestamp"
       additionalProperties: false
       description: "The result of a purge (UN-TRASH-03, D-085): what was removed, when the media were
         withdrawn and the earliest unlink instant. `entity.state` is `unavailable` (purged). A purge
-        is atomic: this body exists only for a purge that committed, there is no partial result."
+        is atomic: this body exists only for a purge that committed, there is no partial result.
+        Invariants: `media_withdrawn_at` and `earliest_unlink_at` are null exactly when
+        `counts.media_withdrawn` is 0 (enforced by this schema); `media_withdrawn_at` equals
+        `purged_at` and `earliest_unlink_at` equals `media_withdrawn_at` plus `gc_grace_seconds`
+        (cross-property equalities that JSON Schema cannot express; the contract tests check them
+        on the example and the handler card must test them)."
     Snippet:
       type: object
       required:
@@ -5835,6 +5888,31 @@ components:
                 - entity_type: source
                   kind: citation
                   count: 3
+    ErrorClaimDependents:
+      summary: An edit removes a claim that has dependents and needs a confirmation (D-014, G-1)
+      value:
+        type: urn:noetelia:error:state_conflict
+        title: The request conflicts with the current state.
+        status: 409
+        category: conflict
+        code: state_conflict
+        retryable: false
+        request_id: req_9f3a1c7e2b
+        errors:
+          - location: body
+            path: ""
+            code: dependents_require_confirmation
+            message: The edit removes a claim that has dependents.
+            details:
+              claim_ids:
+                - 0193a5c4-7e10-7a3b-8c2d-4f5e6a7b8c9d
+              dependents:
+                - entity_type: claim
+                  kind: relationship
+                  count: 2
+                - entity_type: claim
+                  kind: citation
+                  count: 1
     ErrorFolderNotEmpty:
       summary: A folder with content cannot be deleted (UN-LIB-08)
       value:
