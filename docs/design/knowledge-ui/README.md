@@ -477,8 +477,8 @@ Executed on the delivered files; figures come from actual runs.
 - **Keyboard**: `Enter` opens a dialog, `Esc` closes it and returns focus to the trigger; purge confirmation is
   gated until the title matches; `/` focuses Search; Tab order is skip link → brand → navigation → Search → content.
 - **Reflow**: no horizontal page overflow at 320, 360, 640, 768, 1024 and 1440 px on all eight screens.
-- Screenshots at 360 / 768 / 1024 / 1440 px (Light and Dark) were inspected during design and are attached to the
-  Kanban card as supporting evidence; they are not part of the repository.
+- Screenshots at 360 / 768 / 1024 / 1440 px (Light and Dark) were inspected during design; they are supporting
+  evidence only, are not committed (binary files in a public repository) and can be reproduced from the prototype.
 - Browser: HeadlessChrome 158 on Linux. **Not done**: Firefox, Safari, real touch devices, any screen reader,
   forced-colours rendering, the text-spacing override (WCAG 1.4.12), 200 % text-only scaling, and performance
   budgets (the prototype has no application bundle to measure). These belong to card 11 and the 0.8 audit and are
