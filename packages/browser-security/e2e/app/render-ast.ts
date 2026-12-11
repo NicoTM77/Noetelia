@@ -4,9 +4,10 @@
 //  1. Elements are created with `document.createElement` from a fixed set of tag names; text is
 //     only ever set through `createTextNode`/`textContent`. No `innerHTML`, `outerHTML`,
 //     `insertAdjacentHTML`, `document.write`, `DOMParser` on content or `dangerouslySetInnerHTML`.
-//  2. Attribute names are fixed by the renderer; attribute *values* from the AST are limited to
-//     checked URLs, UUIDs and enumerated words. No `style` attribute, no `on*` attribute, no
-//     `srcdoc`; presentation is by class and `data-*` attribute with a static style sheet.
+//  2. Attribute names are fixed by the renderer. Attribute *values* from the AST are either plain
+//     text in `alt`, `title` (never a URL, handler, style or markup attribute) or a checked URL,
+//     UUID or enumerated word; anything else is dropped. No `style`, `on*` or `srcdoc` attribute;
+//     presentation is by class and `data-*` attribute with a static style sheet.
 //  3. Link destinations are re-checked here (defence in depth; the parser already refuses other
 //     schemes): only http, https and mailto become anchors, internal links go through the router.
 //  4. Math goes through `katex.render` (DOM construction, not `renderToString`), non-trusting,
@@ -36,6 +37,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const LANGUAGE = /^[a-z0-9_+-]{1,32}$/;
 const EXTERNAL_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const CALLOUT_KINDS: ReadonlySet<string> = new Set(['note', 'tip', 'warning', 'important']);
+// The enumerations of @noetelia/content, checked again at render time (SECURITY.md §4.3.1 item 2).
+const LINK_KINDS: ReadonlySet<string> = new Set<InternalLinkKind>([
+  'article',
+  'section',
+  'objective',
+  'source',
+  'path',
+]);
+const CITATION_KINDS: ReadonlySet<string> = new Set<CitationFields['kind']>([
+  'quote',
+  'paraphrase',
+  'synthesis',
+]);
+const CITATION_STANCES: ReadonlySet<string> = new Set<CitationFields['stance']>([
+  'supports',
+  'contradicts',
+  'qualifies',
+  'background',
+]);
 
 /** Returns the destination only when it may become an anchor; never for javascript:, data:, … */
 export function safeExternalUrl(destination: string): string | null {
@@ -115,7 +135,12 @@ function inlineNode(node: InlineNode, ctx: RenderContext): Node {
       return a;
     }
     case 'internal_link': {
-      if (!UUID.test(node.target.id)) return document.createTextNode('');
+      if (!UUID.test(node.target.id) || !LINK_KINDS.has(node.target.kind)) {
+        // not a valid target: keep the label, drop the link (same as an external link)
+        const span = create('span', undefined, 'link-refused');
+        inline(node.children, span, ctx);
+        return span;
+      }
       const a = create('a');
       a.setAttribute('href', ctx.routeHref(node.target.kind, node.target.id));
       inline(node.children, a, ctx);
@@ -139,8 +164,9 @@ function inlineNode(node: InlineNode, ctx: RenderContext): Node {
 
 function citation(node: CitationFields, tag: 'span' | 'div'): HTMLElement {
   const el = create(tag, undefined, 'citation');
-  el.setAttribute('data-kind', node.kind);
-  el.setAttribute('data-stance', node.stance);
+  // enumerations are checked here as well: a stored AST may not have passed through the parser
+  if (CITATION_KINDS.has(node.kind)) el.setAttribute('data-kind', node.kind);
+  if (CITATION_STANCES.has(node.stance)) el.setAttribute('data-stance', node.stance);
   if (node.passage !== null) el.appendChild(create('q', node.passage));
   if (node.note !== null) el.appendChild(create('small', node.note));
   return el;

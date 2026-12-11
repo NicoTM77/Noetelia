@@ -3,6 +3,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+import { webSinkRestrictions } from './eslint-web-sinks.js';
+
 // Framework-independent packages (docs/ARCHITECTURE.md §4, dependency rules 1-2; D-040).
 // They must not import HTTP, UI, or database frameworks, nor anything from the apps.
 const frameworkImports = [
@@ -18,49 +20,6 @@ const frameworkImports = [
   'pg-*',
   'kysely',
   'vite',
-];
-
-// Sinks the web application must never use (docs/SECURITY.md §4.3.2, SEC-P4): content reaches
-// the DOM only through text nodes and fixed element/attribute names, so the enforced CSP is the
-// second line of defence, not the first. Exported for scripts/eslint-web-sinks.test.js.
-export const webSinkRestrictions = [
-  {
-    selector: 'AssignmentExpression[left.property.name=/^(innerHTML|outerHTML)$/]',
-    message: 'Markup sink: build elements with createElement/textContent (SECURITY.md §4.3.2).',
-  },
-  {
-    selector: "CallExpression[callee.property.name='insertAdjacentHTML']",
-    message: 'Markup sink: build elements with createElement/textContent (SECURITY.md §4.3.2).',
-  },
-  {
-    selector:
-      "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
-    message: 'Markup sink: document.write is not allowed (SECURITY.md §4.3.2).',
-  },
-  {
-    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-    message: 'Markup sink: dangerouslySetInnerHTML is not allowed (SECURITY.md §4.3.2).',
-  },
-  {
-    selector: "CallExpression[callee.property.name='renderToString'][callee.object.name='katex']",
-    message:
-      'KaTeX HTML strings carry style attributes and need a markup sink: use katex.render (SECURITY.md §4.3.2).',
-  },
-  {
-    selector:
-      "CallExpression[callee.property.name='setAttribute'][arguments.0.value=/^(style|srcdoc|on.*)$/i]",
-    message:
-      'style, srcdoc and on* attributes are refused by the CSP: use classes or the CSSOM (SECURITY.md §4.3.2).',
-  },
-  {
-    selector: "CallExpression[callee.name='eval'], NewExpression[callee.name='Function']",
-    message: 'Dynamic code evaluation is refused by the CSP (SECURITY.md §4.3.2).',
-  },
-  {
-    selector:
-      "CallExpression[callee.name=/^(setTimeout|setInterval)$/][arguments.0.type='Literal']",
-    message: 'String timers evaluate code and are refused by the CSP (SECURITY.md §4.3.2).',
-  },
 ];
 
 export default tseslint.config(

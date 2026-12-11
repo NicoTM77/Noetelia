@@ -40,6 +40,14 @@ export interface DocumentPolicyOptions {
    * allow-list. Default: none, so `frame-src 'none'`.
    */
   readonly videoFrameOrigins?: readonly string[];
+  /**
+   * The application's own origin (`PUBLIC_ORIGIN`). A provider origin equal to it is refused: the
+   * frame's sandbox carries `allow-scripts allow-same-origin`, which for a same-origin document
+   * lets it remove its own sandbox.
+   */
+  readonly publicOrigin?: string;
+  /** Accept loopback `http` provider origins. Tests and local development only; default false. */
+  readonly allowLoopbackHttp?: boolean;
 }
 
 const NONCE = /^[A-Za-z0-9+/]{22,}={0,2}$/;
@@ -58,16 +66,23 @@ function assertNonce(nonce: string): void {
 
 /**
  * A `frame-src` source: a bare origin (scheme, host, optional port, no path, no wildcard).
- * `https` only, except loopback hosts, which tests and local development may serve over `http`.
+ * `https` only; loopback hosts may use `http` only when the caller opts in (tests, development).
+ * Never the application's own origin.
  */
-function assertFrameOrigin(origin: string): string {
+function assertFrameOrigin(origin: string, options: DocumentPolicyOptions): string {
   let url: URL;
   try {
     url = new URL(origin);
   } catch {
     throw new TypeError(`video frame origin is not an origin: ${origin}`);
   }
-  const loopbackHttp = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname);
+  if (options.publicOrigin !== undefined && url.origin === new URL(options.publicOrigin).origin) {
+    throw new TypeError(`video frame origin must not be the application's own origin: ${origin}`);
+  }
+  const loopbackHttp =
+    options.allowLoopbackHttp === true &&
+    url.protocol === 'http:' &&
+    LOOPBACK_HOSTS.has(url.hostname);
   if (
     (url.protocol !== 'https:' && !loopbackHttp) ||
     url.origin !== origin ||
@@ -85,7 +100,9 @@ export function documentCsp(options: DocumentPolicyOptions = {}): string {
     assertNonce(options.styleNonce);
     style.push(`'nonce-${options.styleNonce}'`);
   }
-  const frames = (options.videoFrameOrigins ?? []).map(assertFrameOrigin);
+  const frames = (options.videoFrameOrigins ?? []).map((origin) =>
+    assertFrameOrigin(origin, options),
+  );
   return [
     "default-src 'none'",
     "script-src 'self'",

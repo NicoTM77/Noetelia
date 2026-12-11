@@ -145,7 +145,110 @@ test.describe('hostile content renders inert', () => {
       await preview.locator('img').evaluateAll((e) => e.map((i) => i.getAttribute('src'))),
     ).toEqual([`/media/${ID}`]);
     await expect(preview).toContainText('Image unavailable');
+    // a refused internal link keeps its label (§4.3.1 item 3)
+    await expect(preview.locator('span.link-refused', { hasText: 'bad id' })).toHaveCount(1);
     expect(await preview.locator('aside').getAttribute('class')).toBe('callout callout-note');
+    const pwned = await page.evaluate(() =>
+      Object.keys(window).filter((key) => key.startsWith('pwned_')),
+    );
+    expect(pwned).toEqual([]);
+    expect(await evidence.violations()).toEqual([]);
+  });
+
+  test('enumerations and text attributes: hostile kind, stance, link kind, alt and title', async ({
+    page,
+    evidence,
+  }) => {
+    await openVariant(page, 'nonce');
+    const hostile = '"><img src=x onerror=window.pwned_k=1>';
+    const citation = (kind: string, stance: string) => ({
+      type: 'citation_block',
+      id: ID,
+      kind,
+      stance,
+      sources: [],
+      passage: `passage ${kind}`,
+      note: null,
+      target: { type: 'section' },
+      anchor: { start: 0, end: 1 },
+    });
+    await render(
+      page,
+      doc(
+        paragraph(
+          // a hostile link kind never reaches the href; the label stays
+          {
+            type: 'internal_link',
+            target: { kind: `article/../../api?x=${hostile}`, id: ID },
+            children: [text('bad kind')],
+          },
+          {
+            type: 'internal_link',
+            target: { kind: 'section', id: ID },
+            children: [text('good kind')],
+          },
+          // a refused link may carry formatted children; they stay, as plain DOM
+          {
+            type: 'internal_link',
+            target: { kind: 'article', id: 'not-a-uuid' },
+            children: [{ type: 'strong', children: [text('strong label')] }],
+          },
+        ),
+        citation('quote', 'supports'),
+        citation(hostile, 'supports'),
+        citation('quote', `${hostile} contradicts`),
+        {
+          type: 'image',
+          media_id: ID,
+          alt: hostile,
+          decorative: false,
+          caption: [],
+          attribution: null,
+          licence: null,
+        },
+        {
+          type: 'audio',
+          media_id: ID,
+          title: hostile,
+          caption: [],
+        },
+      ),
+    );
+    const preview = page.locator('#preview');
+    const links = await preview
+      .locator('a')
+      .evaluateAll((anchors) => anchors.map((a) => a.getAttribute('href')));
+    expect(links).toEqual([`#/section/${ID}`]);
+    await expect(preview.locator('span.link-refused')).toHaveCount(2);
+    await expect(preview.locator('span.link-refused', { hasText: 'bad kind' })).toHaveCount(1);
+    await expect(
+      preview.locator('span.link-refused strong', { hasText: 'strong label' }),
+    ).toHaveCount(1);
+    // the good citation carries its enumerations, the hostile ones carry no data-* value
+    const citations = await preview
+      .locator('.citation')
+      .evaluateAll((nodes) =>
+        nodes.map((n) => [n.getAttribute('data-kind'), n.getAttribute('data-stance')]),
+      );
+    expect(citations).toEqual([
+      ['quote', 'supports'],
+      [null, 'supports'],
+      ['quote', null],
+    ]);
+    // free text stays text in the two text attributes and in nothing else
+    expect(await preview.locator('img').getAttribute('alt')).toBe(hostile);
+    expect(await preview.locator('audio').getAttribute('title')).toBe(hostile);
+    const names = await preview.evaluate((root) => {
+      const bad: string[] = [];
+      for (const element of root.querySelectorAll('*')) {
+        for (const name of element.getAttributeNames()) {
+          if (name.startsWith('on') || name === 'style' || name === 'srcdoc') bad.push(name);
+        }
+      }
+      return bad;
+    });
+    expect(names).toEqual([]);
+    expect(await preview.locator('img[src="x"], img[onerror]').count()).toBe(0);
     const pwned = await page.evaluate(() =>
       Object.keys(window).filter((key) => key.startsWith('pwned_')),
     );

@@ -71,10 +71,36 @@ describe('documentCsp', () => {
     expect(() => documentCsp({ videoFrameOrigins: [origin] })).toThrow(TypeError);
   });
 
-  it('accepts a loopback http origin for local development and tests', () => {
+  it('accepts a loopback http origin only when a test or development setup opts in', () => {
+    const origins = ['http://localhost:4174'];
     expect(
-      directives(documentCsp({ videoFrameOrigins: ['http://localhost:4174'] })).get('frame-src'),
+      directives(documentCsp({ videoFrameOrigins: origins, allowLoopbackHttp: true })).get(
+        'frame-src',
+      ),
     ).toBe('http://localhost:4174');
+    // production default: no loopback http, even for a loopback host
+    for (const origin of ['http://localhost:4174', 'http://127.0.0.1', 'http://[::1]:80']) {
+      expect(() => documentCsp({ videoFrameOrigins: [origin] })).toThrow(TypeError);
+    }
+  });
+
+  it("refuses the application's own origin as a video provider", () => {
+    const publicOrigin = 'https://noetelia.example.org';
+    for (const origin of [publicOrigin, 'https://noetelia.example.org:443']) {
+      expect(() => documentCsp({ videoFrameOrigins: [origin], publicOrigin })).toThrow(TypeError);
+    }
+    expect(() =>
+      documentCsp({
+        videoFrameOrigins: ['http://localhost:4173'],
+        publicOrigin: 'http://localhost:4173',
+        allowLoopbackHttp: true,
+      }),
+    ).toThrow(TypeError);
+    expect(
+      directives(
+        documentCsp({ videoFrameOrigins: ['https://player.vimeo.com'], publicOrigin }),
+      ).get('frame-src'),
+    ).toBe('https://player.vimeo.com');
   });
 
   it.each(['', 'short', "abc'; script-src *", 'AAAAAAAAAAAAAAAAAAAAAA=== '])(

@@ -16,7 +16,7 @@ KaTeX and a Light/Dark/System theme (D-041; card v0.2-11). Which policy can the 
 
 `packages/browser-security` contains
 
-- `src/headers.ts`: the header profile as code (22 unit tests);
+- `src/headers.ts`: the header profile as code (23 unit tests);
 - `e2e/app`: an evidence page built with Vite exactly as the application is expected to be built
   (lazy editor chunk, `html.cspNonce`, `assetsInlineLimit: 0`), with CodeMirror 6 (Markdown, history,
   autocomplete, search, highlight style, theme tokens as CSS custom properties), the shared parser
@@ -45,22 +45,22 @@ the system libraries Firefox and WebKit need, so they were provided from unpacke
 Commands (from the repository root, after `pnpm install`):
 
 ```
-pnpm --filter @noetelia/browser-security run test        # 22 unit tests
-pnpm --filter @noetelia/browser-security run test:browsers   # 60 browser tests
-node --test scripts/eslint-web-sinks.test.js              # 15 lint-rule tests
+pnpm --filter @noetelia/browser-security run test        # 23 unit tests
+pnpm --filter @noetelia/browser-security run test:browsers   # 63 browser tests
+node --test scripts/eslint-web-sinks.test.js              # 46 lint-rule tests
 ```
 
 ## Results
 
-All 60 browser tests passed: **20 per engine** (Chromium, Firefox, WebKit), 0 failed, 0 flaky, 0 skipped
-(`test-results/report.json`: expected 60, unexpected 0, flaky 0). The same full run also passed `pnpm lint`,
+All 63 browser tests passed: **21 per engine** (Chromium, Firefox, WebKit), 0 failed, 0 flaky, 0 skipped
+(`test-results/report.json`: expected 63, unexpected 0, flaky 0). The same full run also passed `pnpm lint`,
 `pnpm format:check`, `pnpm typecheck`, `pnpm test` (all packages) and `pnpm test:scripts`.
 
 | Spec | What it proves | Result |
 |---|---|---|
 | `csp-editor.spec.ts` (nonce, shadow × 3 engines) | Base theme, our theme tokens, syntax token colours, gutter, active line, tooltip, search match and panel have the **computed** values; typing updates the preview with KaTeX; the autocomplete popup is visible, inside the viewport, selected-row colour correct, navigable, inserts; search panel finds and highlights; Dark, System (emulated OS change) and explicit Light behave; contrast ≥ 7:1 (editor text) and ≥ 4.5:1 (gutter); no violation, no page error, no console error/warning, only same-origin requests | 6/6 |
 | `csp-controls.spec.ts` | Control: light-DOM editor without nonce is refused (`style-src-elem`) and unstyled (`.cm-scroller` is `display: block`) in all three; shadow editor has `adoptedStyleSheets` and no `<style>`; nonce variant has exactly one `<style>`, a fresh nonce per response, no placeholder left, `.nonce` readable and attribute hidden; injected inline `<script>`, `onload` handler, `style` attribute, un-nonced `<style>`, `eval`, `new Function` and `javascript:` URL are all refused and report their directive, while CSSOM styling still applies; inline bootstrap script is refused | 18/18 |
-| `csp-render.spec.ts` | Hostile text, links (`javascript:`, mixed case, newline-split, `data:`, `vbscript:`), ids, code language, media ids (path traversal), callout kind and citation strings render inert; TeX (`\href`, `\url`, `\includegraphics`, `\html*`, `\input`, macro bomb) does nothing and requests nothing; `\color` works through the CSSOM; `renderToString` + `innerHTML` is refused; video facade makes no request before the click, one request after, unlisted/invalid providers never load; 18 outbound vectors all refused, with a no-policy control showing they fire | 18/18 |
+| `csp-render.spec.ts` | Hostile text, links (`javascript:`, mixed case, newline-split, `data:`, `vbscript:`), ids, code language, media ids (path traversal), callout kind and citation strings render inert; hostile citation kind/stance and internal-link kind are dropped (a refused internal link keeps its label) and free text stays text in `alt`/`title`; TeX (`\href`, `\url`, `\includegraphics`, `\html*`, `\input`, macro bomb) does nothing and requests nothing; `\color` works through the CSSOM; `renderToString` + `innerHTML` is refused; video facade makes no request before the click, one request after, unlisted/invalid providers never load; 18 outbound vectors all refused, with a no-policy control showing they fire | 21/21 |
 | `theme.spec.ts` | `data-theme` is set before the first paint although the application module is delayed 600 ms; the control variant shows a flash is detected; System needs no JavaScript; Light survives a dark OS; unavailable storage causes no error; the choice persists across reload | 18/18 |
 
 ### Why the nonce is needed (measured)
@@ -120,7 +120,7 @@ Types and a CSP reporting endpoint were not evaluated. The server-side link-chec
 
 ## Hand-off to card v0.2-11
 
-See `SECURITY.md` §4.3.7. In short: serve the document with `documentHeaders({ styleNonce,
+See `SECURITY.md` §4.3.7. In short: serve the document with `documentHeaders({ styleNonce, publicOrigin,
 videoFrameOrigins })`, replace the Vite placeholder per response, mount CodeMirror in the light DOM with
 `EditorView.cspNonce`, use `katex.render` and the renderer rules, keep `assetsInlineLimit: 0`, run the
 four evidence specs against the real UI in the three engines with the same strict assertions and the

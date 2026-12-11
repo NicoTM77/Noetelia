@@ -63,6 +63,8 @@ function documentFor(variant: string, res: ServerResponse): void {
   const headers = documentHeaders({
     ...(nonce === undefined ? {} : { styleNonce: nonce }),
     videoFrameOrigins: [VIDEO_ORIGIN],
+    publicOrigin: `http://localhost:${String(PORT)}`,
+    allowLoopbackHttp: true, // the stand-in provider runs on loopback http
   });
   send(res, 200, { ...headers, 'content-type': TYPES['.html'] ?? '' }, html);
 }
