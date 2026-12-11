@@ -363,6 +363,57 @@ before and including the smoke tests and the `:dev` publication steps it shares 
   same platform digests were read back for `:probe` and `:sha-b82a9a1d190f`, the five attestation
   steps were skipped, `gh attestation verify` of the existing attestations passed.
 
+**Verification evidence, v0.2 runtime image hardening (card `t_13f42d93`, PR #51).**
+
+Comparison under one scanner and one database: Grype `v0.122.1`, vulnerability DB `v6.1.10` built
+`2026-12-11T06:24:32Z`, imported from the same archive on every host (sha256 `9a4ea755…`, no update
+at scan time). Baseline = the published `develop` image at `31cdf9c` (`ghcr.io/nicotm77/noetelia@`
+`linux/amd64=sha256:c4282630…`, `linux/arm64=sha256:04839f18…`); candidate = the PR's `Dockerfile`
+built natively on `ubuntu-24.04` / `ubuntu-24.04-arm` (image IDs `sha256:b562fbd6…` amd64,
+`sha256:ea7339f4…` arm64). Matches (fixable / unfixed), identical on both architectures:
+
+| Grype severity | Baseline | Candidate |
+|---|---|---|
+| Critical | 0 / 0 | 0 / 0 |
+| High | 64 / 59 (123) | **0 / 59 (59)** |
+| Medium | 59 / 53 (112) | 0 / 53 (53) |
+| Low | 14 / 10 (24) | 0 / 10 (10) |
+| Negligible | 0 / 54 (54) | 0 / 54 (54) |
+| **Total** | **313** | **176** |
+
+No (vulnerability, package) pair of the candidate is absent from the baseline: no new finding of
+any severity. Sources of the removed fixable findings: the bundled npm (`tar` 7.5.22: 22 High,
+`undici`: 4, `brace-expansion`: 2, plus Medium `glob`, `minimatch`, `ip-address`, `postcss-selector-parser`),
+the Node 26.12.1 binary (7 High, fixed in 26.13.1+), OpenSSL 3.5.7 (9 High, fixed in
+3.5.10-1~deb13u1), glibc `2.41-12+deb13u4` (4 High, fixed in `deb13u5`/`deb13u6`), `zlib1g` and
+`apt`. Application dependencies had no findings before or after (`pnpm audit --prod`: none).
+
+Remaining 59 High matches (17 distinct CVEs) are all unfixed (Grype state `wont-fix` or
+`not-fixed`): `util-linux` family 4 CVEs, `libsqlite3-0` 3, `perl-base` 3, `glibc` 2, `libacl1` 2,
+`libstdc++`/gcc-14 libraries 2, `ncurses` 1. The Debian security tracker entries read for five of
+them (util-linux `CVE-2026-76642`, glibc `CVE-2026-146837`, sqlite `CVE-2026-119373`, perl
+`CVE-2026-148636`, gcc `CVE-2026-95619`) mark `trixie` `no-dsa` (minor issue).
+No exploitability is claimed or shown; an update cannot clear them, a different base image
+might (not evaluated; owner decision). **GitHub labels vs. Grype severity:** GitHub derives its label
+from the CVSS score in the SARIF (`security-severity`), Grype from the distribution's urgency. The
+three GitHub-`critical` matches (`CVE-2005-2541` in `tar`; `CVE-2019-1010022` in `libc6` and
+`libc-bin`) are Grype-`Low`, remain after this change, and are not fixable by an update: Debian
+tracks the first as `unimportant` ("intended behaviour": `-p` is required) and the second as not
+treated as a security issue by upstream glibc. GitHub-label totals (per architecture): high 135 ->
+71, critical 3 -> 3.
+
+Functional checks of the candidate (amd64 on the test VM, arm64 by the native CI job): the full
+`CI` and `Image` runs of the PR (both native `Image build and smoke test`, Compose smoke test,
+Integration, Browser security) passed; `scripts/compose-smoke.sh` (clean start, readiness,
+migrations, owner `setup`/`recover` CLI, login/CSRF/logout) passed; an **existing-data upgrade**
+(baseline image creates owner, data and a session; the same Compose volumes started with the
+candidate) kept instance id, marker row, migration history, audit rows and the pre-upgrade session,
+accepted the pre-upgrade password and issued a recovery link; real-browser sign-in
+(setup link, sign out, wrong and right password, recovery link) passed in Chromium and Firefox
+(Playwright 1.65.2 in the app container's network namespace). WebKit over plain
+`http://localhost` does not store the `Secure` session cookie and fails the same way on the
+baseline image, so it is not evidence either way.
+
 ## 6. Supply chain, provenance and metadata
 
 - **[Approved, D-058; PRC-CI-010, NFR-SEC-007]** Attach GitHub artifact attestations to published images, providing SLSA build provenance and SBOM; no separate signing-key management. Verify with `gh attestation verify`.
