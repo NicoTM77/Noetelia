@@ -56,6 +56,8 @@ Graph default requests bounded neighborhoods: selected node, default depth 1–2
 
 Conform to WCAG 2.2 AA throughout web UI. **[Approved, D-067]** Requirements include complete keyboard operation, visible focus, logical focus order, semantic headings/landmarks, labeled controls, accessible validation and status announcements, sufficient contrast, zoom/reflow, and non-color-only encoding. Graph and complex exercises require equivalent structured alternatives; media follows D-016 alt-text requirements. Run automated axe checks in CI and manual keyboard/screen-reader audit in the 0.8 milestone. **[Approved, D-028, D-046, D-067]**
 
+**[Approved, D-084]** Theme: Light, Dark and System. System follows the operating system live and needs no script; Light and Dark are stored locally and applied before the first paint by a same-origin blocking script (no flash, no inline code), with a safe fallback to System when storage is unavailable (`SECURITY.md` §4.3.5). Editor colours use the same shared tokens, so a theme change injects no style.
+
 Responsive behavior is required for desktop, tablet and phone-sized browsers. **[Approved, NFR-UX-001]** **[Proposed]** Specific breakpoints, minimum target sizes and layout thresholds; these must be selected without weakening WCAG conformance.
 
 Externalize UI strings and deliver English UI first; make UI i18n-ready. German UI follows after 1.0. Content languages include German and English, extensible by configuration; content language is independent from UI locale. **[Approved, D-041, D-043, D-067]**
@@ -74,6 +76,13 @@ At design volume and reference hardware, server-side p95 targets: article load a
 
 
 > **[Approved, D-078]** Breakpoints are content-driven, tested at 360/768/1024/1440 px plus 200 %/400 % zoom. Browser budgets (p75, throttled mobile, CI): LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1; initial JS ≤ 250 KB gzip with lazy graph/editor; session feedback ≤ 300 ms p95, next item ≤ 100 ms (prefetched).
+
+> **[Proposed, card v0.2-3]** The v0.2.0 knowledge screens (shell, Library, reading, editor with live
+> preview, search, revisions, Trash), their loading/empty/error/keyboard states, the Light/Dark/System
+> theme with shared semantic tokens and the contrast checks are designed in
+> [design/knowledge-ui/README.md](design/knowledge-ui/README.md); per-screen data needs for the REST
+> contract are in [design/knowledge-ui/DATA_NEEDS.md](design/knowledge-ui/DATA_NEEDS.md). They refine
+> this document's proposals and become requirements only when approved.
 
 ## Open points for owner review
 

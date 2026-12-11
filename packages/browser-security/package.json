@@ -1,0 +1,29 @@
+{
+  "name": "@noetelia/browser-security",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reference header profile and enforced-CSP browser evidence for the knowledge UI (docs/SECURITY.md §4.3, SEC-P4).",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:browsers": "playwright test"
+  },
+  "devDependencies": {
+    "@codemirror/autocomplete": "6.20.4",
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@lezer/highlight": "1.2.5",
+    "@playwright/test": "1.65.2",
+    "@types/node": "catalog:",
+    "katex": "0.19.1",
+    "typescript": "catalog:",
+    "vite": "8.4.1",
+    "vitest": "catalog:"
+  }
+}
