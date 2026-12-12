@@ -13,17 +13,17 @@ const CONTROL = /\p{Cc}/u;
 const LANGUAGES = ['de', 'en'] as const;
 const CHANGE_CLASSES = ['editorial', 'refined', 'superseded'] as const;
 
-function pointer(...segments: (string | number)[]): string {
+export function pointer(...segments: (string | number)[]): string {
   return segments
     .map((segment) => `/${String(segment).replaceAll('~', '~0').replaceAll('/', '~1')}`)
     .join('');
 }
 
-function codePoints(text: string): number {
+export function codePoints(text: string): number {
   return Array.from(text).length;
 }
 
-class Reader {
+export class Reader {
   readonly issues: ValidationItem[];
 
   constructor(issues: ValidationItem[]) {

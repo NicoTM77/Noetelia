@@ -1,4 +1,5 @@
 import {
+  extractProvenance,
   extractReferences,
   parse,
   SourceTooLargeError,
@@ -71,6 +72,36 @@ function itemOf(input: TextInput, error: ParseError): ValidationItem {
   };
 }
 
+/** `Claim.citations` is bounded by the contract (`maxItems` 100): a claim cannot carry more. */
+export const CLAIM_CITATIONS_MAX = 100;
+
+/**
+ * Citations attach to the nearest enclosing claim (provenance-1.md §3.4); more than
+ * `CLAIM_CITATIONS_MAX` on one claim could not be read back through `claim.get` and `claim.list`,
+ * so the write is refused (`too_many_items`, no truncation). The item is located by the claim ID
+ * and the AST pointer of the first citation over the limit (API_SPECIFICATION.md §14.6.2).
+ */
+function claimCitationItems(input: TextInput, ast: DocumentNode): ValidationItem[] {
+  const counts = new Map<string, number>();
+  const items: ValidationItem[] = [];
+  for (const citation of extractProvenance(ast).citations) {
+    if (citation.target.type !== 'claim') continue;
+    const claimId = citation.target.id;
+    const count = (counts.get(claimId) ?? 0) + 1;
+    counts.set(claimId, count);
+    if (count === CLAIM_CITATIONS_MAX + 1) {
+      items.push({
+        location: 'body',
+        path: input.path,
+        code: 'too_many_items',
+        message: `A claim can have at most ${String(CLAIM_CITATIONS_MAX)} citations.`,
+        details: { claim_id: claimId, pointer: citation.position.pointer },
+      });
+    }
+  }
+  return items;
+}
+
 /** The stored form of a source: no byte-order mark, LF line endings (noetelia-markdown-1.md §2.2). */
 export function canonicalSource(source: string): string {
   return (source.startsWith('\uFEFF') ? source.slice(1) : source).replace(/\r\n?/gu, '\n');
@@ -105,6 +136,7 @@ export function parseTexts(inputs: readonly TextInput[]): ParsedText[] {
       const result = parse(input.source, { profile: input.profile });
       if (result.ok) {
         syntax.push({ ast: result.ast, refs: extractReferences(result.ast) });
+        items.push(...claimCitationItems(input, result.ast));
       } else {
         syntax.push(undefined);
         items.push(...result.errors.map((error) => itemOf(input, error)));
@@ -138,50 +170,83 @@ export async function checkTexts(
   const items: ValidationItem[] = [];
   const articles = new Set<string>();
   const sections = new Set<string>();
+  const sources = new Set<string>();
   const media = new Set<string>();
+  const claimIds = new Set<string>();
+  const citationIds = new Set<string>();
   for (const { refs } of parsed) {
     for (const link of refs.links) {
       if (link.kind === 'article') articles.add(link.id);
       else if (link.kind === 'section') sections.add(link.id);
+      else if (link.kind === 'source') sources.add(link.id);
     }
+    for (const id of refs.sources) sources.add(id);
     for (const ref of refs.media) media.add(ref.id);
+    for (const id of refs.claims) claimIds.add(id);
+    for (const id of refs.citations) citationIds.add(id);
   }
 
-  const [articleRows, sectionRows, mediaRows] = await Promise.all([
-    articles.size === 0
-      ? []
-      : db
-          .selectFrom('article')
-          .select('id')
-          .where('id', 'in', [...articles])
-          .where('trashed_at', 'is', null)
-          .execute(),
-    sections.size === 0
-      ? []
-      : db
-          .selectFrom('section')
-          .innerJoin('article', 'article.id', 'section.article_id')
-          .select('section.id')
-          .where('section.id', 'in', [...sections])
-          .where('section.trashed_at', 'is', null)
-          .where('article.trashed_at', 'is', null)
-          .execute(),
-    media.size === 0
-      ? []
-      : db
-          .selectFrom('media')
-          .select(['id', 'media_type', 'state'])
-          .where('id', 'in', [...media])
-          .execute(),
-  ]);
+  const [articleRows, sectionRows, mediaRows, sourceRows, claimRows, citationRows] =
+    await Promise.all([
+      articles.size === 0
+        ? []
+        : db
+            .selectFrom('article')
+            .select('id')
+            .where('id', 'in', [...articles])
+            .where('trashed_at', 'is', null)
+            .execute(),
+      sections.size === 0
+        ? []
+        : db
+            .selectFrom('section')
+            .innerJoin('article', 'article.id', 'section.article_id')
+            .select('section.id')
+            .where('section.id', 'in', [...sections])
+            .where('section.trashed_at', 'is', null)
+            .where('article.trashed_at', 'is', null)
+            .execute(),
+      media.size === 0
+        ? []
+        : db
+            .selectFrom('media')
+            .select(['id', 'media_type', 'state'])
+            .where('id', 'in', [...media])
+            .execute(),
+      sources.size === 0
+        ? []
+        : db
+            .selectFrom('source')
+            .select('id')
+            .where('id', 'in', [...sources])
+            .where('trashed_at', 'is', null)
+            .execute(),
+      claimIds.size === 0
+        ? []
+        : db
+            .selectFrom('claim')
+            .select(['id', 'section_id'])
+            .where('id', 'in', [...claimIds])
+            .execute(),
+      citationIds.size === 0
+        ? []
+        : db
+            .selectFrom('citation')
+            .select(['id', 'section_id'])
+            .where('id', 'in', [...citationIds])
+            .execute(),
+    ]);
   const known = {
     article: articleRows.map((row) => row.id),
     section: sectionRows.map((row) => row.id),
+    // Objectives and paths do not exist yet (later cards): never resolvable.
     objective: [] as string[],
-    // Sources, objectives and paths do not exist yet (cards v0.2-5 and later): never resolvable.
-    source: [] as string[],
+    source: sourceRows.map((row) => row.id),
     path: [] as string[],
   };
+  // The section that owns a claim or citation ID already (`id_conflict`, provenance-1.md §2.1).
+  const claimOwners = Object.fromEntries(claimRows.map((row) => [row.id, row.section_id]));
+  const citationOwners = Object.fromEntries(citationRows.map((row) => [row.id, row.section_id]));
   const storedKinds = new Map(mediaRows.map((row) => [row.id, mediaKindOf(row.media_type)]));
   // A live copy of a type no directive can embed (PDF, unknown type) is attachment-only (§7.3;
   // MEDIA_STORAGE.md §2.1, §8). Copies that are not live are judged by the saving transaction.
@@ -210,8 +275,8 @@ export async function checkTexts(
       section_id: input.ownerId,
       known,
       media: mediaKinds,
-      claims: {},
-      citations: {},
+      claims: claimOwners,
+      citations: citationOwners,
       video_hosts: policy.videoHosts,
     };
     const result = parse(input.source, { profile: input.profile, context });
