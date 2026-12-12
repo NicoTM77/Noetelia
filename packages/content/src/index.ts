@@ -31,6 +31,28 @@ export class SourceTooLargeError extends Error {
   }
 }
 
+export { coverageCounts, coverageOf } from './coverage.ts';
+export type { Coverage, CoverageCounts, CoverageState } from './coverage.ts';
+export {
+  HEADING_MAX_LENGTH,
+  HEADING_MAX_LEVEL,
+  TLDR_MAX_LENGTH,
+  checkSectionIds,
+  composeDocument,
+  parseDocument,
+} from './document.ts';
+export type {
+  ComposableDocument,
+  DocumentError,
+  DocumentErrorCode,
+  DocumentParseResult,
+  DocumentSection,
+  DocumentText,
+  ParsedDocument,
+} from './document.ts';
+export { extractReferences } from './references.ts';
+export type { ExtractedReferences, LinkReference, MediaReference } from './references.ts';
+
 export type {
   AudioNode,
   BlockNode,

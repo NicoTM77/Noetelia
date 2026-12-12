@@ -87,6 +87,117 @@ export interface AuditLogTable {
   metadata: ColumnType<AuditMetadata, string, never>;
 }
 
+/** A jsonb column: objects are written as JSON text and read back parsed. */
+export type JsonColumn<T> = ColumnType<T, string, string>;
+
+export type Language = 'de' | 'en';
+export type ChangeClass = 'editorial' | 'refined' | 'superseded';
+
+/** `0004_knowledge`: the minimal folder an article needs; card v0.2-8 extends it. */
+export interface FolderTable {
+  id: Generated<string>;
+  parent_id: string | null;
+  name: string;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+export interface ArticleTable {
+  id: Generated<string>;
+  title: string;
+  description: string;
+  language: Language;
+  home_folder_id: string;
+  tldr_source: string | null;
+  tldr_ast: JsonColumn<object> | null;
+  dialect_version: string;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+export interface ArticleCrossListingTable {
+  article_id: string;
+  folder_id: string;
+}
+
+export interface SectionTable {
+  id: Generated<string>;
+  article_id: string;
+  parent_section_id: string | null;
+  position: number;
+  title: string;
+  summary_source: string | null;
+  summary_ast: JsonColumn<object> | null;
+  body_source: string;
+  body_ast: JsonColumn<object>;
+  dialect_version: string;
+  language: Language | null;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+export type RevisionEntityType = 'article' | 'section' | 'source';
+
+export interface RevisionTable {
+  id: Generated<string>;
+  entity_type: RevisionEntityType;
+  entity_id: string;
+  number: number;
+  created_at: Date;
+  principal_id: string | null;
+  change_class: ChangeClass;
+  reason: string | null;
+  restores_revision_id: string | null;
+  changed: string[];
+  snapshot: JsonColumn<object>;
+}
+
+export type MediaState = 'pending' | 'live' | 'withdrawn' | 'retiring';
+
+/** MEDIA_STORAGE.md §3.1; the upload and collection logic arrive with cards v0.2-7 and v0.2-13. */
+export interface MediaTable {
+  id: Generated<string>;
+  state: MediaState;
+  visibility: Generated<'standard' | 'private'>;
+  content_hash: string | null;
+  media_type: string | null;
+  byte_size: number | string | null;
+  renditions: Generated<JsonColumn<unknown[]>>;
+  created_at: Date;
+  created_by: string | null;
+  expires_at: Date | null;
+  published_at: Date | null;
+  unreferenced_since: Date | null;
+  withdrawn_at: Date | null;
+  claim_token: string | null;
+  claim_expires_at: Date | null;
+  missing_since: Date | null;
+}
+
+export interface MediaReferenceTable {
+  media_id: string;
+  owner_type: 'section' | 'source';
+  owner_id: string;
+  revision_id: string;
+}
+
+export interface IdempotencyRecordTable {
+  principal_id: string;
+  operation: string;
+  key: string;
+  fingerprint: string;
+  status: number;
+  response: JsonColumn<unknown>;
+  response_headers: JsonColumn<Record<string, string>>;
+  completed_at: Date;
+}
+
 export interface DatabaseSchema {
   system_metadata: SystemMetadataTable;
   app_user: AppUserTable;
@@ -95,6 +206,14 @@ export interface DatabaseSchema {
   login_link: LoginLinkTable;
   login_throttle: LoginThrottleTable;
   audit_log: AuditLogTable;
+  folder: FolderTable;
+  article: ArticleTable;
+  article_cross_listing: ArticleCrossListingTable;
+  section: SectionTable;
+  revision: RevisionTable;
+  media: MediaTable;
+  media_reference: MediaReferenceTable;
+  idempotency_record: IdempotencyRecordTable;
 }
 
 export type Db = Kysely<DatabaseSchema>;

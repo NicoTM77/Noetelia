@@ -31,8 +31,10 @@ COPY packages/learning/package.json packages/learning/package.json
 RUN pnpm install --frozen-lockfile --filter @noetelia/server...
 
 COPY tsconfig.base.json ./
+# The server consumes the shared content package through its built output (CON-009, ARCHITECTURE.md §3).
+COPY packages/content packages/content
 COPY apps/server apps/server
-RUN pnpm --filter @noetelia/server build \
+RUN pnpm --filter @noetelia/server... build \
  && pnpm --filter @noetelia/server deploy --prod --legacy /out
 
 FROM base AS runtime

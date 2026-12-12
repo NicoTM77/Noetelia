@@ -1,0 +1,97 @@
+import { ApiError, bearerChallenge } from '../http/problem.ts';
+
+/**
+ * Centralized authorization of the knowledge operations (docs/API_SPECIFICATION.md §4.2; D-037,
+ * D-038, CON-009): the principal type is checked first, then the complete AND-set of scopes.
+ * A scope never implies another (R1) and the interactive session holds all six by definition
+ * (R3). The check runs before the target is resolved or the body is read, so a missing scope
+ * cannot be turned into an existence oracle (R6).
+ *
+ * `OPERATIONS` is the subset of `spec/openapi/scope-matrix.json` this server implements; a unit
+ * test compares every entry with the matrix, so the two cannot drift apart.
+ */
+
+export const SCOPES = [
+  'knowledge:read',
+  'knowledge:write',
+  'knowledge:delete',
+  'learning:read',
+  'learning:write',
+  'admin',
+] as const;
+export type Scope = (typeof SCOPES)[number];
+
+export type PrincipalType = 'session' | 'device' | 'agent';
+
+export interface Operation {
+  /** The scopes the caller needs, all of them. */
+  readonly scopes: readonly Scope[];
+  /** The principal types that may call the operation at all. */
+  readonly principals: readonly PrincipalType[];
+  /** Whether the operation requires `If-Match` (matrix `precondition`). */
+  readonly precondition: 'none' | 'if-match';
+  /** Whether the operation accepts an `Idempotency-Key` (matrix `idempotency`). */
+  readonly idempotency: 'none' | 'key-supported';
+}
+
+const READ_ANY: Operation = {
+  scopes: ['knowledge:read'],
+  principals: ['session', 'device', 'agent'],
+  precondition: 'none',
+  idempotency: 'none',
+};
+
+export const OPERATIONS = {
+  'article.list': READ_ANY,
+  'article.get': READ_ANY,
+  'article.create': {
+    scopes: ['knowledge:write', 'knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'key-supported',
+  },
+  'section.list': READ_ANY,
+  'section.get': READ_ANY,
+  // Adds content to an existing revisioned article: carries the change-class safeguard, so the
+  // agent type is excluded until the shared MCP wire form exists (§4.2 R7).
+  'section.create': {
+    scopes: ['knowledge:write', 'knowledge:read'],
+    principals: ['session'],
+    precondition: 'none',
+    idempotency: 'key-supported',
+  },
+} as const satisfies Record<string, Operation>;
+
+export type OperationKey = keyof typeof OPERATIONS;
+
+/** An authenticated caller: who it is, what kind of client it is and what it may do. */
+export interface Caller {
+  readonly type: PrincipalType;
+  readonly principalId: string;
+  readonly userId: string;
+  readonly scopes: ReadonlySet<Scope>;
+}
+
+/** R3: the interactive owner session holds every scope. */
+export const SESSION_SCOPES: ReadonlySet<Scope> = new Set(SCOPES);
+
+/**
+ * Throws 403 `principal_not_permitted` for a principal type outside the operation's set, then 403
+ * `insufficient_scope` listing the complete AND-set. Bearer callers also get the RFC 6750
+ * `insufficient_scope` challenge (§4.3).
+ */
+export function authorize(caller: Caller, operation: OperationKey): void {
+  const definition: Operation = OPERATIONS[operation];
+  if (!definition.principals.includes(caller.type)) throw new ApiError('principal_not_permitted');
+  if (definition.scopes.some((scope) => !caller.scopes.has(scope))) {
+    throw new ApiError('insufficient_scope', {
+      members: { required_scopes: [...definition.scopes] },
+      headers:
+        caller.type === 'session'
+          ? {}
+          : {
+              'www-authenticate': `${bearerChallenge(false)}, error="insufficient_scope", scope="${definition.scopes.join(' ')}"`,
+            },
+    });
+  }
+}

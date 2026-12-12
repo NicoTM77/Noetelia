@@ -28,6 +28,9 @@ export const AUDIT_ACTIONS = [
   'auth.logout',
   'auth.session.revoked',
   'auth.csrf.rejected',
+  // Knowledge content writes (D-048, DATA_MODEL.md §9): identifiers and the revision reference only.
+  'article.created',
+  'section.created',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
@@ -38,6 +41,8 @@ export interface AuditEntry {
   readonly principalId?: string;
   readonly entityType?: string;
   readonly entityId?: string;
+  /** The revision a content write created; no foreign key, so a purge never reaches the audit. */
+  readonly revisionId?: string;
   readonly metadata?: AuditMetadata;
 }
 
@@ -56,7 +61,7 @@ export async function appendAudit(
       action: entry.action,
       entity_type: entry.entityType ?? null,
       entity_id: entry.entityId ?? null,
-      revision_id: null,
+      revision_id: entry.revisionId ?? null,
       metadata: JSON.stringify(entry.metadata ?? {}),
     })
     .execute();

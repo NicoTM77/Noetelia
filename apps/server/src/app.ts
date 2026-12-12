@@ -14,6 +14,7 @@ import { registerAuthPages } from './auth/pages.ts';
 import { registerAuthRoutes, type AuthRouteDeps } from './auth/routes.ts';
 import { DEFAULT_BODY_LIMIT_BYTES, registerHttpConventions } from './http/conventions.ts';
 import type { ReadinessProbe } from './health.ts';
+import { registerKnowledgeRoutes, type KnowledgeRouteDeps } from './knowledge/routes.ts';
 
 export type App = FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse, Logger>;
 
@@ -32,6 +33,8 @@ export interface AppOptions {
    * (`/login`, `/auth/link`); omitted in health-only tests.
    */
   readonly auth?: AuthRouteDeps;
+  /** Article and section routes (`/api/v1/articles`, `/api/v1/sections`); need `auth`. */
+  readonly knowledge?: KnowledgeRouteDeps;
 }
 
 const REQUEST_ID_HEADER = 'x-request-id';
@@ -110,6 +113,7 @@ export function buildApp(options: AppOptions): App {
     registerAuthRoutes(app, options.auth);
     registerAuthPages(app);
   }
+  if (options.knowledge !== undefined) registerKnowledgeRoutes(app, options.knowledge);
 
   return app;
 }

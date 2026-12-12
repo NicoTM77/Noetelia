@@ -51,6 +51,30 @@ export const ERRORS = {
     retryable: false,
     title: 'No such route.',
   },
+  state_conflict: {
+    status: 409,
+    category: 'conflict',
+    retryable: false,
+    title: 'The request conflicts with the current state.',
+  },
+  attachment_unavailable: {
+    status: 409,
+    category: 'conflict',
+    retryable: false,
+    title: 'A referenced attachment is not available.',
+  },
+  idempotency_key_reused: {
+    status: 409,
+    category: 'conflict',
+    retryable: false,
+    title: 'The idempotency key was used with a different request.',
+  },
+  idempotency_in_progress: {
+    status: 409,
+    category: 'conflict',
+    retryable: true,
+    title: 'A request with this idempotency key is still in progress.',
+  },
   unauthenticated: {
     status: 401,
     category: 'forbidden',
@@ -104,6 +128,15 @@ export interface ValidationItem {
   readonly code: string;
   /** Safe text: never echoes the offending value. */
   readonly message: string;
+  /** Parser rule of a located Markdown or document-grammar error, for example `NMD-E005`. */
+  readonly rule?: string;
+  /** Position of a located source error: 1-based line and column, 0-based code-point offset. */
+  readonly span?: {
+    readonly start: { readonly line: number; readonly column: number; readonly offset: number };
+    readonly end: { readonly line: number; readonly column: number; readonly offset: number };
+  };
+  /** Item-code specific data (keys documented in `x-noetelia-item-codes`); never content. */
+  readonly details?: Readonly<Record<string, unknown>>;
 }
 
 export interface ApiErrorOptions {
@@ -111,6 +144,8 @@ export interface ApiErrorOptions {
   readonly errors?: readonly ValidationItem[];
   readonly retryAfterSeconds?: number;
   readonly headers?: Readonly<Record<string, string>>;
+  /** Members of the problem document beyond the common ones (`required_scopes`, `attachments`, …). */
+  readonly members?: Readonly<Record<string, unknown>>;
   readonly cause?: unknown;
 }
 
@@ -121,6 +156,7 @@ export class ApiError extends Error {
   readonly errors: readonly ValidationItem[] | undefined;
   readonly retryAfterSeconds: number | undefined;
   readonly headers: Readonly<Record<string, string>>;
+  readonly members: Readonly<Record<string, unknown>>;
 
   constructor(code: ErrorCode, options: ApiErrorOptions = {}) {
     super(ERRORS[code].title, options.cause === undefined ? undefined : { cause: options.cause });
@@ -130,6 +166,7 @@ export class ApiError extends Error {
     this.errors = options.errors;
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.headers = options.headers ?? {};
+    this.members = options.members ?? {};
   }
 }
 
@@ -145,12 +182,14 @@ export interface ProblemDocument {
   readonly request_id: string;
   readonly errors?: readonly ValidationItem[];
   readonly errors_truncated?: boolean;
+  readonly [member: string]: unknown;
 }
 
 export function toProblem(error: ApiError, requestId: string): ProblemDocument {
   const definition = ERRORS[error.code];
   const truncated = error.errors !== undefined && error.errors.length > VALIDATION_ERRORS_MAX;
   return {
+    ...error.members,
     type: `urn:noetelia:error:${error.code}`,
     title: definition.title,
     status: definition.status,

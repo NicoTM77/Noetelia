@@ -5,6 +5,7 @@ import { runCli } from '../cli.ts';
 import { defaultAuthConfig, type AuthConfig, type ServerConfig } from '../config.ts';
 import { createDatabase, type DatabaseHandle } from '../db/database.ts';
 import { createLogger } from '../logger.ts';
+import type { BearerResolver } from '../knowledge/guard.ts';
 import { startServer, type RunningServer } from '../server.ts';
 import { createTestDatabase, type TestDatabase } from './database.ts';
 
@@ -49,6 +50,9 @@ export interface Harness {
 
 export interface HarnessOptions {
   readonly auth?: Partial<AuthConfig>;
+  /** Bearer-token resolver standing in for the token milestone (agents and devices). */
+  readonly bearer?: BearerResolver;
+  readonly videoHosts?: readonly string[];
 }
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
@@ -66,7 +70,11 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   };
   let server: RunningServer;
   try {
-    server = await startServer(config, logger, { clock: () => new Date(current.getTime()) });
+    server = await startServer(config, logger, {
+      clock: () => new Date(current.getTime()),
+      ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
+      ...(options.videoHosts === undefined ? {} : { videoHosts: options.videoHosts }),
+    });
   } catch (error) {
     await db.drop();
     throw error;

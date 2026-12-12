@@ -16,6 +16,7 @@
     "blocklist:generate": "node scripts/generate-password-blocklist.js"
   },
   "dependencies": {
+    "@noetelia/content": "workspace:*",
     "fastify": "5.12.8",
     "kysely": "0.29.9",
     "pg": "8.23.1",
