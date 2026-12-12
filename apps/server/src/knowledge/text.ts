@@ -170,7 +170,7 @@ export async function checkTexts(
       ? []
       : db
           .selectFrom('media')
-          .select(['id', 'media_type'])
+          .select(['id', 'media_type', 'state'])
           .where('id', 'in', [...media])
           .execute(),
   ]);
@@ -183,16 +183,28 @@ export async function checkTexts(
     path: [] as string[],
   };
   const storedKinds = new Map(mediaRows.map((row) => [row.id, mediaKindOf(row.media_type)]));
+  // A live copy of a type no directive can embed (PDF, unknown type) is attachment-only (§7.3;
+  // MEDIA_STORAGE.md §2.1, §8). Copies that are not live are judged by the saving transaction.
+  const notEmbeddable = new Set(
+    mediaRows
+      .filter((row) => row.state === 'live' && mediaKindOf(row.media_type) === undefined)
+      .map((row) => row.id),
+  );
 
   inputs.forEach((input, index) => {
     const entry = parsed[index];
     if (entry === undefined) return;
-    // Media that exist but are not usable (pending, withdrawn, kind unknown) are judged by the
-    // saving transaction (`attachment_unavailable`), so here they carry the kind the text expects.
+    // Media that exist but are not live (pending, withdrawn, retiring) are judged by the saving
+    // transaction (`attachment_unavailable`), so here they carry the kind the text expects. A
+    // live copy that is not embeddable carries a kind that no directive of that reference expects,
+    // so the parser refuses it as `media_kind_mismatch`.
     const mediaKinds: Record<string, MediaKind> = {};
     for (const ref of entry.refs.media) {
       if (!storedKinds.has(ref.id)) continue;
-      mediaKinds[ref.id] = storedKinds.get(ref.id) ?? ref.kind;
+      const stored = storedKinds.get(ref.id);
+      mediaKinds[ref.id] =
+        stored ??
+        (notEmbeddable.has(ref.id) ? (ref.kind === 'image' ? 'video' : 'image') : ref.kind);
     }
     const context: ValidationContext = {
       section_id: input.ownerId,
@@ -203,7 +215,19 @@ export async function checkTexts(
       video_hosts: policy.videoHosts,
     };
     const result = parse(input.source, { profile: input.profile, context });
-    if (!result.ok) items.push(...result.errors.map((error) => itemOf(input, error)));
+    if (!result.ok) {
+      items.push(
+        ...result.errors.map((error) => {
+          const item = itemOf(input, error);
+          const id = error.details?.['id'];
+          return error.code === 'media_kind_mismatch' &&
+            typeof id === 'string' &&
+            notEmbeddable.has(id)
+            ? { ...item, message: 'The media is a document that cannot be embedded.' }
+            : item;
+        }),
+      );
+    }
   });
   if (items.length > 0) {
     throw new ApiError('invalid_request', { errors: items.slice(0, VALIDATION_ERRORS_MAX + 1) });
