@@ -473,7 +473,11 @@ describe('historical provenance (D-052, provenance-1.md §5)', () => {
     });
     const early = await Promise.race([
       write.then(() => 'finished'),
-      new Promise<string>((resolve) => setTimeout(() => resolve('waiting'), 600)),
+      new Promise<string>((resolve) => {
+        setTimeout(() => {
+          resolve('waiting');
+        }, 600);
+      }),
     ]);
     expect(early).toBe('waiting'); // the pin waits for the edit that holds the row
     release();
@@ -576,7 +580,14 @@ describe('validation of citations at write time (§7; provenance-1.md §2)', () 
     const response = await post(
       sectionBody(`Text.${cite({ id: citeId(71), sources: [trashed.id] })}`),
     );
-    expect(problemOf(response, 400, 'invalid_request').errors?.[0]?.code).toBe('invalid_reference');
+    // located like every other unresolved reference: the parser's layer 2 refuses it, with its span
+    expect(problemOf(response, 400, 'invalid_request').errors).toMatchObject([
+      {
+        code: 'invalid_reference',
+        rule: expect.stringMatching(/^NMD-E/u),
+        span: expect.anything(),
+      },
+    ]);
   });
 
   it.each([

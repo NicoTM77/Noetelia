@@ -616,6 +616,9 @@ describe('source.list', () => {
     expect(await q('50%')).toEqual(['ZL echo 50% off_sale']);
     expect(await q('off_sale')).toEqual(['ZL echo 50% off_sale']);
     expect(await q('off.sale')).toEqual([]);
+    // a wildcard would let `5%off` match "50% off" and `o_f_sale` match "off_sale"
+    expect(await q('5%off')).toEqual([]);
+    expect(await q('o_f_sale')).toEqual([]);
     expect(await q('\\')).toEqual([]);
     expect(await q("' or 1=1 --")).toEqual([]);
   });

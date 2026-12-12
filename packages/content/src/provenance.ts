@@ -145,6 +145,9 @@ const segment = (value: string | number): string =>
  * (`provenance-1.md` §3.4), so it is copied, not recomputed.
  */
 export function extractProvenance(document: DocumentNode): DerivedProvenance {
+  // Labels (callout titles, details summaries, captions) cannot carry claims or citations in
+  // dialect 1.0 (`directive_context`); the walk still follows them, like `extractReferences`, so
+  // that a later minor version that allows them needs no change here.
   const claims: DerivedClaim[] = [];
   const citations: DerivedCitation[] = [];
 
