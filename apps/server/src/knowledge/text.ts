@@ -1,0 +1,217 @@
+import {
+  extractReferences,
+  parse,
+  SourceTooLargeError,
+  type DocumentNode,
+  type ExtractedReferences,
+  type MediaKind,
+  type ParseError,
+  type Profile,
+  type ValidationContext,
+} from '@noetelia/content';
+import type { Kysely, Transaction } from 'kysely';
+
+import type { DatabaseSchema } from '../db/database.ts';
+import { ApiError, VALIDATION_ERRORS_MAX, type ValidationItem } from '../http/problem.ts';
+
+/**
+ * Validation of the Noetelia Markdown texts of a write (docs/KNOWLEDGE_MANAGEMENT.md §1;
+ * spec/markdown/noetelia-markdown-1.md §7). Layer 1 (syntax) runs on every text first and every
+ * located error is reported at once. Only if all texts are syntactically valid does layer 2 check
+ * the references against live entities: the context is built from the database, so a reference
+ * to a trashed or missing entity is unknown (§7.3). The AST is a pure function of the source; it
+ * is stored next to the canonical source and never contains database data.
+ */
+
+export interface TextInput {
+  /** JSON Pointer of the request member that holds the text (`/body_source`, `/document/source`). */
+  readonly path: string;
+  readonly source: string;
+  readonly profile: Profile;
+  /** The section the text belongs to; claim and citation IDs are owned by it (`id_conflict`). */
+  readonly ownerId: string;
+  /** Position of the text inside a document source, to report spans relative to the document. */
+  readonly base?: { readonly startLine: number; readonly startOffset: number };
+}
+
+export interface PreparedText {
+  /** The canonical source: line endings normalized to LF, no other rewriting. */
+  readonly source: string;
+  readonly ast: DocumentNode;
+  readonly refs: ExtractedReferences;
+}
+
+export interface TextPolicy {
+  /** Hosts of external videos that may be embedded; empty by default (D-016). */
+  readonly videoHosts: readonly string[];
+}
+
+type Executor = Kysely<DatabaseSchema> | Transaction<DatabaseSchema>;
+
+function itemOf(input: TextInput, error: ParseError): ValidationItem {
+  const base = input.base;
+  const shift = (position: { line: number; column: number; offset: number }) =>
+    base === undefined
+      ? position
+      : {
+          line: position.line + base.startLine - 1,
+          column: position.column,
+          offset: position.offset + base.startOffset,
+        };
+  return {
+    location: 'body',
+    path: input.path,
+    // A reference that does not resolve is `invalid_reference` over REST (API_SPECIFICATION.md §14.3).
+    code: error.code === 'unknown_reference' ? 'invalid_reference' : error.code,
+    message: error.message.slice(0, 300),
+    rule: error.rule,
+    span: { start: shift(error.location.start), end: shift(error.location.end) },
+    ...(error.hint === null ? {} : { hint: error.hint.slice(0, 300) }),
+    ...(error.details === undefined ? {} : { details: error.details }),
+  };
+}
+
+/** The stored form of a source: no byte-order mark, LF line endings (noetelia-markdown-1.md §2.2). */
+export function canonicalSource(source: string): string {
+  return (source.startsWith('\uFEFF') ? source.slice(1) : source).replace(/\r\n?/gu, '\n');
+}
+
+/** Media kind of a stored type, or `undefined` for types no directive can embed (PDF). */
+export function mediaKindOf(mediaType: string | null): MediaKind | undefined {
+  if (mediaType === null) return undefined;
+  if (mediaType.startsWith('image/')) return 'image';
+  if (mediaType === 'video/mp4') return 'video';
+  if (mediaType === 'audio/mp4') return 'audio';
+  return undefined;
+}
+
+/** A text that passed layer 1: syntax and structure, no database involved. */
+export interface ParsedText {
+  readonly ast: DocumentNode;
+  readonly refs: ExtractedReferences;
+}
+
+/**
+ * Layer 1 of every text: throws `400 invalid_request` with all located syntax errors (at most
+ * 100) or returns the ASTs in the order of `inputs`. Pure: no database, so it belongs to the
+ * request validation that precedes target resolution (API_SPECIFICATION.md §8.6 step 7).
+ */
+export function parseTexts(inputs: readonly TextInput[]): ParsedText[] {
+  const items: ValidationItem[] = [];
+  const syntax: (ParsedText | undefined)[] = [];
+
+  for (const input of inputs) {
+    try {
+      const result = parse(input.source, { profile: input.profile });
+      if (result.ok) {
+        syntax.push({ ast: result.ast, refs: extractReferences(result.ast) });
+      } else {
+        syntax.push(undefined);
+        items.push(...result.errors.map((error) => itemOf(input, error)));
+      }
+    } catch (error) {
+      if (!(error instanceof SourceTooLargeError)) throw error;
+      syntax.push(undefined);
+      items.push({
+        location: 'body',
+        path: input.path,
+        code: 'too_long',
+        message: 'The source is too long.',
+      });
+    }
+  }
+  if (items.length > 0) throw new ApiError('invalid_request', { errors: items });
+  return syntax as ParsedText[];
+}
+
+/**
+ * Layer 2 of every text against live entities (§7.3): unknown or trashed link targets, missing
+ * media and disallowed video hosts, all reported at once. Part of the execution (§8.6 step 10).
+ * The returned texts are in the order of `inputs`.
+ */
+export async function checkTexts(
+  db: Executor,
+  policy: TextPolicy,
+  inputs: readonly TextInput[],
+  parsed: readonly ParsedText[],
+): Promise<PreparedText[]> {
+  const items: ValidationItem[] = [];
+  const articles = new Set<string>();
+  const sections = new Set<string>();
+  const media = new Set<string>();
+  for (const { refs } of parsed) {
+    for (const link of refs.links) {
+      if (link.kind === 'article') articles.add(link.id);
+      else if (link.kind === 'section') sections.add(link.id);
+    }
+    for (const ref of refs.media) media.add(ref.id);
+  }
+
+  const [articleRows, sectionRows, mediaRows] = await Promise.all([
+    articles.size === 0
+      ? []
+      : db
+          .selectFrom('article')
+          .select('id')
+          .where('id', 'in', [...articles])
+          .where('trashed_at', 'is', null)
+          .execute(),
+    sections.size === 0
+      ? []
+      : db
+          .selectFrom('section')
+          .innerJoin('article', 'article.id', 'section.article_id')
+          .select('section.id')
+          .where('section.id', 'in', [...sections])
+          .where('section.trashed_at', 'is', null)
+          .where('article.trashed_at', 'is', null)
+          .execute(),
+    media.size === 0
+      ? []
+      : db
+          .selectFrom('media')
+          .select(['id', 'media_type'])
+          .where('id', 'in', [...media])
+          .execute(),
+  ]);
+  const known = {
+    article: articleRows.map((row) => row.id),
+    section: sectionRows.map((row) => row.id),
+    objective: [] as string[],
+    // Sources, objectives and paths do not exist yet (cards v0.2-5 and later): never resolvable.
+    source: [] as string[],
+    path: [] as string[],
+  };
+  const storedKinds = new Map(mediaRows.map((row) => [row.id, mediaKindOf(row.media_type)]));
+
+  inputs.forEach((input, index) => {
+    const entry = parsed[index];
+    if (entry === undefined) return;
+    // Media that exist but are not usable (pending, withdrawn, kind unknown) are judged by the
+    // saving transaction (`attachment_unavailable`), so here they carry the kind the text expects.
+    const mediaKinds: Record<string, MediaKind> = {};
+    for (const ref of entry.refs.media) {
+      if (!storedKinds.has(ref.id)) continue;
+      mediaKinds[ref.id] = storedKinds.get(ref.id) ?? ref.kind;
+    }
+    const context: ValidationContext = {
+      section_id: input.ownerId,
+      known,
+      media: mediaKinds,
+      claims: {},
+      citations: {},
+      video_hosts: policy.videoHosts,
+    };
+    const result = parse(input.source, { profile: input.profile, context });
+    if (!result.ok) items.push(...result.errors.map((error) => itemOf(input, error)));
+  });
+  if (items.length > 0) {
+    throw new ApiError('invalid_request', { errors: items.slice(0, VALIDATION_ERRORS_MAX + 1) });
+  }
+
+  return inputs.map((input, index) => {
+    const entry = parsed[index];
+    if (entry === undefined) throw new Error('unreachable: every text parsed');
+    return { source: canonicalSource(input.source), ast: entry.ast, refs: entry.refs };
+  });
+}

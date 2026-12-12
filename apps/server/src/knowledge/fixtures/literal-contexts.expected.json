@@ -1,0 +1,5 @@
+{
+  "description": "Hand-written expectation: code spans and fenced code are literal, so only the final image counts; the one link outside code is the first one.",
+  "media": ["0193a5c4-7e20-7a00-8000-000000000004"],
+  "links": [{ "entity_type": "article", "id": "{{ARTICLE}}" }]
+}
