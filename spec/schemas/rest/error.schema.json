@@ -54,6 +54,14 @@
     "limit": {
       "description": "On payload_too_large for a media upload: which bound was exceeded (docs/MEDIA_STORAGE.md §2.2).",
       "enum": ["bytes", "decoded", "processing_budget"]
+    },
+    "accepted_media_types": {
+      "description": "On unsupported_media_type for a media upload: the allow-listed media types (docs/API_SPECIFICATION.md §8.1, §14.3).",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 100 }
     }
   },
   "allOf": [
@@ -94,7 +102,37 @@
           "pattern": "^(/([^/~]|~[01])*)*$"
         },
         "code": { "$ref": "common.schema.json#/$defs/ErrorCode" },
-        "message": { "type": "string", "minLength": 1, "maxLength": 300 }
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "rule": {
+          "description": "The parser rule of a located Markdown error, for example NMD-E005 (spec/markdown/noetelia-markdown-1.md §7).",
+          "type": "string",
+          "pattern": "^[A-Z]{2,5}-[A-Z][0-9]{3}$"
+        },
+        "hint": { "type": "string", "maxLength": 300 },
+        "span": {
+          "description": "Position of a located source error: 1-based line and column, 0-based offset (content/v1/validation-error.schema.json).",
+          "type": "object",
+          "required": ["start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "start": { "$ref": "#/$defs/Position" },
+            "end": { "$ref": "#/$defs/Position" }
+          }
+        },
+        "details": {
+          "description": "Item-code specific data (keys documented per code in spec/openapi/v1.yaml x-noetelia-item-codes). Never content excerpts, secrets or paths.",
+          "type": "object"
+        }
+      }
+    },
+    "Position": {
+      "type": "object",
+      "required": ["line", "column", "offset"],
+      "additionalProperties": false,
+      "properties": {
+        "line": { "type": "integer", "minimum": 1 },
+        "column": { "type": "integer", "minimum": 1 },
+        "offset": { "type": "integer", "minimum": 0 }
       }
     }
   }

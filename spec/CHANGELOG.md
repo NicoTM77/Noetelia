@@ -4,6 +4,34 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- v0.2.0 knowledge REST contract (spec card v0.2-14, issue #45), DRAFT pending UX sign-off, the
+  independent review and the owner's code-owner approval: new `openapi/v1.yaml` (OpenAPI 3.1.2, 51
+  operations of v0.1.0 and v0.2.0 bound to `scope-matrix.json`: routes, request and response
+  schemas, pagination and empty states, applicable errors with examples, the media limits of
+  `media-policy.json`), hand-maintained until the TypeBox generator exists (D-059). REST error body:
+  validation items gain the optional members `span`, `rule`, `hint` and `details` (located Markdown
+  errors, per-code data) and the error body the optional member `accepted_media_types`
+  (`error.schema.json`). Owner decision G-1 (D-086): `claim.create`, `claim.update` and `claim.delete`
+  are removed from `scope-matrix.json` (with their R7 vectors in `vectors/rest/scope-decisions.json`
+  and the R7 tables of `API_SPECIFICATION.md` §4.2); claims are derived from the section body, and
+  a section write that removes a claim with dependents (`disputes`/`supports` relationships,
+  citations) answers `409 dependents_require_confirmation` (`details.claim_ids`,
+  `details.dependents`) unless the matching `X-Confirmation-Token` is sent (proposal P-2; the
+  relationships are soft-deleted with the claim).
+  Owner decision D-6 (D-086): the dry-run confirmation token travels in the `X-Confirmation-Token` header
+  and the delete reason in `X-Delete-Reason`, never in the URL or a query string, bound to
+  operation, target, `If-Match` revision, session and request fingerprint (headers are not part of
+  the fingerprint); new item codes
+  `confirmation_invalid`, `change_class_not_applicable` and the document-grammar codes (rule
+  namespace `NDG`); section writes return the new article revision (`affected_articles`, each entry with the
+  required `previous_revision`: a client adopts the new token only if it equals its baseline,
+  otherwise it re-reads the article); `X-Delete-Reason` is sized for 500 code points when
+  percent-encoded (6000 octets);
+  `trash.purge` answers `200` with a `PurgeResult` (retained-media count, withdrawal and unlink
+  times) instead of `204`. The whole-article document grammar (P-1) is a proposal awaiting the
+  owner's approval with the PR.
+  Not breaking: nothing has been released and v1 is not frozen before v0.5.0 (D-068); the new
+  members are compatible additions (`API_SPECIFICATION.md` §3.1).
 - Media storage and purge safeguards (SEC-P5; spec card v0.2-2, issue #33), pending the owner's
   code-owner approval; the owner decided the open points O-1…O-9 on 2026-12-11 (D-085):
   new `openapi/media-policy.json` (per-type upload byte limits and decoded bounds, processing and

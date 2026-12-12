@@ -1395,3 +1395,26 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   D-080, `MEDIA_STORAGE.md`, `SECURITY.md` §5/§7/§9, `DATA_MODEL.md` §2, `API_SPECIFICATION.md`
   §8/§9, `DEPLOYMENT.md` §3/§7, `KNOWLEDGE_MAINTENANCE.md` §5, `spec/openapi/media-policy.json`,
   `spec/vectors/media/lifecycle.json`.
+
+### D-086 · 2026-12-11 · REST wire form of the dry-run confirmation (D-6) and claim writes (G-1) for the v0.2.0 contract
+
+- **Decision:** on the specification card v0.2-14 (Kanban `t_e62bf48f`, issue #45, PR #50; the
+  approval is recorded on the card) the owner accepted the recommendations for two points:
+  - **D-6 (REST wire form of the R7 safeguards, security):** the `confirmation_token` of a dry run
+    and the free-text `reason` of a `DELETE` stay **out of URLs and query strings**; both travel in
+    **request headers** (`X-Confirmation-Token`, `X-Delete-Reason`). There is **no security
+    exception**. The token is bound to the operation, the target, the `If-Match` revision, the
+    authenticated session and a fingerprint of the exact request that was previewed (including
+    `change_class` where applicable). The form is for the session principal; the agent type stays
+    excluded from these operations (R7) until the MCP wire card.
+  - **G-1 (claim writes):** `claim.create`, `claim.update` and `claim.delete` are **removed** from
+    the v0.2 scope matrix; `claim.list` and `claim.get` stay. Claim edits go through the
+    authoritative section Markdown, and the derived claim data is updated in the revision
+    transaction.
+- **Does not waive:** independent review, UX sign-off, exact-head CI or the owner's GitHub
+  code-owner approval of the final `spec/**` changes of PR #50. It is not approval of the
+  whole-article document (P-1), of the claim-removal rule that follows from G-1 (P-2) or of the
+  purge disclosure; those stay proposals in `API_SPECIFICATION.md` §14.4 until that approval.
+- **Affects:** FR-API-001/004, NFR-SEC-004, D-013, D-014, D-051, D-055, D-077, `SECURITY.md`
+  (ASVS V14.2.1), `API_SPECIFICATION.md` §4.2 R7 and §14, `spec/openapi/scope-matrix.json`,
+  `spec/openapi/v1.yaml`, `spec/vectors/rest/scope-decisions.json`.

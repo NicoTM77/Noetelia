@@ -422,9 +422,6 @@ describe('scope matrix', () => {
       [
         'article.delete',
         'article.update',
-        'claim.create',
-        'claim.delete',
-        'claim.update',
         'folder.delete',
         'relationship.delete',
         'revision.revert',
@@ -446,7 +443,7 @@ describe('scope matrix', () => {
       }
       if (operation.safeguards?.includes('change-class') === true) {
         expect(operation.key, 'change-class operations are content writes').toMatch(
-          /^(article|section|claim|source)\.(create|update)$|^revision\.revert$/,
+          /^(article|section|source)\.(create|update)$|^revision\.revert$/,
         );
       }
     }
@@ -550,6 +547,7 @@ describe('scope matrix', () => {
       for (const verbMatch of (cells[0] ?? '').matchAll(/`([a-z]+)`/g)) {
         for (const entity of entities) {
           if (entity === 'relationship' && verbMatch[1] === 'update') continue;
+          if (entity === 'claim' && !['list', 'get'].includes(verbMatch[1] ?? '')) continue;
           prose.set(`${entity}.${verbMatch[1] ?? ''}`, { ...operation });
         }
       }
@@ -659,7 +657,11 @@ describe('scope matrix', () => {
     for (const entity of entities) {
       for (const verb of entityVerbs) {
         const exists = operations.some((operation) => operation.key === `${entity}.${verb}`);
-        expect(exists, `${entity}.${verb}`).toBe(!(entity === 'relationship' && verb === 'update'));
+        // Claims are derived from the section body: list and get only (owner decision G-1).
+        const absent =
+          (entity === 'relationship' && verb === 'update') ||
+          (entity === 'claim' && !['list', 'get'].includes(verb));
+        expect(exists, `${entity}.${verb}`).toBe(!absent);
       }
     }
   });
