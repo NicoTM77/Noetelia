@@ -590,6 +590,32 @@ describe('validation of citations at write time (§7; provenance-1.md §2)', () 
     ]);
   });
 
+  it('refuses a source that is trashed between layer 2 and the pin, and writes nothing', async () => {
+    const racing = await createSourceVia(me, { title: 'Trashed in between' });
+    const article = await newArticle('# Racing\n\nPlain.');
+    const section = article.sections[0]?.id ?? '';
+    const before = await counts();
+    const body = await prepareBody(
+      harness.handle.db,
+      section,
+      `Text.${cite({ id: citeId(72), sources: [racing.id] })}`,
+    );
+    await harness.handle.db
+      .updateTable('source')
+      .set({ trashed_at: harness.now() })
+      .where('id', '=', racing.id)
+      .execute();
+    await expect(
+      harness.handle.db.transaction().execute(async (trx) =>
+        saveSectionChange(trx, { now: harness.now(), principalId }, section, {
+          body,
+          meta: { changeClass: 'editorial', reason: null },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_request' });
+    expect(await counts()).toEqual(before);
+  });
+
   it.each([
     [
       'an unknown locator key',
@@ -670,6 +696,41 @@ describe('validation of citations at write time (§7; provenance-1.md §2)', () 
       .where('id', '=', claimId(80))
       .executeTakeFirstOrThrow();
     expect(owner0.section_id).toBe(first.sections[0]?.id);
+  });
+
+  it('accepts 100 citations on one claim and refuses the 101st, located, so Claim.citations stays within its maxItems', async () => {
+    const claimWith = (id: string, base: number, total: number): string =>
+      claimSpan(
+        id,
+        Array.from(
+          { length: total },
+          (_value, index) =>
+            `Text ${String(index)}.${cite({ id: citeId(base + index), sources: [alice.id] })}`,
+        ).join(' '),
+      );
+    const before = await counts();
+    const refused = problemOf(
+      await post(sectionBody(claimWith(claimId(95), 2000, 101))),
+      400,
+      'invalid_request',
+    );
+    expect(refused.errors).toHaveLength(1);
+    expect(refused.errors?.[0]).toMatchObject({
+      path: '/document/source',
+      code: 'too_many_items',
+      details: { claim_id: claimId(95) },
+    });
+    expect(JSON.stringify(refused)).not.toContain('Text 5');
+    expect(await counts()).toEqual(before);
+
+    const article = await newArticle(sectionBody(claimWith(claimId(96), 3000, 100)));
+    const claim = await me.get(`/api/v1/claims/${claimId(96)}`);
+    expect(claim.status, claim.text).toBe(200);
+    conforms('Claim', claim.json());
+    expect(claim.json<{ citations: unknown[] }>().citations).toHaveLength(100);
+    const page = await me.get(`/api/v1/claims?section_id=${article.sections[0]?.id ?? ''}`);
+    expect(page.status, page.text).toBe(200);
+    conforms('ClaimPage', page.json());
   });
 
   it('turns a race for the same new claim ID into one success and one id_conflict, never a 500', async () => {

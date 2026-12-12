@@ -109,6 +109,28 @@ describe('refusals', () => {
     expect(result.issues.length).toBeGreaterThan(0);
   });
 
+  it('bounds the derived "given family" name to 200 characters, as SourceSummary.authors does', () => {
+    const over = check({
+      title: 't',
+      author: [{ given: 'G'.repeat(150), family: 'F'.repeat(150) }],
+    });
+    expect(over.derived).toBeUndefined();
+    expect(over.issues).toEqual(['/csl/author/0 too_long']);
+    const oneOver = check({
+      title: 't',
+      author: [{ given: 'G'.repeat(100), family: 'F'.repeat(100) }],
+    });
+    expect(oneOver.issues).toEqual(['/csl/author/0 too_long']);
+    const exact = check({
+      title: 't',
+      author: [{ given: 'G'.repeat(100), family: 'F'.repeat(99) }],
+    });
+    expect(exact.issues).toEqual([]);
+    expect(exact.derived?.authors[0]).toHaveLength(200);
+    const literal = check({ title: 't', author: [{ literal: 'L'.repeat(200) }] });
+    expect(literal.derived?.authors[0]).toHaveLength(200);
+  });
+
   it('never echoes the offending value', () => {
     const issues: ValidationItem[] = [];
     checkCsl({ title: 't', URL: 'javascript:steal(document.cookie)' }, '/csl', issues);

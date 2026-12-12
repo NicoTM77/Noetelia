@@ -171,6 +171,16 @@ class CslChecker {
         this.issue(at, 'required', 'A name needs a literal, a given or a family name.');
         return;
       }
+      // `SourceSummary.authors[]` is bounded to CSL_NAME_MAX characters; "given family" can
+      // exceed it although each part is within it, so the derived name is bounded too.
+      if (this.issues.length === atEntry && codePoints(display) > CSL_NAME_MAX) {
+        this.issue(
+          at,
+          'too_long',
+          `The name "given family" must have at most ${String(CSL_NAME_MAX)} characters.`,
+        );
+        return;
+      }
       out.push(display);
     });
     return this.issues.length === before ? out : undefined;

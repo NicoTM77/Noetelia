@@ -1,4 +1,5 @@
 import {
+  extractProvenance,
   extractReferences,
   parse,
   SourceTooLargeError,
@@ -71,6 +72,36 @@ function itemOf(input: TextInput, error: ParseError): ValidationItem {
   };
 }
 
+/** `Claim.citations` is bounded by the contract (`maxItems` 100): a claim cannot carry more. */
+export const CLAIM_CITATIONS_MAX = 100;
+
+/**
+ * Citations attach to the nearest enclosing claim (provenance-1.md §3.4); more than
+ * `CLAIM_CITATIONS_MAX` on one claim could not be read back through `claim.get` and `claim.list`,
+ * so the write is refused (`too_many_items`, no truncation). The item is located by the claim ID
+ * and the AST pointer of the first citation over the limit (API_SPECIFICATION.md §14.6.2).
+ */
+function claimCitationItems(input: TextInput, ast: DocumentNode): ValidationItem[] {
+  const counts = new Map<string, number>();
+  const items: ValidationItem[] = [];
+  for (const citation of extractProvenance(ast).citations) {
+    if (citation.target.type !== 'claim') continue;
+    const claimId = citation.target.id;
+    const count = (counts.get(claimId) ?? 0) + 1;
+    counts.set(claimId, count);
+    if (count === CLAIM_CITATIONS_MAX + 1) {
+      items.push({
+        location: 'body',
+        path: input.path,
+        code: 'too_many_items',
+        message: `A claim can have at most ${String(CLAIM_CITATIONS_MAX)} citations.`,
+        details: { claim_id: claimId, pointer: citation.position.pointer },
+      });
+    }
+  }
+  return items;
+}
+
 /** The stored form of a source: no byte-order mark, LF line endings (noetelia-markdown-1.md §2.2). */
 export function canonicalSource(source: string): string {
   return (source.startsWith('\uFEFF') ? source.slice(1) : source).replace(/\r\n?/gu, '\n');
@@ -105,6 +136,7 @@ export function parseTexts(inputs: readonly TextInput[]): ParsedText[] {
       const result = parse(input.source, { profile: input.profile });
       if (result.ok) {
         syntax.push({ ast: result.ast, refs: extractReferences(result.ast) });
+        items.push(...claimCitationItems(input, result.ast));
       } else {
         syntax.push(undefined);
         items.push(...result.errors.map((error) => itemOf(input, error)));

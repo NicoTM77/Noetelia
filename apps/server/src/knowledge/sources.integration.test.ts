@@ -316,6 +316,14 @@ describe('source.create', () => {
       ],
     ],
     [
+      'a "given family" name over 200 characters',
+      {
+        type: 'book',
+        csl: { title: 'x', author: [{ given: 'G'.repeat(150), family: 'F'.repeat(150) }] },
+      },
+      [['/csl/author/0', 'too_long']],
+    ],
+    [
       'notes that are too long',
       { type: 'book', csl: { title: 'x' }, notes: 'n'.repeat(4001) },
       [['/notes', 'too_long']],
@@ -383,6 +391,14 @@ describe('source.create', () => {
     ).toBe('too_long');
     const accepted = await newSource({ csl: csl('ok', { abstract: 'a'.repeat(9999) }) });
     expect(accepted['id']).toBeDefined();
+    // a name of exactly 200 characters derived from two parts is read back within the contract
+    const long = await newSource({
+      csl: csl('Long name', { author: [{ given: 'G'.repeat(100), family: 'F'.repeat(99) }] }),
+    });
+    expect(long['authors'][0]).toHaveLength(200);
+    const got = await me.get(`/api/v1/sources/${String(long['id'])}`);
+    expect(got.status, got.text).toBe(200);
+    conforms('Source', got.json());
   });
 
   it('refuses tags until the tag card exists (invalid_reference)', async () => {
