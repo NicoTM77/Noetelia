@@ -50,6 +50,25 @@ export type {
   DocumentText,
   ParsedDocument,
 } from './document.ts';
+export {
+  CLAIM_TEXT_MAX,
+  citedSources,
+  computePins,
+  extractProvenance,
+  resolvePin,
+  verifyPins,
+} from './provenance.ts';
+export type {
+  AstPosition,
+  DerivedCitation,
+  DerivedCitationSource,
+  DerivedClaim,
+  DerivedProvenance,
+  PinCheck,
+  PinResolution,
+  PinResult,
+  SourcePin,
+} from './provenance.ts';
 export { extractReferences } from './references.ts';
 export type { ExtractedReferences, LinkReference, MediaReference } from './references.ts';
 

@@ -10,6 +10,7 @@ import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema, Language } from '../db/database.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import { sourceLinkTargets, sourceSummaries } from './read-provenance.ts';
 import { depthFirst, DIALECT_VERSION } from './save.ts';
 
 /**
@@ -390,14 +391,17 @@ function renditionsOf(value: unknown): RenditionLike[] {
 async function includedOf(db: Db, asts: readonly DocumentNode[]) {
   const links = new Map<string, { kind: string; id: string }>();
   const media = new Map<string, string>();
+  const cited = new Set<string>();
   for (const ast of asts) {
     const refs = extractReferences(ast);
     for (const link of refs.links) links.set(`${link.kind}:${link.id}`, link);
     for (const ref of refs.media) media.set(ref.id, ref.id);
+    for (const id of refs.sources) cited.add(id);
   }
   const articleIds = [...links.values()].filter((l) => l.kind === 'article').map((l) => l.id);
   const sectionIds = [...links.values()].filter((l) => l.kind === 'section').map((l) => l.id);
-  const [articles, sections, mediaRows] = await Promise.all([
+  const sourceIds = [...links.values()].filter((l) => l.kind === 'source').map((l) => l.id);
+  const [articles, sections, mediaRows, linkedSources, citedSources] = await Promise.all([
     articleIds.length === 0
       ? []
       : db
@@ -427,6 +431,8 @@ async function includedOf(db: Db, asts: readonly DocumentNode[]) {
           .where('state', '=', 'live')
           .where('missing_since', 'is', null)
           .execute(),
+    sourceLinkTargets(db, sourceIds),
+    sourceSummaries(db, [...cited]),
   ]);
   const articleById = new Map(articles.map((row) => [row.id, row]));
   const sectionById = new Map(sections.map((row) => [row.id, row]));
@@ -460,15 +466,22 @@ async function includedOf(db: Db, asts: readonly DocumentNode[]) {
       ];
     }
     if (link.kind === 'source') {
-      // Sources arrive with card v0.2-5; until then no source resolves.
-      return [{ entity_type: 'source', id: link.id, state: 'unavailable' }];
+      const row = linkedSources.get(link.id);
+      return [
+        {
+          entity_type: 'source',
+          id: link.id,
+          ...(row === undefined ? {} : { title: row.title.slice(0, 300) }),
+          state: row === undefined ? 'unavailable' : row.trashed ? 'trashed' : 'live',
+        },
+      ];
     }
     return []; // objectives and paths are not entity types of this contract version
   });
 
   return {
     link_targets,
-    sources: [] as unknown[],
+    sources: citedSources,
     media: mediaRows
       .filter((row) => row.media_type !== null)
       .map((row) => ({

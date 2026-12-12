@@ -31,6 +31,8 @@ export const AUDIT_ACTIONS = [
   // Knowledge content writes (D-048, DATA_MODEL.md §9): identifiers and the revision reference only.
   'article.created',
   'section.created',
+  'source.created',
+  'source.updated',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

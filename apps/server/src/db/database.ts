@@ -187,6 +187,56 @@ export interface MediaReferenceTable {
   revision_id: string;
 }
 
+/** `0005_provenance`: a bibliographic record; `title` … `language` are derived from `csl`. */
+export interface SourceTable {
+  id: Generated<string>;
+  type: string;
+  csl: JsonColumn<object>;
+  notes: string | null;
+  private_copy_media_id: string | null;
+  title: string;
+  authors: string[];
+  year: number | null;
+  url: string | null;
+  language: string | null;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+/** Derived from the AST of the current section body (provenance-1.md §1). */
+export interface ClaimTable {
+  id: string;
+  section_id: string;
+  ordinal: number;
+  text: string;
+  created_at: Date;
+  updated_at: Date;
+}
+
+export type CitationKind = 'quote' | 'paraphrase' | 'synthesis';
+export type CitationStance = 'supports' | 'contradicts' | 'qualifies' | 'background';
+
+export interface CitationTable {
+  id: string;
+  section_id: string;
+  claim_id: string | null;
+  ordinal: number;
+  kind: CitationKind;
+  stance: CitationStance;
+  passage: string | null;
+  note: string | null;
+  ast_position: JsonColumn<object>;
+}
+
+export interface CitationSourceTable {
+  citation_id: string;
+  position: number;
+  source_id: string;
+  locator_json: JsonColumn<object> | null;
+}
+
 export interface IdempotencyRecordTable {
   principal_id: string;
   operation: string;
@@ -213,6 +263,10 @@ export interface DatabaseSchema {
   revision: RevisionTable;
   media: MediaTable;
   media_reference: MediaReferenceTable;
+  source: SourceTable;
+  claim: ClaimTable;
+  citation: CitationTable;
+  citation_source: CitationSourceTable;
   idempotency_record: IdempotencyRecordTable;
 }
 

@@ -10,6 +10,7 @@ import type { DatabaseSchema } from '../db/database.ts';
 import { ApiError, type ValidationItem } from '../http/problem.ts';
 import type { ArticleCreateInput, SectionCreateInput } from './input.ts';
 import { getArticle, getSection } from './read.ts';
+import { getSource } from './read-provenance.ts';
 import {
   newIds,
   saveNewArticle,
@@ -17,6 +18,8 @@ import {
   type PlannedSection,
   type WriteContext,
 } from './save.ts';
+import { saveNewSource } from './source-save.ts';
+import type { SourceCreateInput } from './source-input.ts';
 import {
   checkTexts,
   parseTexts,
@@ -304,5 +307,52 @@ export async function createSection(
     },
     etag: section.revision,
     location: `/api/v1/sections/${sectionId}`,
+  };
+}
+
+export interface CreatedSource {
+  readonly body: Record<string, unknown>;
+  readonly etag: string;
+  readonly location: string;
+}
+
+/**
+ * Creates a source from the CSL-JSON supplied (`source.create`). Nothing is fetched: the URL and
+ * the identifiers are stored as given (CON-001, SECURITY.md outbound profile).
+ */
+export async function createSource(
+  deps: KnowledgeDeps,
+  trx: Trx,
+  principalId: string,
+  input: SourceCreateInput,
+): Promise<CreatedSource> {
+  // Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown.
+  if (input.tagIds.length > 0) {
+    throw new ApiError('invalid_request', {
+      errors: input.tagIds.map((_, index) => ({
+        location: 'body' as const,
+        path: `/tag_ids/${String(index)}`,
+        code: 'invalid_reference',
+        message: 'The tag does not exist.',
+      })),
+    });
+  }
+  const written = await saveNewSource(
+    trx,
+    { now: deps.clock(), principalId },
+    {
+      type: input.type,
+      csl: input.csl,
+      derived: input.derived,
+      notes: input.notes,
+      privateCopyMediaId: input.privateCopyMediaId,
+    },
+  );
+  const source = await getSource(trx, written.sourceId);
+  if (source === undefined) throw new Error('the created source cannot be read');
+  return {
+    body: source,
+    etag: source.revision,
+    location: `/api/v1/sources/${written.sourceId}`,
   };
 }
