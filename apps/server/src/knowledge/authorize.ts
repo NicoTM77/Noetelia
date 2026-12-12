@@ -60,6 +60,14 @@ export const OPERATIONS = {
     precondition: 'none',
     idempotency: 'key-supported',
   },
+  // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
+  'media.upload': {
+    scopes: ['knowledge:write', 'knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'key-supported',
+  },
+  'media.read': READ_ANY,
 } as const satisfies Record<string, Operation>;
 
 export type OperationKey = keyof typeof OPERATIONS;

@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
+import { isAbsolute } from 'node:path';
+
+import { defaultMediaPolicy, withUploadLimits, type MediaPolicy } from './media/policy.ts';
 
 /** Environment source; `process.env` in production, a plain object in tests. */
 export type Env = Record<string, string | undefined>;
@@ -54,12 +57,34 @@ export interface ThrottleConfig {
   readonly windowSeconds: number;
 }
 
+/** The media volume and its policy (docs/MEDIA_STORAGE.md §2, docs/DEPLOYMENT.md §3, §4). */
+export interface MediaConfig {
+  /** Absolute path of the media volume (`/data/media` in the image). */
+  readonly dir: string;
+  readonly policy: MediaPolicy;
+}
+
 export interface ServerConfig {
   readonly host: string;
   readonly port: number;
   readonly logLevel: LogLevel;
   readonly database: DatabaseConfig;
   readonly auth: AuthConfig;
+  readonly media: MediaConfig;
+}
+
+const DEFAULT_MEDIA_DIR = '/data/media';
+
+/**
+ * `MEDIA_DIR` (absolute path, default `/data/media`) and `MEDIA_UPLOAD_LIMITS`, a comma-separated
+ * list of `type=bytes` that lowers or raises the per-type upload limit up to the 2 GiB ceiling.
+ */
+export function loadMediaConfig(env: Env): MediaConfig {
+  const dir = nonEmpty(env['MEDIA_DIR']) ?? DEFAULT_MEDIA_DIR;
+  if (!isAbsolute(dir) || dir.includes('\0')) {
+    throw new Error('Invalid MEDIA_DIR: an absolute path is required');
+  }
+  return { dir, policy: withUploadLimits(defaultMediaPolicy(), env['MEDIA_UPLOAD_LIMITS']) };
 }
 
 const DEFAULT_HOST = '127.0.0.1';
@@ -357,5 +382,6 @@ export function loadConfig(env: Env = process.env, readFile?: ReadTextFile): Ser
     logLevel,
     database: loadDatabaseConfig(env, readFile),
     auth: loadAuthConfig(env),
+    media: loadMediaConfig(env),
   };
 }

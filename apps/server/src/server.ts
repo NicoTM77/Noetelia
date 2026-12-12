@@ -12,6 +12,9 @@ import { migrationProvider, runMigrations } from './db/migrate.ts';
 import { createReadinessProbe } from './health.ts';
 import type { BearerResolver } from './knowledge/guard.ts';
 import { createJobQueue, type JobQueue } from './jobs/queue.ts';
+import { createMediaContext, type MediaOverrides } from './media/context.ts';
+import type { MediaPolicy } from './media/policy.ts';
+import { prepareVolume } from './media/store.ts';
 
 export interface RunningServer {
   readonly app: App;
@@ -33,6 +36,8 @@ export interface StartOptions {
   readonly bearer?: BearerResolver;
   /** Hosts of external videos that a `video` directive may embed (D-016); none by default. */
   readonly videoHosts?: readonly string[];
+  /** Replaces the media policy and seams (processing runner, hooks, free space) in tests. */
+  readonly media?: MediaOverrides & { readonly policy?: MediaPolicy };
 }
 
 /**
@@ -61,7 +66,16 @@ export async function startServer(
     await queue.start();
     queueStarted = true;
 
+    // The media volume must be usable before the listener is up (docs/DEPLOYMENT.md §6).
+    await prepareVolume(config.media.dir);
     const clock = options.clock ?? (() => new Date());
+    const mediaContext = createMediaContext({
+      db: database.db,
+      clock,
+      dir: config.media.dir,
+      policy: options.media?.policy ?? config.media.policy,
+      overrides: options.media ?? {},
+    });
     const authService = new AuthService({ db: database.db, config: config.auth, clock });
     // Keyset cursors are signed with a key derived from the instance ID of the baseline migration.
     const instance = await database.db
@@ -82,6 +96,12 @@ export async function startServer(
         clock,
         policy: { videoHosts: options.videoHosts ?? [] },
         cursorKey,
+        ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
+      },
+      media: {
+        service: authService,
+        config: config.auth,
+        media: mediaContext,
         ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       },
     });

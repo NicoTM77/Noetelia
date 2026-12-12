@@ -15,6 +15,7 @@ import { registerAuthRoutes, type AuthRouteDeps } from './auth/routes.ts';
 import { DEFAULT_BODY_LIMIT_BYTES, registerHttpConventions } from './http/conventions.ts';
 import type { ReadinessProbe } from './health.ts';
 import { registerKnowledgeRoutes, type KnowledgeRouteDeps } from './knowledge/routes.ts';
+import { registerMediaRoutes, type MediaRouteDeps } from './media/routes.ts';
 
 export type App = FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse, Logger>;
 
@@ -35,6 +36,8 @@ export interface AppOptions {
   readonly auth?: AuthRouteDeps;
   /** Article and section routes (`/api/v1/articles`, `/api/v1/sections`); need `auth`. */
   readonly knowledge?: KnowledgeRouteDeps;
+  /** Media upload and serving (`/api/v1/media`); need `auth`. */
+  readonly media?: MediaRouteDeps;
 }
 
 const REQUEST_ID_HEADER = 'x-request-id';
@@ -114,6 +117,7 @@ export function buildApp(options: AppOptions): App {
     registerAuthPages(app);
   }
   if (options.knowledge !== undefined) registerKnowledgeRoutes(app, options.knowledge);
+  if (options.media !== undefined) registerMediaRoutes(app, options.media);
 
   return app;
 }

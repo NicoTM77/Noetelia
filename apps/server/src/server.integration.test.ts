@@ -1,4 +1,7 @@
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { sql, type Kysely } from 'kysely';
 import type { Migration, MigrationProvider } from 'kysely/migration';
@@ -8,21 +11,25 @@ import { defaultAuthConfig, type ServerConfig } from './config.ts';
 import { createDatabase } from './db/database.ts';
 import { migrations } from './db/migrate.ts';
 import { createLogger } from './logger.ts';
+import { defaultMediaPolicy } from './media/policy.ts';
 import { startServer, type RunningServer } from './server.ts';
 import { createTestDatabase, type TestDatabase } from './test/database.ts';
 
 const logger = createLogger('silent');
 
 let testDb: TestDatabase;
+let mediaDir: string;
 const running: RunningServer[] = [];
 
 beforeEach(async () => {
   testDb = await createTestDatabase();
+  mediaDir = await mkdtemp(join(tmpdir(), 'noetelia-media-'));
 });
 
 afterEach(async () => {
   for (const server of running.splice(0)) await server.close().catch(() => undefined);
   await testDb.drop();
+  await rm(mediaDir, { recursive: true, force: true });
 });
 
 function configFor(overrides: Partial<ServerConfig> = {}): ServerConfig {
@@ -32,6 +39,7 @@ function configFor(overrides: Partial<ServerConfig> = {}): ServerConfig {
     logLevel: 'silent',
     database: testDb.config,
     auth: defaultAuthConfig('http://localhost:3000'),
+    media: { dir: mediaDir, policy: defaultMediaPolicy() },
     ...overrides,
   };
 }

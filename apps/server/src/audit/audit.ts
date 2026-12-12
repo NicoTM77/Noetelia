@@ -31,6 +31,11 @@ export const AUDIT_ACTIONS = [
   // Knowledge content writes (D-048, DATA_MODEL.md §9): identifiers and the revision reference only.
   'article.created',
   'section.created',
+  // Media (MEDIA_STORAGE.md §9): identifiers and scalar metadata only, never the content hash.
+  'media.uploaded',
+  'media.upload.rejected',
+  'media.sweep.run',
+  'media.integrity.failed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
