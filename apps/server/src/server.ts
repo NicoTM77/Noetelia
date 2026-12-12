@@ -5,9 +5,12 @@ import { buildApp, type App } from './app.ts';
 import { AuthService } from './auth/service.ts';
 import type { Clock } from './auth/throttle.ts';
 import { describeConnection, type ServerConfig } from './config.ts';
+import { createHmac } from 'node:crypto';
+
 import { createDatabase, waitForDatabase } from './db/database.ts';
 import { migrationProvider, runMigrations } from './db/migrate.ts';
 import { createReadinessProbe } from './health.ts';
+import type { BearerResolver } from './knowledge/guard.ts';
 import { createJobQueue, type JobQueue } from './jobs/queue.ts';
 
 export interface RunningServer {
@@ -22,6 +25,14 @@ export interface StartOptions {
   readonly migrations?: MigrationProvider;
   /** Time source of the authentication module; tests inject a controllable clock (SEC-P1). */
   readonly clock?: Clock;
+  /**
+   * Resolves bearer tokens of agents and devices. Their issuing belongs to the token milestone, so
+   * production installs none (every `Authorization` header is then an invalid credential); tests
+   * inject one to exercise the principal-type and scope checks of the knowledge operations.
+   */
+  readonly bearer?: BearerResolver;
+  /** Hosts of external videos that a `video` directive may embed (D-016); none by default. */
+  readonly videoHosts?: readonly string[];
 }
 
 /**
@@ -50,17 +61,28 @@ export async function startServer(
     await queue.start();
     queueStarted = true;
 
+    const clock = options.clock ?? (() => new Date());
+    const authService = new AuthService({ db: database.db, config: config.auth, clock });
+    // Keyset cursors are signed with a key derived from the instance ID of the baseline migration.
+    const instance = await database.db
+      .selectFrom('system_metadata')
+      .select('value')
+      .where('key', '=', 'instance_id')
+      .executeTakeFirstOrThrow();
+    const cursorKey = createHmac('sha256', 'noetelia:cursor:v1').update(instance.value).digest();
     const app = buildApp({
       logger,
       readiness: createReadinessProbe(database.db, logger, { provider }),
       trustedProxies: config.auth.trustedProxies,
-      auth: {
-        service: new AuthService({
-          db: database.db,
-          config: config.auth,
-          clock: options.clock ?? (() => new Date()),
-        }),
+      auth: { service: authService, config: config.auth },
+      knowledge: {
+        service: authService,
         config: config.auth,
+        db: database.db,
+        clock,
+        policy: { videoHosts: options.videoHosts ?? [] },
+        cursorKey,
+        ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       },
     });
     const startedQueue = queue;

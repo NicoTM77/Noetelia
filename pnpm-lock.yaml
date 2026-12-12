@@ -221,6 +221,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@noetelia/content':
+        specifier: workspace:*
+        version: link:../../packages/content
       fastify:
         specifier: 5.12.8
         version: 5.12.8
