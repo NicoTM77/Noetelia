@@ -93,12 +93,12 @@ export type JsonColumn<T> = ColumnType<T, string, string>;
 export type Language = 'de' | 'en';
 export type ChangeClass = 'editorial' | 'refined' | 'superseded';
 
-/** `0004_knowledge`: the minimal folder an article needs; card v0.2-8 extends it. */
+/** `0004_knowledge`, extended by `0007_organization`: `name_key` is the key of names-1.md §1. */
 export interface FolderTable {
   id: Generated<string>;
   parent_id: string | null;
   name: string;
-  revision: string;
+  name_key: string;
   created_at: Date;
   updated_at: Date;
   trashed_at: Date | null;
@@ -237,6 +237,65 @@ export interface CitationSourceTable {
   locator_json: JsonColumn<object> | null;
 }
 
+/** `0007_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
+export interface TagTable {
+  id: Generated<string>;
+  name: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+export interface TagKeyTable {
+  /** The comparison key of names-1.md §1; one namespace for names and aliases. */
+  key: string;
+  tag_id: string;
+  kind: 'name' | 'alias';
+  display: string;
+}
+
+export interface ArticleTagTable {
+  article_id: string;
+  tag_id: string;
+  created_at: Date;
+}
+
+export interface SourceTagTable {
+  source_id: string;
+  tag_id: string;
+  created_at: Date;
+}
+
+export type RelationshipType =
+  | 'prerequisite_of'
+  | 'follow_up'
+  | 'related'
+  | 'specializes'
+  | 'part_of'
+  | 'example_of'
+  | 'contrasts_with'
+  | 'references'
+  | 'disputes'
+  | 'supports';
+export type RelationshipEndType = 'article' | 'section' | 'claim';
+
+export interface RelationshipTable {
+  id: Generated<string>;
+  type: RelationshipType;
+  source_type: RelationshipEndType;
+  source_id: string;
+  target_type: RelationshipEndType;
+  target_id: string;
+  strength: 'essential' | 'helpful' | null;
+  note: string | null;
+  citation_id: string | null;
+  created_by: string;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
 export interface IdempotencyRecordTable {
   principal_id: string;
   operation: string;
@@ -267,6 +326,11 @@ export interface DatabaseSchema {
   claim: ClaimTable;
   citation: CitationTable;
   citation_source: CitationSourceTable;
+  tag: TagTable;
+  tag_key: TagKeyTable;
+  article_tag: ArticleTagTable;
+  source_tag: SourceTagTable;
+  relationship: RelationshipTable;
   idempotency_record: IdempotencyRecordTable;
 }
 

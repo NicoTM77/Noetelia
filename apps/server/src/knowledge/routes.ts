@@ -8,6 +8,7 @@ import { Issues, parseUuidParam } from '../http/validate.ts';
 import type { OperationKey } from './authorize.ts';
 import { knowledgeGuard, type KnowledgeGuardDeps } from './guard.ts';
 import { readArticleCreate, readSectionCreate } from './input.ts';
+import { registerOrganizationRoutes } from './routes-organization.ts';
 import { getArticle, getSection, listArticles, listSections } from './read.ts';
 import {
   getClaim,
@@ -436,6 +437,8 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
     });
     return sendCreated(reply, outcome);
   });
+
+  registerOrganizationRoutes(app, deps);
 }
 
 function sendCreated(

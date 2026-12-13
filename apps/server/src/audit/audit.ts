@@ -33,6 +33,13 @@ export const AUDIT_ACTIONS = [
   'section.created',
   'source.created',
   'source.updated',
+  // Organization (D-048, D-052): folders, tags and relationships are audit-logged, not
+  // revision-snapshotted; identifiers and the names of the changed members only.
+  'folder.created',
+  'folder.updated',
+  'tag.created',
+  'tag.updated',
+  'relationship.created',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -58,6 +58,8 @@ export interface ArticleDraft {
   readonly language: Language;
   readonly homeFolderId: string;
   readonly crossListingFolderIds: readonly string[];
+  /** The tags assigned with the article (they are audit-logged, not part of a revision). */
+  readonly tagCount?: number;
   readonly tldr: PreparedText | null;
   /** Parents before children. */
   readonly sections: readonly PlannedSection[];
@@ -378,11 +380,12 @@ async function writeArticleRevision(
   };
 }
 
-async function assertFoldersUsable(
+/** The items for a home or cross-listing folder that is unknown or trashed (`invalid_reference`). */
+export async function unusableFolderItems(
   trx: Trx,
   home: string,
   crossListing: readonly string[],
-): Promise<void> {
+): Promise<ValidationItem[]> {
   const wanted = [...new Set([home, ...crossListing])];
   const rows = await trx
     .selectFrom('folder')
@@ -410,6 +413,15 @@ async function assertFoldersUsable(
       });
     }
   });
+  return items;
+}
+
+async function assertFoldersUsable(
+  trx: Trx,
+  home: string,
+  crossListing: readonly string[],
+): Promise<void> {
+  const items = await unusableFolderItems(trx, home, crossListing);
   if (items.length > 0) throw new ApiError('invalid_request', { errors: items });
 }
 
@@ -542,7 +554,10 @@ export async function saveNewArticle(
     entityType: 'article',
     entityId: draft.id,
     revisionId: article.revisionId,
-    metadata: { sections: draft.sections.length },
+    metadata: {
+      sections: draft.sections.length,
+      ...((draft.tagCount ?? 0) > 0 ? { tags: draft.tagCount ?? 0 } : {}),
+    },
   });
   return { article, sectionRevisions };
 }

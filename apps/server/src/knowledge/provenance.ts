@@ -158,7 +158,20 @@ export async function recordProvenance(
     const attached = previousCitations.filter(
       (citation) => citation.claim_id !== null && removed.includes(citation.claim_id),
     ).length;
-    if (attached > 0 && !options.confirmClaimRemoval) {
+    // Live relationships (`disputes`, `supports`) that name a removed claim are dependents too
+    // (API_SPECIFICATION.md §14.3 "Claim removal"; D-018). They are kept and read as unavailable.
+    const linked = await trx
+      .selectFrom('relationship')
+      .select(['source_id', 'target_id'])
+      .where('trashed_at', 'is', null)
+      .where((eb) => eb.or([eb('source_id', 'in', removed), eb('target_id', 'in', removed)]))
+      .execute();
+    if ((attached > 0 || linked.length > 0) && !options.confirmClaimRemoval) {
+      const withDependents = removed.filter(
+        (id) =>
+          previousCitations.some((citation) => citation.claim_id === id) ||
+          linked.some((edge) => edge.source_id === id || edge.target_id === id),
+      );
       throw new ApiError('state_conflict', {
         errors: [
           {
@@ -167,10 +180,15 @@ export async function recordProvenance(
             code: 'dependents_require_confirmation',
             message: 'The write removes claims that have dependents.',
             details: {
-              claim_ids: removed.filter((id) =>
-                previousCitations.some((citation) => citation.claim_id === id),
-              ),
-              dependents: [{ entity_type: 'claim', kind: 'citation', count: attached }],
+              claim_ids: withDependents,
+              dependents: [
+                ...(attached > 0
+                  ? [{ entity_type: 'claim', kind: 'citation', count: attached }]
+                  : []),
+                ...(linked.length > 0
+                  ? [{ entity_type: 'claim', kind: 'relationship', count: linked.length }]
+                  : []),
+              ],
             },
           },
         ],
