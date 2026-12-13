@@ -93,7 +93,7 @@ export type JsonColumn<T> = ColumnType<T, string, string>;
 export type Language = 'de' | 'en';
 export type ChangeClass = 'editorial' | 'refined' | 'superseded';
 
-/** `0004_knowledge`, extended by `0007_organization`: `name_key` is the key of names-1.md §1. */
+/** `0004_knowledge`, extended by `0006_organization`: `name_key` is the key of names-1.md §1. */
 export interface FolderTable {
   id: Generated<string>;
   parent_id: string | null;
@@ -237,7 +237,7 @@ export interface CitationSourceTable {
   locator_json: JsonColumn<object> | null;
 }
 
-/** `0007_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
+/** `0006_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
 export interface TagTable {
   id: Generated<string>;
   name: string;
