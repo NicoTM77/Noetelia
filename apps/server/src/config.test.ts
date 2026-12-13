@@ -6,10 +6,12 @@ import {
   loadAuthConfig,
   loadCliConfig,
   loadConfig,
+  loadMediaConfig,
   parsePublicOrigin,
   parseTrustedProxies,
   readSecret,
 } from './config.ts';
+import { defaultMediaPolicy } from './media/policy.ts';
 
 const ORIGIN = 'https://noetelia.example';
 const DB_ENV = { DATABASE_HOST: 'db', DATABASE_PASSWORD: 'pw-from-env', PUBLIC_ORIGIN: ORIGIN };
@@ -32,7 +34,31 @@ describe('loadConfig', () => {
         startupTimeoutMs: 60_000,
       },
       auth: defaultAuthConfig(ORIGIN),
+      media: { dir: '/data/media', policy: defaultMediaPolicy() },
     });
+  });
+
+  it('reads the media volume and the per-type upload limits', () => {
+    const config = loadMediaConfig({
+      MEDIA_DIR: '/srv/media',
+      MEDIA_UPLOAD_LIMITS: 'image/png=1000, application/pdf=2147483648',
+    });
+    expect(config.dir).toBe('/srv/media');
+    const limits = Object.fromEntries(config.policy.types.map((t) => [t.type, t.maxUploadBytes]));
+    expect(limits['image/png']).toBe(1000);
+    expect(limits['application/pdf']).toBe(2_147_483_648);
+    expect(limits['image/jpeg']).toBe(26_214_400);
+  });
+
+  it.each([
+    [{ MEDIA_DIR: 'relative/path' }],
+    [{ MEDIA_UPLOAD_LIMITS: 'image/png=0' }],
+    [{ MEDIA_UPLOAD_LIMITS: 'image/png=2147483649' }],
+    [{ MEDIA_UPLOAD_LIMITS: 'image/tiff=100' }],
+    [{ MEDIA_UPLOAD_LIMITS: 'image/png=10=20' }],
+    [{ MEDIA_UPLOAD_LIMITS: 'image/png=abc' }],
+  ])('refuses an invalid media setting %j', (env) => {
+    expect(() => loadMediaConfig(env)).toThrow(/Invalid MEDIA_/u);
   });
 
   it('reads HOST, PORT, LOG_LEVEL and the database settings', () => {

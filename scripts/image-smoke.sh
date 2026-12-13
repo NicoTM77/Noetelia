@@ -21,6 +21,8 @@ run="noetelia-smoke-$$"
 network="$run"
 db="$run-db"
 app="$run-app"
+# The media volume the application insists on writing to at start-up (compose.yaml mounts the same).
+media="$run-media"
 # Random throw-away password: it only protects a container that is private to this network.
 password="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 24)"
 
@@ -33,6 +35,7 @@ fail() {
 }
 cleanup() {
   docker rm -f -v "$app" "$db" >/dev/null 2>&1 || true
+  docker volume rm "$media" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -64,6 +67,7 @@ db_ready || fail "PostgreSQL did not become ready"
 step "start the application (hardened like compose.yaml)"
 docker run -d --name "$app" --network "$network" \
   --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
+  -v "$media:/data/media" \
   -p 127.0.0.1::3000 \
   -e DATABASE_HOST=db -e DATABASE_PORT=5432 -e DATABASE_NAME=noetelia -e DATABASE_USER=noetelia \
   -e DATABASE_PASSWORD="$password" \

@@ -6,7 +6,7 @@ import { ApiError } from '../http/problem.ts';
 import { parseQueryInto } from '../http/query.ts';
 import { Issues, parseUuidParam } from '../http/validate.ts';
 import type { OperationKey } from './authorize.ts';
-import { knowledgeGuard, type KnowledgeGuardDeps } from './guard.ts';
+import { decorateCaller, knowledgeGuard, type KnowledgeGuardDeps } from './guard.ts';
 import { readArticleCreate, readSectionCreate } from './input.ts';
 import { getArticle, getSection, listArticles, listSections } from './read.ts';
 import {
@@ -65,7 +65,7 @@ function caller(request: FastifyRequest) {
 }
 
 export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): void {
-  app.decorateRequest('caller', null);
+  decorateCaller(app);
   const guard = (operation: OperationKey) => knowledgeGuard(deps, operation);
 
   /** Request validation common to every operation: no `Idempotency-Key` where unsupported. */

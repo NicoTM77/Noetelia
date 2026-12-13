@@ -1,12 +1,21 @@
-import { request, type IncomingHttpHeaders } from 'node:http';
+import { mkdtemp, rm } from 'node:fs/promises';
+import {
+  request,
+  type ClientRequest,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { runCli } from '../cli.ts';
 import { defaultAuthConfig, type AuthConfig, type ServerConfig } from '../config.ts';
 import { createDatabase, type DatabaseHandle } from '../db/database.ts';
 import { createLogger } from '../logger.ts';
 import type { BearerResolver } from '../knowledge/guard.ts';
-import { startServer, type RunningServer } from '../server.ts';
+import { startServer, type RunningServer, type StartOptions } from '../server.ts';
+import { defaultMediaPolicy } from '../media/policy.ts';
 import { createTestDatabase, type TestDatabase } from './database.ts';
 
 /**
@@ -23,6 +32,8 @@ export interface HttpResult {
   readonly status: number;
   readonly headers: IncomingHttpHeaders;
   readonly text: string;
+  /** The body as received, for binary responses. */
+  readonly raw: Buffer;
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- mirrors light-my-request's json<T>()
   json<T = Record<string, unknown>>(): T;
 }
@@ -32,6 +43,14 @@ export interface HttpOptions {
   readonly body?: unknown;
   /** Raw body text; overrides `body`. */
   readonly rawBody?: string;
+  /** Raw bytes (a media upload); overrides `body` and `rawBody`, sent with their own length. */
+  readonly bytes?: Uint8Array;
+}
+
+/** An open request whose body the test writes itself (stalls, partial bodies). */
+export interface OpenRequest {
+  readonly req: ClientRequest;
+  readonly response: Promise<HttpResult>;
 }
 
 export interface Harness {
@@ -44,7 +63,11 @@ export interface Harness {
   setNow(value: Date): void;
   advance(milliseconds: number): void;
   now(): Date;
+  /** The media volume of this server (a throw-away directory). */
+  readonly mediaDir: string;
   http(method: string, path: string, options?: HttpOptions): Promise<HttpResult>;
+  /** Starts a request without writing a body: the caller writes and ends it. */
+  open(method: string, path: string, headers: Record<string, string>): OpenRequest;
   close(): Promise<void>;
 }
 
@@ -53,6 +76,8 @@ export interface HarnessOptions {
   /** Bearer-token resolver standing in for the token milestone (agents and devices). */
   readonly bearer?: BearerResolver;
   readonly videoHosts?: readonly string[];
+  /** Media policy and seams (processing runner, hooks, free space). */
+  readonly media?: StartOptions['media'];
 }
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
@@ -61,12 +86,14 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
   const logs: string[] = [];
   const logger = createLogger('info', { write: (line: string) => void logs.push(line) });
   const authConfig: AuthConfig = { ...defaultAuthConfig(ORIGIN), ...options.auth };
+  const mediaDir = await mkdtemp(join(tmpdir(), 'noetelia-media-'));
   const config: ServerConfig = {
     host: '127.0.0.1',
     port: 0,
     logLevel: 'info',
     database: db.config,
     auth: authConfig,
+    media: { dir: mediaDir, policy: defaultMediaPolicy() },
   };
   let server: RunningServer;
   try {
@@ -74,15 +101,42 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       clock: () => new Date(current.getTime()),
       ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       ...(options.videoHosts === undefined ? {} : { videoHosts: options.videoHosts }),
+      ...(options.media === undefined ? {} : { media: options.media }),
     });
   } catch (error) {
     await db.drop();
+    await rm(mediaDir, { recursive: true, force: true });
     throw error;
   }
   const handle = createDatabase({ ...db.config, poolMax: 3 }, createLogger('silent'));
   const { port } = server.app.server.address() as AddressInfo;
 
+  const collect = (resolve: (result: HttpResult) => void) => (response: IncomingMessage) => {
+    const chunks: Buffer[] = [];
+    response.on('data', (chunk: Buffer) => chunks.push(chunk));
+    response.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8');
+      resolve({
+        status: response.statusCode ?? 0,
+        headers: response.headers,
+        text,
+        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- see HttpResult.json
+        json: <T>() => JSON.parse(text) as T,
+        raw: Buffer.concat(chunks),
+      });
+    });
+  };
+
   return {
+    mediaDir,
+    open: (method, path, headers) => {
+      let req!: ClientRequest;
+      const response = new Promise<HttpResult>((resolve, reject) => {
+        req = request({ host: '127.0.0.1', port, method, path, headers }, collect(resolve));
+        req.on('error', reject);
+      });
+      return { req, response };
+    },
     db,
     server,
     handle,
@@ -97,28 +151,18 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
     now: () => new Date(current.getTime()),
     http: (method, path, httpOptions = {}) =>
       new Promise<HttpResult>((resolve, reject) => {
-        const payload =
+        const payload: Uint8Array | string | undefined =
+          httpOptions.bytes ??
           httpOptions.rawBody ??
           (httpOptions.body === undefined ? undefined : JSON.stringify(httpOptions.body));
         const headers: Record<string, string> = { ...(httpOptions.headers ?? {}) };
         if (payload !== undefined) {
-          headers['content-type'] ??= 'application/json';
-          headers['content-length'] = String(Buffer.byteLength(payload));
+          if (httpOptions.bytes === undefined) headers['content-type'] ??= 'application/json';
+          headers['content-length'] = String(
+            typeof payload === 'string' ? Buffer.byteLength(payload) : payload.length,
+          );
         }
-        const req = request({ host: '127.0.0.1', port, method, path, headers }, (response) => {
-          const chunks: Buffer[] = [];
-          response.on('data', (chunk: Buffer) => chunks.push(chunk));
-          response.on('end', () => {
-            const text = Buffer.concat(chunks).toString('utf8');
-            resolve({
-              status: response.statusCode ?? 0,
-              headers: response.headers,
-              text,
-              // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- see HttpResult.json
-              json: <T>() => JSON.parse(text) as T,
-            });
-          });
-        });
+        const req = request({ host: '127.0.0.1', port, method, path, headers }, collect(resolve));
         req.on('error', reject);
         if (payload !== undefined) req.write(payload);
         req.end();
@@ -127,6 +171,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       await server.close().catch(() => undefined);
       await handle.destroy().catch(() => undefined);
       await db.drop();
+      await rm(mediaDir, { recursive: true, force: true });
     },
   };
 }
