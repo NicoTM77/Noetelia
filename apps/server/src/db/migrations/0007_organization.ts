@@ -91,7 +91,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       trashed_at timestamptz,
       check (not (source_type = target_type and source_id = target_id)),
       check ((type = 'prerequisite_of') = (strength is not null)),
-      check ((type in ('disputes', 'supports')) = (source_type = 'claim' and target_type = 'claim'))
+      check ((type in ('disputes', 'supports')) = (source_type = 'claim')),
+      check ((type in ('disputes', 'supports')) = (target_type = 'claim'))
     )`.execute(db);
   await sql`
     create unique index relationship_ordered on relationship (

@@ -164,7 +164,12 @@ export async function recordProvenance(
       .selectFrom('relationship')
       .select(['source_id', 'target_id'])
       .where('trashed_at', 'is', null)
-      .where((eb) => eb.or([eb('source_id', 'in', removed), eb('target_id', 'in', removed)]))
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('source_type', '=', 'claim'), eb('source_id', 'in', removed)]),
+          eb.and([eb('target_type', '=', 'claim'), eb('target_id', 'in', removed)]),
+        ]),
+      )
       .execute();
     if ((attached > 0 || linked.length > 0) && !options.confirmClaimRemoval) {
       const withDependents = removed.filter(

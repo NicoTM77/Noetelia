@@ -314,10 +314,63 @@ export interface RelationshipCreate {
   readonly citationId: string | undefined;
 }
 
+/** The article that owns an end (the end itself for an article); `undefined` when it is unknown. */
+async function owningArticle(trx: Trx, end: RelationshipEnd): Promise<string | undefined> {
+  switch (end.entityType) {
+    case 'article':
+      return end.id;
+    case 'section':
+      return (
+        await trx
+          .selectFrom('section')
+          .select('article_id')
+          .where('id', '=', end.id)
+          .executeTakeFirst()
+      )?.article_id;
+    case 'claim':
+      return (
+        await trx
+          .selectFrom('claim as c')
+          .innerJoin('section as s', 's.id', 'c.section_id')
+          .select('s.article_id')
+          .where('c.id', '=', end.id)
+          .executeTakeFirst()
+      )?.article_id;
+  }
+}
+
+/**
+ * Locks the articles that own the ends `FOR SHARE`, in ID order, before any end row is read or
+ * locked. The section writer takes the article `FOR UPDATE` (in ID order) before it reads the
+ * dependents of the claims it removes and deletes them, so a relationship that names a claim of
+ * that article either commits before the writer's read (the writer sees the dependent) or waits
+ * until the writer has committed (the end is gone and the relationship is refused). The same lock
+ * order keeps the two writers deadlock-free; trashing the owning article (card v0.2-9) is
+ * ordered the same way. An end that moves to another article meanwhile is locked again.
+ */
+async function lockOwners(trx: Trx, ends: readonly RelationshipEnd[]): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const owners = await Promise.all(ends.map((end) => owningArticle(trx, end)));
+    const ids = [...new Set(owners.filter((id): id is string => id !== undefined))].sort();
+    if (ids.length === 0) return;
+    await trx
+      .selectFrom('article')
+      .select('id')
+      .where('id', 'in', ids)
+      .orderBy('id')
+      .forShare()
+      .execute();
+    const again = await Promise.all(ends.map((end) => owningArticle(trx, end)));
+    if (again.every((id, index) => id === owners[index])) return;
+  }
+  throw new Error('the owner of a relationship end keeps changing');
+}
+
 /**
  * Locks the live end in share mode, so that a concurrent trash cannot slip between this check and
  * the insert; returns whether it exists and is live (an article, a section of a live article, or
- * a claim of a live section of a live article).
+ * a claim of a live section of a live article). The owning articles are locked first
+ * (`lockOwners`).
  */
 async function liveEnd(trx: Trx, end: RelationshipEnd): Promise<boolean> {
   switch (end.entityType) {
@@ -423,6 +476,8 @@ export async function createRelationship(
   // Serializes the writers of the acyclic graphs, so that two edges that close a cycle together
   // cannot both pass the check below (D-031).
   if (acyclic) await lockFor(trx, LOCKS.relationshipGraph);
+
+  await lockOwners(trx, [input.source, input.target]);
 
   const items: ValidationItem[] = [];
   if (!(await liveEnd(trx, input.source))) {

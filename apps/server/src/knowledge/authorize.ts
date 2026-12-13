@@ -99,6 +99,14 @@ export const OPERATIONS = {
   'relationship.list': READ_ANY,
   'relationship.get': READ_ANY,
   'relationship.create': ORGANIZE_NEW,
+  // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
+  'media.upload': {
+    scopes: ['knowledge:write', 'knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'key-supported',
+  },
+  'media.read': READ_ANY,
 } as const satisfies Record<string, Operation>;
 
 export type OperationKey = keyof typeof OPERATIONS;

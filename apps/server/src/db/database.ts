@@ -93,7 +93,7 @@ export type JsonColumn<T> = ColumnType<T, string, string>;
 export type Language = 'de' | 'en';
 export type ChangeClass = 'editorial' | 'refined' | 'superseded';
 
-/** `0004_knowledge`, extended by `0006_organization`: `name_key` is the key of names-1.md §1. */
+/** `0004_knowledge`, extended by `0007_organization`: `name_key` is the key of names-1.md §1. */
 export interface FolderTable {
   id: Generated<string>;
   parent_id: string | null;
@@ -160,6 +160,17 @@ export interface RevisionTable {
 
 export type MediaState = 'pending' | 'live' | 'withdrawn' | 'retiring';
 
+/** One entry of `media.renditions` (the original is not listed: its fields are columns). */
+export interface MediaRenditionRecord {
+  readonly rendition: string;
+  readonly width: number;
+  readonly height: number;
+  readonly media_type: string;
+  readonly byte_size: number;
+  /** SHA-256 of the rendition's bytes: the strong `ETag` of the read (API_SPECIFICATION.md §8.5.1). */
+  readonly sha256: string;
+}
+
 /** MEDIA_STORAGE.md §3.1; the upload and collection logic arrive with cards v0.2-7 and v0.2-13. */
 export interface MediaTable {
   id: Generated<string>;
@@ -168,7 +179,10 @@ export interface MediaTable {
   content_hash: string | null;
   media_type: string | null;
   byte_size: number | string | null;
-  renditions: Generated<JsonColumn<unknown[]>>;
+  renditions: ColumnType<MediaRenditionRecord[], string | undefined, string>;
+  width: Generated<number | null>;
+  height: Generated<number | null>;
+  duration_seconds: Generated<number | null>;
   created_at: Date;
   created_by: string | null;
   expires_at: Date | null;
@@ -237,7 +251,7 @@ export interface CitationSourceTable {
   locator_json: JsonColumn<object> | null;
 }
 
-/** `0006_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
+/** `0007_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
 export interface TagTable {
   id: Generated<string>;
   name: string;

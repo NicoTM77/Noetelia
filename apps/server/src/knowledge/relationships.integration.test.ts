@@ -700,6 +700,106 @@ describe('claim removal with relationship dependents (API_SPECIFICATION.md §14.
   });
 });
 
+describe('relationship creation and claim removal are ordered by the article lock', () => {
+  it('waits for a section write that holds the article, then refuses the removed claim (no bypass of the confirmation)', async () => {
+    const [one, two] = [await withClaim(), await withClaim()];
+    const db = s.harness.handle.db;
+    const principalId = (
+      await db
+        .selectFrom('principal')
+        .select('id')
+        .where('kind', '=', 'session')
+        .executeTakeFirstOrThrow()
+    ).id;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    // The section writer: locks the article, reads no dependents (none exist yet), and deletes
+    // the claim only after the relationship request has started.
+    const write = db.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom('article')
+        .select('id')
+        .where('id', '=', two.article)
+        .forUpdate()
+        .execute();
+      held();
+      await gate;
+      return saveSectionChange(trx, { now: s.harness.now(), principalId }, two.section, {
+        body: await prepareBody(trx, two.section, 'The claim marker is gone.'),
+        meta: { changeClass: 'editorial', reason: null },
+        confirmClaimRemoval: false,
+      });
+    });
+    await holding;
+    const create = s.me.post('/api/v1/relationships', {
+      type: 'supports',
+      source: end('claim', one.claim),
+      target: end('claim', two.claim),
+    });
+    const early = await Promise.race([
+      create.then(() => 'finished'),
+      new Promise<string>((resolve) => {
+        setTimeout(() => {
+          resolve('waiting');
+        }, 600);
+      }),
+    ]);
+    expect(early).toBe('waiting'); // the share lock on the article waits for the writer
+    release();
+    await write; // nothing linked the claim when the writer read the dependents
+    const response = await create;
+    expect(response.status, response.text).toBe(400);
+    expect(response.json<any>().errors).toEqual([
+      expect.objectContaining({ code: 'invalid_reference', path: '/target/id' }),
+    ]);
+    const stored = await db
+      .selectFrom('relationship')
+      .select('id')
+      .where('target_id', '=', two.claim)
+      .execute();
+    expect(stored).toEqual([]);
+  });
+
+  it('rejects a related edge that names a claim at the database, whatever the application checks', async () => {
+    const [one, two] = [await withClaim(), await withClaim()];
+    const principalId = (
+      await s.harness.handle.db
+        .selectFrom('principal')
+        .select('id')
+        .where('kind', '=', 'session')
+        .executeTakeFirstOrThrow()
+    ).id;
+    const insert = (type: string, sourceType: string, targetType: string) =>
+      s.harness.handle.db
+        .insertInto('relationship')
+        .values({
+          type: type as never,
+          source_type: sourceType as never,
+          source_id: one.claim,
+          target_type: targetType as never,
+          target_id: two.article,
+          strength: null,
+          note: null,
+          citation_id: null,
+          created_by: principalId,
+          revision: 'rev-direct',
+          created_at: s.harness.now(),
+          updated_at: s.harness.now(),
+          trashed_at: null,
+        })
+        .execute();
+    await expect(insert('related', 'claim', 'article')).rejects.toThrow(/check/);
+    await expect(insert('supports', 'claim', 'article')).rejects.toThrow(/check/);
+    await expect(insert('supports', 'article', 'claim')).rejects.toThrow(/check/);
+  });
+});
+
 describe('authentication, CSRF, principal type and scopes of every relationship operation', () => {
   let target: string;
   let ends: [string, string];

@@ -25,6 +25,14 @@ declare module 'fastify' {
   }
 }
 
+/** Declares `request.caller` once, whichever route module registers first. */
+export function decorateCaller(app: {
+  hasRequestDecorator(name: string): boolean;
+  decorateRequest(name: 'caller', value: null): unknown;
+}): void {
+  if (!app.hasRequestDecorator('caller')) app.decorateRequest('caller', null);
+}
+
 export interface KnowledgeGuardDeps extends SessionGuardDeps {
   readonly bearer?: BearerResolver;
 }

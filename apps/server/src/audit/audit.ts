@@ -40,6 +40,11 @@ export const AUDIT_ACTIONS = [
   'tag.created',
   'tag.updated',
   'relationship.created',
+  // Media (MEDIA_STORAGE.md §9): identifiers and scalar metadata only, never the content hash.
+  'media.uploaded',
+  'media.upload.rejected',
+  'media.sweep.run',
+  'media.integrity.failed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

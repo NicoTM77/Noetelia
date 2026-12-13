@@ -75,6 +75,13 @@ export const ERRORS = {
     retryable: false,
     title: 'A referenced attachment is not available.',
   },
+  // The user may start a whole new upload (MEDIA_STORAGE.md §7; registry `retry_mode: user`).
+  upload_expired: {
+    status: 409,
+    category: 'conflict',
+    retryable: true,
+    title: 'The upload expired before it was published; upload again.',
+  },
   idempotency_key_reused: {
     status: 409,
     category: 'conflict',
@@ -111,6 +118,18 @@ export const ERRORS = {
     retryable: false,
     title: 'The request failed the cross-site request check.',
   },
+  upload_timeout: {
+    status: 408,
+    category: 'transient',
+    retryable: true,
+    title: 'The upload was not received in time.',
+  },
+  media_file_missing: {
+    status: 500,
+    category: 'transient',
+    retryable: false,
+    title: 'The stored file of this media is not available.',
+  },
   rate_limited: {
     status: 429,
     category: 'transient',
@@ -122,6 +141,12 @@ export const ERRORS = {
     category: 'transient',
     retryable: false,
     title: 'An internal error occurred.',
+  },
+  unavailable: {
+    status: 503,
+    category: 'transient',
+    retryable: true,
+    title: 'The service is temporarily unavailable.',
   },
 } as const satisfies Record<string, ErrorDefinition>;
 
