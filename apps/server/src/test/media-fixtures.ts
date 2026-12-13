@@ -198,7 +198,7 @@ function esds(objectType: number): Buffer {
   return box('esds', Buffer.alloc(4), es);
 }
 
-function trak(spec: TrackSpec): Buffer {
+export function trak(spec: TrackSpec): Buffer {
   const tkhd = Buffer.alloc(84);
   tkhd.writeUInt32BE((spec.width ?? 0) * 65_536, 76);
   tkhd.writeUInt32BE((spec.height ?? 0) * 65_536, 80);
@@ -256,3 +256,105 @@ export function pdf(text = 'hello'): Buffer {
 
 export const SVG_PLAIN =
   '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><rect width="100" height="50" fill="#ff0000"/></svg>';
+
+const fixed16 = (value: number): Buffer => {
+  const buffer = Buffer.alloc(4);
+  buffer.writeInt32BE(Math.round(value * 65536));
+  return buffer;
+};
+
+function xyzTag(x: number, y: number, z: number): Buffer {
+  return Buffer.concat([Buffer.from('XYZ \0\0\0\0'), fixed16(x), fixed16(y), fixed16(z)]);
+}
+
+/** The sRGB transfer function as an ICC parametric curve (type 3). */
+function srgbCurve(): Buffer {
+  const head = Buffer.alloc(12);
+  head.write('para', 0, 'latin1');
+  head.writeUInt16BE(3, 8);
+  const parameters = [2.4, 1 / 1.055, 0.055 / 1.055, 1 / 12.92, 0.04045].map(fixed16);
+  return Buffer.concat([head, ...parameters]);
+}
+
+/** A pure-gamma `curv` tone curve. */
+function gammaCurve(gamma: number): Buffer {
+  const head = Buffer.alloc(14);
+  head.write('curv', 0, 'latin1');
+  head.writeUInt32BE(1, 8);
+  head.writeUInt16BE(Math.round(gamma * 256), 12);
+  return Buffer.concat([head, Buffer.alloc(2)]);
+}
+
+export type ColourSpace = 'srgb' | 'display-p3' | 'adobe-rgb';
+
+/**
+ * A minimal ICC matrix/TRC profile (D50 colorants, as real profiles carry them). `colourSpace`
+ * of the header can be changed to build the profile kinds the converter must not apply.
+ */
+export function iccProfile(space: ColourSpace, header: { colourSpace?: string } = {}): Buffer {
+  const primaries: Record<ColourSpace, readonly (readonly [number, number, number])[]> = {
+    srgb: [
+      [0.43607, 0.22249, 0.01392],
+      [0.38515, 0.71687, 0.09708],
+      [0.14307, 0.06061, 0.7141],
+    ],
+    'display-p3': [
+      [0.51512, 0.2412, -0.00105],
+      [0.29198, 0.69225, 0.04189],
+      [0.1571, 0.06657, 0.78407],
+    ],
+    'adobe-rgb': [
+      [0.60974, 0.31111, 0.01947],
+      [0.20528, 0.62567, 0.06087],
+      [0.14919, 0.06322, 0.74457],
+    ],
+  };
+  const curve = space === 'adobe-rgb' ? gammaCurve(2.19921875) : srgbCurve();
+  const [red, green, blue] = primaries[space];
+  const tags: [string, Buffer][] = [
+    ['rXYZ', xyzTag(...(red ?? [0, 0, 0]))],
+    ['gXYZ', xyzTag(...(green ?? [0, 0, 0]))],
+    ['bXYZ', xyzTag(...(blue ?? [0, 0, 0]))],
+    ['rTRC', curve],
+    ['gTRC', curve],
+    ['bTRC', curve],
+  ];
+  const table = Buffer.alloc(4 + tags.length * 12);
+  table.writeUInt32BE(tags.length, 0);
+  let offset = 128 + table.length;
+  const bodies: Buffer[] = [];
+  tags.forEach(([name, body], index) => {
+    const padded = Buffer.concat([body, Buffer.alloc((4 - (body.length % 4)) % 4)]);
+    table.write(name, 4 + index * 12, 'latin1');
+    table.writeUInt32BE(offset, 8 + index * 12);
+    table.writeUInt32BE(body.length, 12 + index * 12);
+    bodies.push(padded);
+    offset += padded.length;
+  });
+  const head = Buffer.alloc(128);
+  head.writeUInt32BE(offset, 0);
+  head.writeUInt32BE(0x04200000, 8);
+  head.write('mntr', 12, 'latin1');
+  head.write(header.colourSpace ?? 'RGB ', 16, 'latin1');
+  head.write('XYZ ', 20, 'latin1');
+  head.write('acsp', 36, 'latin1');
+  return Buffer.concat([head, table, ...bodies]);
+}
+
+/** `jpeg` bytes with an ICC profile in APP2 segments (split in chunks, as large profiles are). */
+export function withIccProfile(jpegBytes: Buffer, profile: Buffer, chunk = 60_000): Buffer {
+  const parts: Buffer[] = [];
+  for (let at = 0; at < profile.length; at += chunk) parts.push(profile.subarray(at, at + chunk));
+  const segments = parts.map((part, index) => {
+    const payload = Buffer.concat([
+      Buffer.from('ICC_PROFILE\0', 'latin1'),
+      Buffer.from([index + 1, parts.length]),
+      part,
+    ]);
+    return Buffer.concat([
+      Buffer.from([0xff, 0xe2, (payload.length + 2) >> 8, (payload.length + 2) & 0xff]),
+      payload,
+    ]);
+  });
+  return Buffer.concat([jpegBytes.subarray(0, 2), ...segments, jpegBytes.subarray(2)]);
+}

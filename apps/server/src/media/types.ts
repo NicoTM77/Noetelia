@@ -26,6 +26,13 @@ export interface ProcessRequest {
   readonly policy: MediaTypePolicy;
   /** Responsive rendition widths (MEDIA_STORAGE.md §2.4). */
   readonly renditionWidths: readonly number[];
+  /** Return the pixels of a JPEG instead of its stored bytes (`ProcessSuccess.pendingEncode`). */
+  readonly deferEncode?: boolean;
+}
+
+/** The second stage of a JPEG upload: the pixels to encode as the stored file. */
+export interface EncodeRequest {
+  readonly encode: Raster;
 }
 
 export interface RenditionOutput {
@@ -41,6 +48,12 @@ export interface ProcessSuccess {
   readonly storedType: string;
   /** The bytes to store; `undefined` when the received file is stored unchanged (MP4, M4A, PDF). */
   readonly stored: Uint8Array | undefined;
+  /**
+   * Pixels still to be encoded as the stored file. Only a worker's first stage returns it (JPEG,
+   * `ProcessRequest.deferEncode`): the runner hands it to a second worker, so the decoder's and
+   * the encoder's memory are never resident together (§2.6, item 1).
+   */
+  readonly pendingEncode?: Raster;
   readonly width?: number;
   readonly height?: number;
   readonly durationSeconds?: number;

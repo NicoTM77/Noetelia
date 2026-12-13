@@ -1,5 +1,7 @@
 import * as codecs from './codecs.ts';
+import { convertToSrgb, jpegIccProfile } from './icc.ts';
 import type { DecodedBounds } from './policy.ts';
+import { resizeArea } from './resample.ts';
 import { MediaRejection, rendition, type Raster, type RenditionOutput } from './types.ts';
 
 /**
@@ -95,6 +97,9 @@ export async function decodeJpeg(bytes: Uint8Array, bounds: DecodedBounds): Prom
     (await codecs.jpeg()).decode(bytes, { preserveOrientation: true }),
   );
   checkDimensions(image, bounds, 'The JPEG');
+  // The tag is dropped on re-encoding, so the pixels are brought to sRGB first (§2.1).
+  const profile = jpegIccProfile(bytes);
+  if (profile !== undefined) convertToSrgb(image.data, profile);
   return image;
 }
 
@@ -122,7 +127,8 @@ export type Encoder = (image: Raster) => Promise<Uint8Array>;
 /**
  * Responsive renditions of one decoded image (§2.4): the configured widths that are strictly
  * smaller than the image (never upscaled, never wider than the stored image), in the stored
- * format. Each is produced from the full-size pixels, not from a smaller rendition.
+ * format. Each is produced from the full-size pixels, not from a smaller rendition, by the
+ * streaming area filter of `resample.ts`, whose working memory is the rendition itself.
  */
 export async function renditionsOf(
   image: Raster,
@@ -131,11 +137,13 @@ export async function renditionsOf(
   encode: Encoder,
 ): Promise<RenditionOutput[]> {
   const outputs: RenditionOutput[] = [];
-  const resizer = await codecs.resizer();
   for (const width of widths) {
     if (width >= image.width) continue;
-    const height = Math.max(1, Math.round((image.height * width) / image.width));
-    const scaled = await resizer.resize(image, { width, height, method: 'lanczos3' });
+    const height = Math.min(
+      image.height,
+      Math.max(1, Math.round((image.height * width) / image.width)),
+    );
+    const scaled = resizeArea(image, width, height);
     outputs.push({
       rendition: rendition(width),
       width: scaled.width,

@@ -25,7 +25,7 @@ declare module 'omggif' {
       y: number,
       width: number,
       height: number,
-      indexedPixels: number[],
+      indexedPixels: ArrayLike<number>,
       options?: { palette?: number[]; delay?: number },
     ): number;
     end(): number;

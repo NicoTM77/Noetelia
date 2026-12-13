@@ -306,6 +306,22 @@ describe('idempotent upload', () => {
     expect(replay.json<Descriptor>().id).toBe(done.json<Descriptor>().id);
   });
 
+  it('admits only one of two requests that arrive together with the same key', async () => {
+    // The key is taken before the first `await` of the upload (admission reads the volume), so
+    // two requests dispatched at the same moment cannot both pass the in-flight check.
+    const bytes = await png(60, 40);
+    const key = 'simultaneous-key-0123456789';
+    const before = (await mediaRows(f)).length;
+    const [one, two] = await Promise.all([
+      f.upload('image/png', bytes, { 'idempotency-key': key }),
+      f.upload('image/png', bytes, { 'idempotency-key': key }),
+    ]);
+    expect([one.status, two.status].sort()).toEqual([201, 409]);
+    const refused = one.status === 409 ? one : two;
+    f.problem(refused, 409, 'idempotency_in_progress');
+    expect(await mediaRows(f)).toHaveLength(before + 1);
+  });
+
   it('replays the recorded outcome even if the copy was withdrawn by a later purge (D-085 L1)', async () => {
     const key = 'replay-withdrawn-0123456789';
     const bytes = await png(20, 20);

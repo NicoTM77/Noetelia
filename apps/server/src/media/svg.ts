@@ -327,7 +327,9 @@ export async function processSvg(
   }
   const renditions: RenditionOutput[] = [];
   for (const width of widths) {
-    if (width > maxSide) continue;
+    // A rendition taller than the bound is never kept, so it is never drawn: the pixmap of a
+    // narrow, tall document at 2560 pixels wide would otherwise be allocated first.
+    if (width > maxSide || (size.height * width) / size.width > maxSide) continue;
     let drawn: { png: Uint8Array; width: number; height: number };
     try {
       drawn = renderer.renderPng(text, width);

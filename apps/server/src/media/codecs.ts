@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import type { Raster } from './types.ts';
 
 /**
- * WebAssembly image codecs (jsquash: libpng-style PNG, MozJPEG, libwebp, resize) and the SVG
+ * WebAssembly image codecs (jsquash: libpng-style PNG, MozJPEG, libwebp) and the SVG
  * renderer (resvg). They run in the processing worker (`worker.ts`), never in the request
  * thread, and are initialised from the files of their npm packages (the packages' own loaders
  * cannot fetch a `file:` URL in Node). Modules are loaded once per thread.
@@ -48,17 +48,14 @@ interface PngModule {
 }
 interface JpegModule {
   decode(bytes: Uint8Array, options?: { preserveOrientation?: boolean }): Promise<Raster>;
-  encode(image: Raster, options?: { quality?: number }): Promise<ArrayBuffer>;
+  encode(
+    image: Raster,
+    options?: { quality?: number; auto_subsample?: boolean; chroma_subsample?: number },
+  ): Promise<ArrayBuffer>;
 }
 interface WebpModule {
   decode(bytes: Uint8Array): Promise<Raster>;
   encode(image: Raster, options?: { quality?: number; lossless?: number }): Promise<ArrayBuffer>;
-}
-interface ResizeModule {
-  resize(
-    image: Raster,
-    options: { width: number; height: number; method?: string },
-  ): Promise<Raster>;
 }
 
 /** A jsquash codec entry point: its `init` and its default export (the codec function). */
@@ -70,7 +67,6 @@ interface DecodeModule<T> {
 let pngPromise: Promise<PngModule> | undefined;
 let jpegPromise: Promise<JpegModule> | undefined;
 let webpPromise: Promise<WebpModule> | undefined;
-let resizePromise: Promise<ResizeModule> | undefined;
 
 export function png(): Promise<PngModule> {
   pngPromise ??= (async () => {
@@ -119,19 +115,6 @@ export function webp(): Promise<WebpModule> {
     return { decode: dec.default, encode: enc.default };
   })();
   return webpPromise;
-}
-
-export function resizer(): Promise<ResizeModule> {
-  resizePromise ??= (async () => {
-    ensureImageData();
-    const mod = (await import('@jsquash/resize')) as unknown as {
-      default: ResizeModule['resize'];
-      initResize: InitFn;
-    };
-    await mod.initResize(await compile('@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm'));
-    return { resize: mod.default };
-  })();
-  return resizePromise;
 }
 
 export interface SvgRenderer {

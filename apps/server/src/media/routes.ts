@@ -131,28 +131,39 @@ export function registerMediaRoutes(app: App, deps: MediaRouteDeps): void {
     return reply.send(outcome.body);
   }
 
-  // media.read — the stored bytes of a published copy, authenticated per request.
+  // media.read — the stored bytes of a published copy, authenticated per request. HEAD answers
+  // the same headers from the same checks without streaming the file only to discard it; it is
+  // registered explicitly, because the automatic HEAD route would run the whole GET handler and
+  // overwrite `content-length` with the length of the empty payload.
+  type ReadRequest = FastifyRequest<{ Params: { media_id: string } }>;
+  const read = async (request: ReadRequest, reply: FastifyReply): Promise<FastifyReply> => {
+    const issues = new Issues();
+    const query = parseQueryInto(
+      request.url,
+      { rendition: { kind: 'enum', values: RENDITION_NAMES } },
+      issues,
+    );
+    issues.items.push(...idempotencyKeyOf(request.headers['idempotency-key'], false).items);
+    issues.throwIfAny();
+    const id = parseUuidParam(request.params.media_id, 'media_id');
+    const target = await openForRead(media, id, query.rendition ?? 'original', request.log);
+    void reply.headers(mediaHeaders(id, target.disposition)).header('etag', quote(target.etag));
+    if (matches(request.headers['if-none-match'], target.etag)) {
+      await target.handle.close();
+      return reply.code(304).send();
+    }
+    void reply.type(target.contentType).header('content-length', String(target.size));
+    if (request.method === 'HEAD') {
+      await target.handle.close();
+      return reply.send();
+    }
+    return reply.send(target.handle.createReadStream({ autoClose: true }));
+  };
+  const readUrl = `${API}/media/:media_id`;
   app.get<{ Params: { media_id: string } }>(
-    `${API}/media/:media_id`,
-    { onRequest: guard('media.read') },
-    async (request, reply) => {
-      const issues = new Issues();
-      const query = parseQueryInto(
-        request.url,
-        { rendition: { kind: 'enum', values: RENDITION_NAMES } },
-        issues,
-      );
-      issues.items.push(...idempotencyKeyOf(request.headers['idempotency-key'], false).items);
-      issues.throwIfAny();
-      const id = parseUuidParam(request.params.media_id, 'media_id');
-      const target = await openForRead(media, id, query.rendition ?? 'original', request.log);
-      void reply.headers(mediaHeaders(id, target.disposition)).header('etag', quote(target.etag));
-      if (matches(request.headers['if-none-match'], target.etag)) {
-        await target.handle.close();
-        return reply.code(304).send();
-      }
-      void reply.type(target.contentType).header('content-length', String(target.size));
-      return reply.send(target.handle.createReadStream({ autoClose: true }));
-    },
+    readUrl,
+    { onRequest: guard('media.read'), exposeHeadRoute: false },
+    read,
   );
+  app.head<{ Params: { media_id: string } }>(readUrl, { onRequest: guard('media.read') }, read);
 }

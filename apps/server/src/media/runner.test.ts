@@ -4,8 +4,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { MARKER, png } from '../test/media-fixtures.ts';
+import { jpeg, MARKER, png } from '../test/media-fixtures.ts';
 import { defaultMediaPolicy, lookupType } from './policy.ts';
+import { processUpload } from './process.ts';
 import { createWorkerRunner } from './runner.ts';
 
 /**
@@ -51,6 +52,35 @@ describe('worker runner', () => {
     );
     expect(outcome).toMatchObject({ ok: false, kind: 'invalid_format' });
   });
+
+  it('encodes a JPEG in a second worker and stores the same bytes as the direct path', async () => {
+    const bytes = await jpeg(40, 30);
+    const path = join(dir, 'two-stage.jpg');
+    await writeFile(path, bytes);
+    const entry = lookupType(policy, 'image/jpeg');
+    if (entry === undefined) throw new Error('no jpeg policy');
+    const input = { path, size: bytes.length, policy: entry, renditionWidths: [16] };
+    const outcome = await createWorkerRunner().run(input, 30_000);
+    const direct = await processUpload(input);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.result.pendingEncode).toBeUndefined();
+    expect(Buffer.from(outcome.result.stored ?? []).equals(Buffer.from(direct.stored ?? []))).toBe(
+      true,
+    );
+    expect(outcome.result.renditions.map((r) => r.rendition)).toEqual(['w16']);
+    expect([outcome.result.width, outcome.result.height]).toEqual([40, 30]);
+  });
+
+  it.each(['throw', 'exit'])(
+    'answers a worker that crashes (%s) as a refused job, never as an error',
+    async (how) => {
+      const runner = createWorkerRunner(new URL('../test/crashing-worker.ts', import.meta.url));
+      const input = await request(`crash-${how}.png`, await png(8, 8));
+      const outcome = await runner.run({ ...input, path: `${input.path}-${how}` }, 30_000);
+      expect(outcome).toEqual({ ok: false, kind: 'processing_budget' });
+    },
+  );
 
   it('terminates a job that exceeds the budget', async () => {
     // A 3000x3000 PNG takes longer than 1 ms to decode, re-encode and resize in a fresh thread.

@@ -344,6 +344,19 @@ describe('upload and serving of every allow-listed type', () => {
     expect((await f.read(descriptor.id, '', { 'if-none-match': '"other"' })).status).toBe(200);
   });
 
+  it('answers HEAD with the headers of the file, without a body, and refuses it unauthenticated', async () => {
+    const { descriptor, read } = await stored('image/png', await png());
+    const head = await f.harness.http('HEAD', `${API}/${descriptor.id}`, {
+      headers: { cookie: f.owner.cookie },
+    });
+    expect(head.status).toBe(200);
+    expect(head.raw).toHaveLength(0);
+    expect(head.headers['content-length']).toBe(String(read.raw.length));
+    expect(head.headers.etag).toBe(read.headers.etag);
+    expect(head.headers['x-content-type-options']).toBe('nosniff');
+    expect((await f.harness.http('HEAD', `${API}/${descriptor.id}`)).status).toBe(401);
+  });
+
   it('keeps every upload its own copy: identical bytes get separate IDs and files', async () => {
     const bytes = pdf('same bytes');
     const [one, two] = await Promise.all([

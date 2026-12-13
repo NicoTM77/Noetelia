@@ -266,8 +266,13 @@ export async function uploadMedia(
   const deadlineAt = startedAt + timings.uploadRequestDeadlineSeconds * 1000;
   const flightKey =
     input.idempotencyKey === undefined ? undefined : `${input.principalId}:${input.idempotencyKey}`;
-  if (flightKey !== undefined && ctx.inFlightKeys.has(flightKey)) {
-    throw new ApiError('idempotency_in_progress', { retryAfterSeconds: 1 });
+  // The key is taken in the same synchronous step as the check, before any `await`: two requests
+  // with one key cannot both pass (the second answers `409 idempotency_in_progress`).
+  if (flightKey !== undefined) {
+    if (ctx.inFlightKeys.has(flightKey)) {
+      throw new ApiError('idempotency_in_progress', { retryAfterSeconds: 1 });
+    }
+    ctx.inFlightKeys.add(flightKey);
   }
 
   // §2.6: admission and the reservation of space are one atomic step. A transformed type needs
@@ -275,8 +280,13 @@ export async function uploadMedia(
   const sized = input.declaredLength ?? input.type.maxUploadBytes;
   const transformed = input.type.kind === 'raster' || input.type.kind === 'vector';
   const estimate = transformed ? 2 * sized + TRANSFORM_HEADROOM_BYTES : sized;
-  const lease = await ctx.admission.acquire(input.principalId, estimate);
-  if (flightKey !== undefined) ctx.inFlightKeys.add(flightKey);
+  let lease: Awaited<ReturnType<typeof ctx.admission.acquire>>;
+  try {
+    lease = await ctx.admission.acquire(input.principalId, estimate);
+  } catch (error) {
+    if (flightKey !== undefined) ctx.inFlightKeys.delete(flightKey);
+    throw error;
+  }
 
   let copy: PendingCopy | undefined;
   let published = false;
