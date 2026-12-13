@@ -33,6 +33,9 @@ export const AUDIT_ACTIONS = [
   'section.created',
   'source.created',
   'source.updated',
+  'article.updated',
+  'section.updated',
+  'revision.reverted',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -1013,7 +1013,10 @@ describe('authentication, CSRF, principal type and scopes of every operation', (
       ['PUT', `/api/v1/claims/${claimId(201)}`],
     ] as const) {
       const response = await harness.http(method, path, {
-        headers: browserHeaders(owner),
+        headers: browserHeaders(
+          owner,
+          method === 'PATCH' ? { 'content-type': 'application/merge-patch+json' } : {},
+        ),
         body: {},
       });
       expect([404, 405], `${method} ${path} → ${String(response.status)}`).toContain(

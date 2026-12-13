@@ -6,7 +6,9 @@ import { sql, type Transaction } from 'kysely';
 import { appendAudit } from '../audit/audit.ts';
 import type { ChangeClass, DatabaseSchema, Language } from '../db/database.ts';
 import { ApiError, type ValidationItem } from '../http/problem.ts';
-import { pinsOf, recordProvenance } from './provenance.ts';
+import type { ClaimRemoval } from './confirmation.ts';
+import { assertCurrent } from './preconditions.ts';
+import { pinsOf, recordProvenanceBatch } from './provenance.ts';
 import type { PreparedText } from './text.ts';
 
 /**
@@ -39,6 +41,14 @@ export interface WriteContext {
 export interface ChangeMeta {
   readonly changeClass: ChangeClass;
   readonly reason: string | null;
+  /** The revision this write restores (`revision.revert`, D-051); absent for an ordinary write. */
+  readonly restoresRevisionId?: string | null;
+}
+
+/** What a write that replaces claims reports and may do (see `RecordOptions`). */
+export interface ClaimRemovalHandling {
+  readonly confirmClaimRemoval: boolean;
+  readonly onRemoval?: (removal: ClaimRemoval) => void;
 }
 
 export interface PlannedSection {
@@ -274,7 +284,7 @@ async function insertSectionRevision(
   meta: ChangeMeta,
   changed: readonly string[],
   inherited: ReadonlySet<string>,
-  provenance: { readonly record: boolean; readonly confirmClaimRemoval: boolean },
+  provenance: { readonly record: boolean } & ClaimRemovalHandling,
 ): Promise<void> {
   const pins = await pinsOf(trx, state.body.ast, '/body_source');
   await trx
@@ -288,7 +298,7 @@ async function insertSectionRevision(
       principal_id: ctx.principalId,
       change_class: meta.changeClass,
       reason: meta.reason,
-      restores_revision_id: null,
+      restores_revision_id: meta.restoresRevisionId ?? null,
       changed: [...changed],
       snapshot: JSON.stringify(sectionSnapshot(state, pins)),
     })
@@ -302,8 +312,9 @@ async function insertSectionRevision(
   );
   // The derived claim, citation and citation-source rows follow the new body (provenance-1.md §1).
   if (provenance.record) {
-    await recordProvenance(trx, ctx.now, sectionId, state.body.ast, {
+    await recordProvenanceBatch(trx, ctx.now, [{ sectionId, ast: state.body.ast }], {
       confirmClaimRemoval: provenance.confirmClaimRemoval,
+      ...(provenance.onRemoval === undefined ? {} : { onRemoval: provenance.onRemoval }),
     });
   }
 }
@@ -343,7 +354,7 @@ async function writeArticleRevision(
       principal_id: ctx.principalId,
       change_class: meta.changeClass,
       reason: meta.reason,
-      restores_revision_id: null,
+      restores_revision_id: meta.restoresRevisionId ?? null,
       changed: [...changed],
       snapshot: JSON.stringify({
         entity_type: 'article',
@@ -378,7 +389,7 @@ async function writeArticleRevision(
   };
 }
 
-async function assertFoldersUsable(
+export async function assertFoldersUsable(
   trx: Trx,
   home: string,
   crossListing: readonly string[],
@@ -658,6 +669,8 @@ export interface SectionWriteResult {
   readonly revisionId: string;
   /** Every article whose token changed, each with the token it replaced. */
   readonly affected: readonly ArticleRevisionChange[];
+  /** The write changed nothing: no revision, no token change, no audit entry. */
+  readonly unchanged?: boolean;
 }
 
 /** Adds a section to an existing article (`section.create`); the article token changes. */
@@ -785,13 +798,21 @@ export interface SectionChange {
    * attached citations is `409 dependents_require_confirmation` and nothing is written.
    */
   readonly confirmClaimRemoval?: boolean;
+  /** Receives the removed claims that have dependents (dry run, token digest). */
+  readonly onRemoval?: (removal: ClaimRemoval) => void;
+  /**
+   * The `If-Match` token of the write, compared with the section token under the article locks,
+   * so a concurrent edit is a `412`, never a silent overwrite (D-013, NFR-INT-003).
+   */
+  readonly expectedRevision?: string;
 }
 
 /**
- * Edits and/or moves a section through the same path as every other write (the base of
- * `section.update`, card v0.2-6). A move across articles takes both articles' locks and rewrites the
+ * Edits and/or moves a section through the same path as every other write (`section.update`,
+ * `revision.revert`). A move across articles takes both articles' locks and rewrites the
  * article of the whole subtree; every moved descendant gets a revision so that its snapshot tells
- * the truth, and both articles get new tokens and revisions.
+ * the truth, and both articles get new tokens and revisions. A write that changes nothing writes
+ * nothing (`unchanged`).
  */
 export async function saveSectionChange(
   trx: Trx,
@@ -822,12 +843,33 @@ export async function saveSectionChange(
     throw new ApiError('not_found');
   }
 
+  if (change.expectedRevision !== undefined) {
+    assertCurrent(sectionId, locked.revision, change.expectedRevision);
+  }
+
   const moving = change.move !== undefined;
   const newParentId =
     change.move?.parentId === undefined ? locked.parent_section_id : change.move.parentId;
   const crossArticle = targetArticleId !== locked.article_id;
   // A section moved to another article without naming a parent becomes top level there.
   const parentId = crossArticle && change.move?.parentId === undefined ? null : newParentId;
+
+  const sameText = (next: PreparedText | null | undefined, stored: string | null): boolean =>
+    next === undefined || (next?.source ?? null) === stored;
+  const restructured =
+    moving &&
+    (crossArticle ||
+      parentId !== locked.parent_section_id ||
+      (change.move.position !== undefined && change.move.position !== locked.position));
+  if (
+    !restructured &&
+    (change.title === undefined || change.title === locked.title) &&
+    sameText(change.summary, locked.summary_source) &&
+    (change.body === undefined || change.body.source === locked.body_source) &&
+    (change.language === undefined || change.language === locked.language)
+  ) {
+    return { sectionId, revisionId: locked.revision, affected: [], unchanged: true };
+  }
 
   // Subtree of the section (itself first): the unit that moves and the cycle guard.
   const subtree = await sql<{ id: string; depth: number }>`
@@ -996,7 +1038,11 @@ export async function saveSectionChange(
     changed,
     inherited,
     // Only a new body changes what the section claims and cites; a title edit or a move does not.
-    { record: change.body !== undefined, confirmClaimRemoval: change.confirmClaimRemoval === true },
+    {
+      record: change.body !== undefined && change.body.source !== locked.body_source,
+      confirmClaimRemoval: change.confirmClaimRemoval === true,
+      ...(change.onRemoval === undefined ? {} : { onRemoval: change.onRemoval }),
+    },
   );
 
   // Descendants that moved to another article: their own snapshot records the new article.
@@ -1065,14 +1111,315 @@ export async function saveSectionChange(
       ),
     );
   }
+  await appendAudit(trx, ctx.now, {
+    action: 'section.updated',
+    principalId: ctx.principalId,
+    entityType: 'section',
+    entityId: sectionId,
+    revisionId,
+    metadata: { change_class: change.meta.changeClass },
+  });
   return { sectionId, revisionId, affected };
 }
 
 /** A prepared text from stored columns: the AST is trusted (written by this module). */
-function preparedFromRow(source: string, ast: object): PreparedText {
+export function preparedFromRow(source: string, ast: object): PreparedText {
   return { source, ast: ast as PreparedText['ast'], refs: extractFromStored(ast) };
 }
 
 function extractFromStored(ast: object): PreparedText['refs'] {
   return extractReferences(ast as DocumentNode);
+}
+
+// ---------------------------------------------------------------------------- article change
+
+export interface ArticleSectionPlan {
+  readonly id: string;
+  /** The section is created by this write (a heading without an existing section ID). */
+  readonly isNew: boolean;
+  readonly parentId: string | null;
+  readonly position: number;
+  readonly title: string;
+  /** New body; `undefined` keeps the stored one (required for a new section). */
+  readonly body?: PreparedText | undefined;
+  /** New summary; `undefined` keeps the stored one, `null` clears it. */
+  readonly summary?: PreparedText | null | undefined;
+  /** New language override; `undefined` keeps the stored one. */
+  readonly language?: Language | null | undefined;
+  /** The section revision this section's new revision restores (article revert). */
+  readonly restoresRevisionId?: string | null;
+}
+
+export interface ArticleChange {
+  /** The `If-Match` token of the write, compared with the article token under its lock. */
+  readonly expectedRevision?: string;
+  readonly metadata?: {
+    readonly title?: string;
+    readonly description?: string;
+    readonly language?: Language;
+    readonly homeFolderId?: string;
+    readonly crossListingFolderIds?: readonly string[];
+  };
+  /** New TL;DR; `undefined` keeps it, `null` clears it. */
+  readonly tldr?: PreparedText | null;
+  /**
+   * The sections this write sets, parents before children: the whole document of a document save
+   * (every live section of the article), or the sections an article revert restores. Sections
+   * missing from the plan are untouched.
+   */
+  readonly sections?: readonly ArticleSectionPlan[];
+  readonly meta: ChangeMeta;
+  readonly confirmClaimRemoval?: boolean;
+  readonly onRemoval?: (removal: ClaimRemoval) => void;
+}
+
+export interface ArticleWriteResult {
+  /** `undefined` when the write changed nothing: no revision, no token change. */
+  readonly article: ArticleRevisionChange | undefined;
+  readonly changedSections: readonly string[];
+  readonly newSections: readonly string[];
+}
+
+const sameStrings = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
+/**
+ * Edits the metadata, the TL;DR and the sections of one article in a single write: one revision
+ * per changed section and one article revision for all of it (`article.update`, `revision.revert`
+ * of an article). The article is locked first and its token compared under the lock; the derived
+ * claim rows of all rewritten sections are settled together, so a claim or citation that moves
+ * from one section to another in the same write keeps its ID.
+ */
+export async function saveArticleChange(
+  trx: Trx,
+  ctx: WriteContext,
+  articleId: string,
+  change: ArticleChange,
+): Promise<ArticleWriteResult> {
+  const article = (await lockArticles(trx, [articleId])).get(articleId);
+  if (article === undefined) throw new ApiError('not_found');
+  if (change.expectedRevision !== undefined) {
+    assertCurrent(articleId, article.revision, change.expectedRevision);
+  }
+  const before = await articleStateOf(trx, article);
+  const md = change.metadata ?? {};
+  const next: ArticleState = {
+    id: articleId,
+    title: md.title ?? before.title,
+    description: md.description ?? before.description,
+    language: md.language ?? before.language,
+    homeFolderId: md.homeFolderId ?? before.homeFolderId,
+    crossListingFolderIds:
+      md.crossListingFolderIds === undefined
+        ? before.crossListingFolderIds
+        : [...new Set(md.crossListingFolderIds)].sort(),
+    tldr: change.tldr === undefined ? before.tldr : richText(change.tldr),
+  };
+  const changed: string[] = [];
+  if (next.title !== before.title) changed.push('title');
+  if (next.description !== before.description) changed.push('description');
+  if (next.language !== before.language) changed.push('language');
+  if (next.homeFolderId !== before.homeFolderId) changed.push('home_folder_id');
+  if (!sameStrings(next.crossListingFolderIds, before.crossListingFolderIds)) {
+    changed.push('cross_listing_folder_ids');
+  }
+  if ((next.tldr?.source ?? null) !== (before.tldr?.source ?? null)) changed.push('tldr');
+  if (changed.some((name) => name === 'home_folder_id' || name === 'cross_listing_folder_ids')) {
+    await assertFoldersUsable(trx, next.homeFolderId, next.crossListingFolderIds);
+  }
+
+  const changedSections: string[] = [];
+  const newSections: string[] = [];
+  const rewritten: { sectionId: string; ast: DocumentNode }[] = [];
+  const plans = change.sections ?? [];
+  if (plans.length > 0) {
+    const rows = await trx
+      .selectFrom('section')
+      .selectAll()
+      .where('article_id', '=', articleId)
+      .where('trashed_at', 'is', null)
+      .execute();
+    const stored = new Map(rows.map((row) => [row.id, row]));
+    const surviving = new Set([...stored.keys(), ...plans.filter((p) => p.isNew).map((p) => p.id)]);
+    if (surviving.size > MAX_SECTIONS_PER_ARTICLE) {
+      throw domainRule(
+        'state_conflict',
+        '',
+        `An article has at most ${String(MAX_SECTIONS_PER_ARTICLE)} sections.`,
+      );
+    }
+    for (const plan of plans) {
+      const current = stored.get(plan.id);
+      const sectionMeta: ChangeMeta = {
+        ...change.meta,
+        restoresRevisionId: plan.restoresRevisionId ?? null,
+      };
+      const removal = {
+        record: false,
+        confirmClaimRemoval: false,
+      };
+      if (plan.isNew) {
+        if (plan.body === undefined) throw new Error('a new section needs a body');
+        const [revisionId] = await newIds(trx, 1);
+        if (revisionId === undefined) throw new Error('no revision ID');
+        const planned: PlannedSection = {
+          id: plan.id,
+          parentId: plan.parentId,
+          position: plan.position,
+          title: plan.title,
+          summary: plan.summary ?? null,
+          body: plan.body,
+          language: plan.language ?? null,
+        };
+        await trx
+          .insertInto('section')
+          .values(sectionRow(planned, articleId, revisionId, ctx.now))
+          .execute();
+        await insertSectionRevision(
+          trx,
+          ctx,
+          revisionId,
+          plan.id,
+          { ...planned, articleId },
+          sectionMeta,
+          ['title', 'body', ...(planned.summary === null ? [] : ['summary'])],
+          new Set(),
+          removal,
+        );
+        rewritten.push({ sectionId: plan.id, ast: plan.body.ast });
+        changedSections.push(plan.id);
+        newSections.push(plan.id);
+        continue;
+      }
+      if (current === undefined) {
+        throw invalidReference('/document/section_ids', 'The ID is not a section of this article.');
+      }
+      const bodyChanged = plan.body !== undefined && plan.body.source !== current.body_source;
+      const summaryChanged =
+        plan.summary !== undefined && (plan.summary?.source ?? null) !== current.summary_source;
+      const languageChanged = plan.language !== undefined && plan.language !== current.language;
+      const diff: string[] = [];
+      if (plan.title !== current.title) diff.push('title');
+      if (summaryChanged) diff.push('summary');
+      if (bodyChanged) diff.push('body');
+      if (languageChanged) diff.push('language');
+      if (plan.parentId !== current.parent_section_id) diff.push('parent_id');
+      if (plan.position !== current.position) diff.push('position');
+      if (diff.length === 0) continue;
+
+      const body =
+        plan.body !== undefined && bodyChanged
+          ? plan.body
+          : preparedFromRow(current.body_source, current.body_ast);
+      const summary =
+        plan.summary === undefined
+          ? current.summary_source === null || current.summary_ast === null
+            ? null
+            : preparedFromRow(current.summary_source, current.summary_ast)
+          : plan.summary;
+      const language = plan.language === undefined ? current.language : plan.language;
+      const inherited = new Set(
+        (
+          await trx
+            .selectFrom('media_reference')
+            .select('media_id')
+            .where('owner_type', '=', 'section')
+            .where('owner_id', '=', plan.id)
+            .where('revision_id', '=', current.revision)
+            .execute()
+        ).map((row) => row.media_id),
+      );
+      const [revisionId] = await newIds(trx, 1);
+      if (revisionId === undefined) throw new Error('no revision ID');
+      await trx
+        .updateTable('section')
+        .set({
+          parent_section_id: plan.parentId,
+          position: plan.position,
+          title: plan.title,
+          summary_source: summary?.source ?? null,
+          summary_ast: summary === null ? null : JSON.stringify(summary.ast),
+          body_source: body.source,
+          body_ast: JSON.stringify(body.ast),
+          language,
+          revision: sectionToken(revisionId),
+          updated_at: ctx.now,
+        })
+        .where('id', '=', plan.id)
+        .execute();
+      await insertSectionRevision(
+        trx,
+        ctx,
+        revisionId,
+        plan.id,
+        {
+          articleId,
+          parentId: plan.parentId,
+          position: plan.position,
+          title: plan.title,
+          summary,
+          body,
+          language,
+        },
+        sectionMeta,
+        diff,
+        inherited,
+        removal,
+      );
+      if (bodyChanged) rewritten.push({ sectionId: plan.id, ast: body.ast });
+      changedSections.push(plan.id);
+    }
+  }
+  if (changed.length === 0 && changedSections.length === 0) {
+    return { article: undefined, changedSections, newSections };
+  }
+
+  await recordProvenanceBatch(trx, ctx.now, rewritten, {
+    confirmClaimRemoval: change.confirmClaimRemoval === true,
+    ...(change.onRemoval === undefined ? {} : { onRemoval: change.onRemoval }),
+  });
+
+  await trx
+    .updateTable('article')
+    .set({
+      title: next.title,
+      description: next.description,
+      language: next.language,
+      home_folder_id: next.homeFolderId,
+      tldr_source: next.tldr?.source ?? null,
+      tldr_ast: next.tldr === null ? null : JSON.stringify(next.tldr.ast),
+    })
+    .where('id', '=', articleId)
+    .execute();
+  if (changed.includes('cross_listing_folder_ids')) {
+    await trx.deleteFrom('article_cross_listing').where('article_id', '=', articleId).execute();
+    if (next.crossListingFolderIds.length > 0) {
+      await trx
+        .insertInto('article_cross_listing')
+        .values(
+          next.crossListingFolderIds.map((folder) => ({
+            article_id: articleId,
+            folder_id: folder,
+          })),
+        )
+        .execute();
+    }
+  }
+  const written = await writeArticleRevision(
+    trx,
+    ctx,
+    next,
+    change.meta,
+    [...changed, ...(changedSections.length > 0 ? ['sections'] : [])],
+    article.revision,
+  );
+  await appendAudit(trx, ctx.now, {
+    action: 'article.updated',
+    principalId: ctx.principalId,
+    entityType: 'article',
+    entityId: articleId,
+    revisionId: written.revisionId,
+    metadata: { change_class: change.meta.changeClass, sections: changedSections.length },
+  });
+  return { article: written, changedSections, newSections };
 }

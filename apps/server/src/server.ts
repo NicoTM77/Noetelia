@@ -82,6 +82,9 @@ export async function startServer(
         clock,
         policy: { videoHosts: options.videoHosts ?? [] },
         cursorKey,
+        confirmationKey: createHmac('sha256', 'noetelia:confirmation:v1')
+          .update(instance.value)
+          .digest(),
         ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       },
     });

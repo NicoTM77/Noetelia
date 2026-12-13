@@ -2,7 +2,9 @@ import type { Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { DatabaseSchema } from '../db/database.ts';
+import { canonicalJson } from '../http/idempotency.ts';
 import { ApiError } from '../http/problem.ts';
+import { assertCurrent } from './preconditions.ts';
 import { newIds, recordMediaReferences, type ChangeMeta, type WriteContext } from './save.ts';
 import type { DerivedSource } from './source-input.ts';
 
@@ -54,6 +56,8 @@ export interface SourceWriteResult {
   /** The ID of the new revision: also the new token of the source. */
   readonly revisionId: string;
   readonly revisionNumber: number;
+  /** The write changed nothing: no revision and no audit entry; the number is then 0. */
+  readonly unchanged?: boolean;
 }
 
 async function insertRevision(
@@ -78,7 +82,7 @@ async function insertRevision(
       principal_id: ctx.principalId,
       change_class: meta.changeClass,
       reason: meta.reason,
-      restores_revision_id: null,
+      restores_revision_id: meta.restoresRevisionId ?? null,
       changed: [...changed],
       snapshot: JSON.stringify(snapshotOf(state)),
     })
@@ -150,12 +154,17 @@ export interface SourceChange {
   readonly notes?: string | null;
   readonly privateCopyMediaId?: string | null;
   readonly meta: ChangeMeta;
+  /**
+   * The `If-Match` token of the write, compared with the source token under the row lock, so a
+   * concurrent edit is a `412`, never a silent overwrite (NFR-INT-003).
+   */
+  readonly expectedRevision?: string;
 }
 
 /**
- * Edits a source: a new revision with the complete new snapshot (the base of `source.update`,
- * whose handler, dry run and confirmation belong to card v0.2-6). Citations in section bodies are
- * untouched; their revisions keep the pins they were written with.
+ * Edits a source: a new revision with the complete new snapshot (`source.update`,
+ * `revision.revert`). Citations in section bodies are untouched; their revisions keep the pins
+ * they were written with. A write that changes nothing writes nothing (`unchanged`).
  */
 export async function saveSourceChange(
   trx: Trx,
@@ -175,6 +184,9 @@ export async function saveSourceChange(
     .forUpdate()
     .executeTakeFirst();
   if (current === undefined) throw new ApiError('not_found');
+  if (change.expectedRevision !== undefined) {
+    assertCurrent(sourceId, current.revision, change.expectedRevision);
+  }
 
   const next: SourceState = {
     type: change.type ?? current.type,
@@ -195,10 +207,15 @@ export async function saveSourceChange(
 
   const changed: string[] = [];
   if (next.type !== current.type) changed.push('type');
-  if (change.csl !== undefined) changed.push('csl');
+  if (change.csl !== undefined && canonicalJson(change.csl) !== canonicalJson(current.csl)) {
+    changed.push('csl');
+  }
   if (next.notes !== current.notes) changed.push('notes');
   if (next.privateCopyMediaId !== current.private_copy_media_id) {
     changed.push('private_copy_media_id');
+  }
+  if (changed.length === 0) {
+    return { sourceId, revisionId: current.revision, revisionNumber: 0, unchanged: true };
   }
 
   const inherited = new Set(
