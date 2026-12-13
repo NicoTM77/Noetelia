@@ -14,6 +14,8 @@ import { getArticle, getSection } from './read.ts';
 import { getSource } from './read-provenance.ts';
 import { getRevision } from './revisions.ts';
 import {
+  depthFirst,
+  MAX_SECTION_DEPTH,
   newIds,
   preparedFromRow,
   saveArticleChange,
@@ -24,6 +26,7 @@ import {
 } from './save.ts';
 import type { PreparedDocument } from './service.ts';
 import { saveSourceChange } from './source-save.ts';
+import { restoredStructure } from './structure.ts';
 import { checkCsl } from './source-input.ts';
 import {
   canonicalSource,
@@ -72,17 +75,19 @@ const affectedOf = (changes: readonly ArticleRevisionChange[]) =>
     previous_revision: change.previousRevision ?? '',
   }));
 
+/** Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown. */
+function tagIssues(tagIds: readonly string[] | undefined): ValidationItem[] {
+  return (tagIds ?? []).map((_, index) => ({
+    location: 'body' as const,
+    path: `/tag_ids/${String(index)}`,
+    code: 'invalid_reference',
+    message: 'The tag does not exist.',
+  }));
+}
+
 function tagsUnavailable(tagIds: readonly string[] | undefined): void {
-  // Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown.
-  if (tagIds === undefined || tagIds.length === 0) return;
-  throw new ApiError('invalid_request', {
-    errors: tagIds.map((_, index) => ({
-      location: 'body' as const,
-      path: `/tag_ids/${String(index)}`,
-      code: 'invalid_reference',
-      message: 'The tag does not exist.',
-    })),
-  });
+  const errors = tagIssues(tagIds);
+  if (errors.length > 0) throw new ApiError('invalid_request', { errors });
 }
 
 function alreadyCurrent(): ApiError {
@@ -247,22 +252,30 @@ export async function updateSource(
     .executeTakeFirst();
   if (current === undefined) throw new ApiError('not_found');
   assertCurrent(sourceId, current.revision, expectedRevision);
-  tagsUnavailable(input.tagIds);
 
   const superseded = input.declaration.changeClass === 'superseded';
   gate.precheck(superseded);
-  await saveSourceChange(trx, { now: deps.clock(), principalId }, sourceId, {
-    ...(input.type === undefined ? {} : { type: input.type }),
-    ...(input.csl === undefined || input.derived === undefined
-      ? {}
-      : { csl: input.csl, derived: input.derived }),
-    ...(input.notes === undefined ? {} : { notes: input.notes }),
-    ...(input.privateCopyMediaId === undefined
-      ? {}
-      : { privateCopyMediaId: input.privateCopyMediaId }),
-    meta: metaOf(input.declaration),
-    expectedRevision,
-  });
+  // The merged CSL and the media reference are validated by the writer under the source lock;
+  // an unknown tag is reported together with what it finds (§8.6: every problem at once).
+  const tagErrors = tagIssues(input.tagIds);
+  try {
+    await saveSourceChange(trx, { now: deps.clock(), principalId }, sourceId, {
+      ...(input.type === undefined ? {} : { type: input.type }),
+      ...(input.csl === undefined ? {} : { cslPatch: input.csl }),
+      ...(input.notes === undefined ? {} : { notes: input.notes }),
+      ...(input.privateCopyMediaId === undefined
+        ? {}
+        : { privateCopyMediaId: input.privateCopyMediaId }),
+      meta: metaOf(input.declaration),
+      expectedRevision,
+    });
+  } catch (error) {
+    if (tagErrors.length > 0 && error instanceof ApiError && error.code === 'invalid_request') {
+      throw new ApiError('invalid_request', { errors: [...(error.errors ?? []), ...tagErrors] });
+    }
+    throw error;
+  }
+  if (tagErrors.length > 0) throw new ApiError('invalid_request', { errors: tagErrors });
   const dry = gate.settle(superseded, undefined, []);
   if (dry !== undefined) return { kind: 'dry_run', result: dry };
   const source = await getSource(trx, sourceId);
@@ -656,7 +669,12 @@ interface ArticleSnapshotLike {
   home_folder_id: string;
   cross_listing_folder_ids: string[];
   tldr: { source: string } | null;
-  sections: { section_id: string; section_revision_id: string }[];
+  sections: {
+    section_id: string;
+    section_revision_id: string;
+    parent_id: string | null;
+    position: number;
+  }[];
 }
 
 /**
@@ -788,31 +806,74 @@ async function revertArticle(
     return index < 0 ? undefined : checked[index];
   };
 
+  // Section order and parents are members of the article revision (D-052): the live sections of
+  // the manifest go back to its structure, sections added since keep theirs.
+  const structure = restoredStructure(
+    live.map((row) => ({
+      id: row.id,
+      parentId: row.parent_section_id,
+      position: row.position,
+    })),
+    snapshot.sections.map((entry) => ({ sectionId: entry.section_id, parentId: entry.parent_id })),
+    MAX_SECTION_DEPTH,
+  );
+  if (!structure.ok) {
+    throw new ApiError('state_conflict', {
+      errors: [
+        {
+          location: 'body',
+          path: '',
+          code: 'domain_rule',
+          message: `Restoring the structure would nest a section deeper than ${String(MAX_SECTION_DEPTH)} levels.`,
+        },
+      ],
+    });
+  }
+  const restoreById = new Map(restores.map((restore) => [restore.id, restore]));
+  const listed = new Map(manifest.map((entry) => [entry.section_id, entry.section_revision_id]));
+
   const changes: TextChange[] = [];
-  const plans: ArticleSectionPlan[] = restores.map((restore) => {
-    const row = liveById.get(restore.id);
-    if (row === undefined) throw new Error('unreachable: restored section is live');
-    const body = textOf(restore, 'body');
-    const summary = textOf(restore, 'summary');
+  const plans: ArticleSectionPlan[] = [];
+  // Depth first, then any live section the walk did not reach (one whose parent is not live).
+  const walked = depthFirst(live).map(({ row }) => row);
+  const reached = new Set(walked.map((row) => row.id));
+  for (const row of [...walked, ...live.filter((candidate) => !reached.has(candidate.id))]) {
+    const placement = structure.placements.get(row.id);
+    if (placement === undefined) throw new Error('unreachable: every live section is placed');
+    const restore = restoreById.get(row.id);
+    const moved =
+      placement.parentId !== row.parent_section_id || placement.position !== row.position;
+    if (restore === undefined && !moved) continue;
+    const body = restore === undefined ? undefined : textOf(restore, 'body');
+    const summary = restore === undefined ? undefined : textOf(restore, 'summary');
     if (body !== undefined) {
       changes.push({
-        member: `/sections/${restore.id}`,
+        member: `/sections/${row.id}`,
         before: plainTextOf(row.body_ast),
         after: plainTextOf(body.ast),
       });
     }
-    return {
-      id: restore.id,
+    const manifestRevision = listed.get(row.id);
+    plans.push({
+      id: row.id,
       isNew: false,
-      parentId: row.parent_section_id,
-      position: row.position,
-      title: restore.snap.title,
-      body,
-      summary: restore.snap.summary === null ? null : summary,
-      language: restore.snap.language,
-      restoresRevisionId: restore.revisionId,
-    };
-  });
+      parentId: placement.parentId,
+      position: placement.position,
+      title: restore?.snap.title ?? row.title,
+      ...(body === undefined ? {} : { body }),
+      ...(restore === undefined
+        ? {}
+        : {
+            summary: restore.snap.summary === null ? null : summary,
+            language: restore.snap.language,
+          }),
+      // A purged section revision cannot be named; the structure is restored all the same.
+      restoresRevisionId:
+        manifestRevision !== undefined && snapshotById.has(manifestRevision)
+          ? manifestRevision
+          : null,
+    });
+  }
   const tldr = tldrChanged
     ? snapshot.tldr === null
       ? null

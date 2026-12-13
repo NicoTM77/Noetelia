@@ -304,6 +304,57 @@ describe('authentication, CSRF, principal type, scope and 404 of the new operati
     },
   );
 
+  const FORGED_COOKIE = `__Host-noetelia_session=${'A'.repeat(43)}`;
+
+  it.each(['revision.list', 'revision.get', 'change.list'])(
+    '%s: an unknown bearer token, a non-Bearer scheme and a forged session cookie are 401, a valid cookie does not rescue a bad bearer',
+    async (name) => {
+      const endpoint = reads().find((e) => e.name === name);
+      if (endpoint === undefined) throw new Error('unknown endpoint');
+      const attempts: Record<string, string>[] = [
+        { authorization: 'Bearer unknown-token' },
+        { authorization: 'Bearer ' },
+        { authorization: 'Basic dXNlcjpwYXNz' },
+        { authorization: owner.cookie },
+        { cookie: FORGED_COOKIE },
+        { cookie: '__Host-noetelia_session=' },
+        { authorization: 'Bearer unknown-token', cookie: owner.cookie },
+      ];
+      for (const headers of attempts) {
+        const response = await harness.http('GET', endpoint.path, { headers });
+        const problem = problemOf(response, 401, 'unauthenticated');
+        expect(problem.errors).toBeUndefined();
+        expect(response.headers['www-authenticate']).toMatch(/^Bearer realm="noetelia"/u);
+      }
+      // the same answer for a target that does not exist: no existence oracle
+      const missing = endpoint.path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/u, MISSING_ID);
+      problemOf(
+        await harness.http('GET', missing, { headers: { cookie: FORGED_COOKIE } }),
+        401,
+        'unauthenticated',
+      );
+    },
+  );
+
+  it.each(['article.update', 'section.update', 'source.update', 'revision.revert'])(
+    '%s: a forged session cookie is a 401, not a CSRF or a precondition answer',
+    async (name) => {
+      const endpoint = writes().find((e) => e.name === name);
+      if (endpoint === undefined) throw new Error('unknown endpoint');
+      const response = await harness.http(endpoint.method, endpoint.path, {
+        headers: {
+          cookie: FORGED_COOKIE,
+          'x-csrf-token': owner.csrf,
+          origin: ORIGIN,
+          'content-type': endpoint.type,
+          ...match(article.revision),
+        },
+        body: endpoint.body,
+      });
+      problemOf(response, 401, 'unauthenticated');
+    },
+  );
+
   it.each(['article.update', 'section.update', 'source.update', 'revision.revert'])(
     '%s: a cookie session needs a valid CSRF token and origin (403 csrf_failed)',
     async (name) => {
@@ -1256,7 +1307,9 @@ describe('source.update', () => {
       match(source.revision),
     );
     const problem = problemOf(bad, 400, 'invalid_request');
-    expect(problem.errors?.map((e) => e.path).sort()).toEqual(['/csl/author', '/csl/title']);
+    // the patch is merged first: the stored title stays, only the new author is invalid; the
+    // unknown tag is reported at once
+    expect(problem.errors?.map((e) => e.path).sort()).toEqual(['/csl/author', '/tag_ids/0']);
     const tags = await me.patch(
       `/api/v1/sources/${source.id}`,
       { tag_ids: [MISSING_ID], notes: 'x', change_class: 'editorial' },
@@ -1281,6 +1334,121 @@ describe('source.update', () => {
     );
     expect(none.status, none.text).toBe(200);
     expect(none.json<any>().revision).toBe(source.revision); // nothing changed: no revision
+  });
+
+  describe('csl is an RFC 7396 merge patch of the stored CSL-JSON', () => {
+    const storedCsl = async (token: string) =>
+      (await me.get(`/api/v1/revisions/${token}`)).json<any>().snapshot.csl;
+    const patchCsl = (source: NewSource, token: string, csl: Record<string, unknown>, query = '') =>
+      me.patch(
+        `/api/v1/sources/${source.id}${query}`,
+        { csl, change_class: 'editorial' },
+        match(token),
+      );
+    const full = {
+      title: 'Plant Physiology',
+      author: [{ family: 'Taiz', given: 'Lincoln' }],
+      issued: { 'date-parts': [[2015]] },
+      URL: 'https://example.org/pp',
+      DOI: '10.1000/pp',
+      custom: { keep: 'yes', drop: 'no' },
+    };
+
+    it('keeps every member the patch does not name: a typo fix leaves authors, year, URL and DOI', async () => {
+      const source = await createSourceVia(me, full);
+      const response = await patchCsl(source, source.revision, { title: 'Plant Physiology, 6th' });
+      expect(response.status, response.text).toBe(200);
+      const body = response.json<any>();
+      conforms('Source', body);
+      expect(body).toMatchObject({
+        title: 'Plant Physiology, 6th',
+        authors: ['Lincoln Taiz'],
+        year: 2015,
+        url: 'https://example.org/pp',
+      });
+      expect(await storedCsl(body.revision)).toEqual({ ...full, title: 'Plant Physiology, 6th' });
+      // the revision records one changed member and the earlier one keeps the earlier title
+      expect((await revisionsOf('source', source.id)).items[0].changed).toEqual(['csl']);
+      expect((await storedCsl(source.revision)).title).toBe('Plant Physiology');
+    });
+
+    it('null deletes a member, nested objects merge and an array replaces the stored one', async () => {
+      const source = await createSourceVia(me, full);
+      const response = await patchCsl(source, source.revision, {
+        DOI: null,
+        URL: null,
+        custom: { drop: null, add: 'x' },
+        author: [{ literal: 'B. Calvin' }],
+      });
+      expect(response.status, response.text).toBe(200);
+      const body = response.json<any>();
+      expect(body).toMatchObject({ title: 'Plant Physiology', authors: ['B. Calvin'], url: null });
+      expect(await storedCsl(body.revision)).toEqual({
+        title: 'Plant Physiology',
+        author: [{ literal: 'B. Calvin' }],
+        issued: { 'date-parts': [[2015]] },
+        custom: { keep: 'yes', add: 'x' },
+      });
+      // deleting an absent member and patching a value to itself change nothing
+      const same = await patchCsl(source, body.revision, { DOI: null, title: 'Plant Physiology' });
+      expect(same.status, same.text).toBe(200);
+      expect(same.json<any>().revision).toBe(body.revision);
+    });
+
+    it('validates the merged result as a whole, with the paths of the request', async () => {
+      const source = await createSourceVia(me, full);
+      const before = await counts();
+      for (const [patch, path] of [
+        [{ title: null }, '/csl/title'],
+        [{ URL: 'javascript:alert(1)' }, '/csl/URL'],
+        [{ issued: { 'date-parts': [['x']] } }, '/csl/issued/date-parts/0/0'],
+      ] as const) {
+        const response = await patchCsl(source, source.revision, patch);
+        expect(problemOf(response, 400, 'invalid_request').errors?.[0]).toMatchObject({ path });
+      }
+      // the patch itself is bounded before it is merged
+      const notObject = await me.patch(
+        `/api/v1/sources/${source.id}`,
+        { csl: ['title'], change_class: 'editorial' },
+        match(source.revision),
+      );
+      expect(problemOf(notObject, 400, 'invalid_request').errors?.[0]).toMatchObject({
+        path: '/csl',
+        code: 'invalid_type',
+      });
+      let deep: Record<string, unknown> = { leaf: 'x' };
+      for (let level = 0; level < 12; level += 1) deep = { nested: deep };
+      const tooDeep = await patchCsl(source, source.revision, deep);
+      expect(problemOf(tooDeep, 400, 'invalid_request').errors?.[0]).toMatchObject({
+        path: '/csl',
+        code: 'too_deep',
+      });
+      expect(await counts()).toEqual(before);
+      expect((await readSource(source.id)).revision).toBe(source.revision);
+    });
+
+    it('a dry run merges and validates like the real call, writes nothing, and a revert restores the whole CSL', async () => {
+      const source = await createSourceVia(me, full);
+      const before = await counts();
+      const dry = await patchCsl(source, source.revision, { title: 'Dry' }, '?dry_run=true');
+      expect(dry.status, dry.text).toBe(200);
+      conforms('DryRunResult', dry.json());
+      problemOf(
+        await patchCsl(source, source.revision, { title: null }, '?dry_run=true'),
+        400,
+        'invalid_request',
+      );
+      expect(await counts()).toEqual(before);
+
+      const changed = await patchCsl(source, source.revision, { title: 'Real', DOI: null });
+      const restored = await me.post(
+        `/api/v1/revisions/${source.revision}/revert`,
+        { change_class: 'editorial' },
+        match(changed.json<any>().revision),
+      );
+      expect(restored.status, restored.text).toBe(200);
+      expect(await storedCsl(restored.json<any>().entity_revision)).toEqual(full);
+    });
   });
 });
 
@@ -1570,6 +1738,20 @@ describe('revision.list, revision.get and change.list', () => {
       )
     ).json<any>();
     expect(period.items.map((i: any) => i.reason)).toEqual(['Feed test', 'Feed test']);
+
+    // `from` is inclusive and `to` exclusive: the change made at exactly T is in [T, T+1 ms) and
+    // not in [T-1 s, T)
+    const at = new Date(agents.items[0].created_at);
+    const window = async (from: number, to: number) =>
+      (
+        await me.get(
+          `/api/v1/changes?principal_type=agent&from=${new Date(at.getTime() + from).toISOString()}&to=${new Date(at.getTime() + to).toISOString()}`,
+        )
+      ).json<any>().items as any[];
+    expect(await window(-1_000, 0)).toEqual([]);
+    expect((await window(-1_000, 1)).map((i) => i.id)).toEqual([agents.items[0].id]);
+    expect((await window(0, 1_000)).map((i) => i.id)).toEqual([agents.items[0].id]);
+    expect(await window(1, 1_000)).toEqual([]);
 
     // paging by (created_at, id) is complete and without repeats
     const seen: string[] = [];
@@ -1889,6 +2071,321 @@ describe('revision.revert', () => {
     ]);
     // a stale article revert is a 412
     problemOf(await revert(first.id, article.revision), 412, 'stale_revision');
+  });
+
+  describe('article revert restores the structure of the manifest (D-052)', () => {
+    const save = (article: ArticleBody, token: string, source: string, ids: (string | null)[]) =>
+      me.patch(
+        `/api/v1/articles/${article.id}`,
+        { document: { source, section_ids: ids }, change_class: 'editorial' },
+        match(token),
+      );
+    const shape = (article: ArticleBody) =>
+      article.sections.map(
+        (s) => `${s.title}:${s.parent_id === null ? '-' : 'child'}:${s.position}`,
+      );
+    const titles = (article: ArticleBody) => article.sections.map((s) => s.title);
+
+    it('puts reordered sections back, with new revisions that restore the manifest ones', async () => {
+      const article = await newArticle('# A\n\nAlpha.\n\n# B\n\nBeta.');
+      const [a, b] = article.sections as [
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+      ];
+      const first = (await revisionsOf('article', article.id)).items[0];
+      const reordered = await save(article, article.revision, '# B\n\nBeta.\n\n# A\n\nAlpha.', [
+        b.id,
+        a.id,
+      ]);
+      expect(reordered.status, reordered.text).toBe(200);
+      const current = reordered.json<ArticleBody>();
+      expect(titles(current)).toEqual(['B', 'A']);
+
+      const response = await revert(first.id, current.revision, { change_class: 'editorial' });
+      expect(response.status, response.text).toBe(200);
+      const restored = await readArticle(article.id);
+      expect(restored.revision).toBe(response.json<any>().entity_revision);
+      expect(shape(restored)).toEqual(['A:-:0', 'B:-:1']);
+      expect(restored.sections.map((s) => s.body.source)).toEqual(['Alpha.', 'Beta.']);
+      // the manifest of the restoring revision lists the sections in the restored order
+      const manifest = (await me.get(`/api/v1/revisions/${response.json<any>().id}`)).json<any>()
+        .snapshot.sections;
+      expect(manifest.map((m: any) => m.section_id)).toEqual([a.id, b.id]);
+      // every section that moved got a revision that names the manifest revision it restores
+      const aHistory = await revisionsOf('section', a.id);
+      expect(aHistory.items.map((r) => r.number)).toEqual([3, 2, 1]);
+      expect(aHistory.items[0].restores).toEqual({ id: aHistory.items[2].id, number: 1 });
+      expect(aHistory.items[0].changed).toEqual(['position']);
+      // reverting again finds nothing to restore, structure included
+      problemOf(
+        await revert(first.id, restored.revision, { change_class: 'editorial' }),
+        409,
+        'state_conflict',
+      );
+    });
+
+    it('restores parents, keeps a section added since where it is, and moves nothing it need not', async () => {
+      const article = await newArticle(
+        '# A\n\nAlpha.\n\n## A1\n\nChild.\n\n# B\n\nBeta.',
+        'Structure',
+      );
+      const [a, a1, b] = article.sections as [
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+      ];
+      const first = (await revisionsOf('article', article.id)).items[0];
+      // A1 leaves A, the order changes and a section N is added at the top and at the end
+      const changed = await save(
+        article,
+        article.revision,
+        '# N\n\nNew.\n\n# B\n\nBeta.\n\n# A1\n\nChild.\n\n# A\n\nAlpha.\n\n# M\n\nMore.',
+        [null, b.id, a1.id, a.id, null],
+      );
+      expect(changed.status, changed.text).toBe(200);
+      const current = changed.json<ArticleBody>();
+      expect(shape(current)).toEqual(['N:-:0', 'B:-:1', 'A1:-:2', 'A:-:3', 'M:-:4']);
+
+      const response = await revert(first.id, current.revision, { change_class: 'editorial' });
+      expect(response.status, response.text).toBe(200);
+      const restored = await readArticle(article.id);
+      // A, its child A1 and B come back in order; N and M keep their parent and their slot
+      expect(shape(restored)).toEqual(['N:-:0', 'A:-:1', 'A1:child:0', 'B:-:2', 'M:-:3']);
+      expect(restored.sections.find((s) => s.title === 'A1')?.parent_id).toBe(a.id);
+      const n = restored.sections[0];
+      const m = restored.sections[4];
+      // N was at the top and stayed there, so it got no revision from the revert
+      expect((await revisionsOf('section', n?.id ?? '')).items).toHaveLength(1);
+      expect(m?.position).toBe(3);
+    });
+
+    it('does not restore a section that left the article or was trashed, and restores the rest', async () => {
+      const other = await newArticle('# Z\n\nElsewhere.', 'Other');
+      const article = await newArticle('# A\n\nAlpha.\n\n# B\n\nBeta.\n\n# C\n\nGamma.', 'Source');
+      const [a, b, c] = article.sections as [
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+      ];
+      const first = (await revisionsOf('article', article.id)).items[0];
+      // C leaves for another article and B is trashed; N is added in front of A and A is edited
+      const moved = await me.patch(
+        `/api/v1/sections/${c.id}`,
+        { article_id: other.id, change_class: 'editorial' },
+        match(c.revision),
+      );
+      expect(moved.status, moved.text).toBe(200);
+      await harness.handle.db
+        .updateTable('section')
+        .set({ trashed_at: new Date('2026-12-09T09:30:00.000Z') })
+        .where('id', '=', b.id)
+        .execute();
+      const edited = await save(
+        await readArticle(article.id),
+        (await readArticle(article.id)).revision,
+        '# N\n\nNew.\n\n# A\n\nAlpha, edited.',
+        [null, a.id],
+      );
+      expect(edited.status, edited.text).toBe(200);
+      const current = edited.json<ArticleBody>();
+      expect(shape(current)).toEqual(['N:-:0', 'A:-:1']);
+
+      const response = await revert(first.id, current.revision, { change_class: 'editorial' });
+      expect(response.status, response.text).toBe(200);
+      const restored = await readArticle(article.id);
+      // A got its text back and N kept its slot; B and C are not brought back by a revert
+      expect(shape(restored)).toEqual(['N:-:0', 'A:-:1']);
+      expect(restored.sections.map((s) => s.body.source)).toEqual(['New.', 'Alpha.']);
+      expect((await readSection(c.id)).article_id).toBe(other.id);
+      const trashed = await harness.handle.db
+        .selectFrom('section')
+        .select('trashed_at')
+        .where('id', '=', b.id)
+        .executeTakeFirstOrThrow();
+      expect(trashed.trashed_at).not.toBeNull();
+      // nothing deeper happened to the section that left: its history has no restoring revision
+      expect((await revisionsOf('section', c.id)).items.map((r) => r.restores)).toEqual([
+        null,
+        null,
+      ]);
+    });
+
+    it('is a dry run that reports the same restoration and writes nothing', async () => {
+      const article = await newArticle('# A\n\nAlpha.\n\n# B\n\nBeta.');
+      const [a, b] = article.sections as [
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+      ];
+      const first = (await revisionsOf('article', article.id)).items[0];
+      const reordered = await save(article, article.revision, '# B\n\nBeta.\n\n# A\n\nAlpha.', [
+        b.id,
+        a.id,
+      ]);
+      const token = reordered.json<ArticleBody>().revision;
+      const before = await counts();
+      const dry = await revert(first.id, token, { change_class: 'editorial' }, {}, '?dry_run=true');
+      expect(dry.status, dry.text).toBe(200);
+      conforms('DryRunResult', dry.json());
+      expect(await counts()).toEqual(before);
+      expect(titles(await readArticle(article.id))).toEqual(['B', 'A']);
+    });
+
+    it('refuses, and writes nothing, when the restored structure would nest too deeply', async () => {
+      // A is at depth 5 in the manifest
+      const article = await newArticle(
+        '# P1\n\nx\n\n## P2\n\nx\n\n### P3\n\nx\n\n#### P4\n\nx\n\n##### A\n\nAlpha.',
+        'Deep',
+      );
+      const ids = article.sections.map((s) => s.id);
+      const first = (await revisionsOf('article', article.id)).items[0];
+      // now A is top level and has two levels of new children below it
+      const rebuilt = await save(
+        article,
+        article.revision,
+        '# A\n\nAlpha.\n\n## N1\n\nx\n\n### N2\n\nx\n\n# P1\n\nx\n\n## P2\n\nx\n\n### P3\n\nx\n\n#### P4\n\nx',
+        [
+          ids[4] ?? null,
+          null,
+          null,
+          ids[0] ?? null,
+          ids[1] ?? null,
+          ids[2] ?? null,
+          ids[3] ?? null,
+        ],
+      );
+      expect(rebuilt.status, rebuilt.text).toBe(200);
+      const current = rebuilt.json<ArticleBody>();
+      const before = await counts();
+      // A back at depth 5 would put N2 at depth 7
+      const refused = await revert(first.id, current.revision, { change_class: 'editorial' });
+      const problem = problemOf(refused, 409, 'state_conflict');
+      expect(problem.errors?.[0]).toMatchObject({
+        code: 'domain_rule',
+        location: 'body',
+        path: '',
+      });
+      expect(problem.errors?.[0]?.details).toBeUndefined();
+      expect(await counts()).toEqual(before);
+      expect((await readArticle(article.id)).revision).toBe(current.revision);
+    });
+  });
+
+  describe('racing writers on one article token: exactly one wins, nothing is overwritten', () => {
+    const racers = ['A', 'B', 'C', 'D'];
+
+    it('document saves', async () => {
+      const article = await newArticle('# One\n\nStart.\n\n# Two\n\nStart.', 'Doc race');
+      const [one, two] = article.sections as [
+        ArticleBody['sections'][number],
+        ArticleBody['sections'][number],
+      ];
+      const results = await Promise.all(
+        racers.map((text) =>
+          me.patch(
+            `/api/v1/articles/${article.id}`,
+            {
+              document: {
+                source: `# One\n\nRacer ${text}.\n\n# Two\n\nStart.`,
+                section_ids: [one.id, two.id],
+              },
+              change_class: 'editorial',
+            },
+            match(article.revision),
+          ),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([200, 412, 412, 412]);
+      for (const loser of results.filter((r) => r.status === 412)) {
+        const problem = problemOf(loser, 412, 'stale_revision');
+        expect(problem.current?.id).toBe(article.id);
+      }
+      const winner = racers[results.findIndex((r) => r.status === 200)];
+      expect((await readSection(one.id)).body.source).toBe(`Racer ${winner}.`);
+      expect((await revisionsOf('article', article.id)).items.map((r) => r.number)).toEqual([2, 1]);
+      expect((await revisionsOf('section', one.id)).items.map((r) => r.number)).toEqual([2, 1]);
+    });
+
+    it('metadata patches', async () => {
+      const article = await newArticle('# One\n\nStart.', 'Meta race');
+      const results = await Promise.all(
+        racers.map((text) =>
+          me.patch(
+            `/api/v1/articles/${article.id}`,
+            { title: `Title ${text}`, change_class: 'editorial' },
+            match(article.revision),
+          ),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([200, 412, 412, 412]);
+      const winner = racers[results.findIndex((r) => r.status === 200)];
+      expect((await readArticle(article.id)).title).toBe(`Title ${winner}`);
+      expect((await revisionsOf('article', article.id)).items.map((r) => r.number)).toEqual([2, 1]);
+    });
+
+    it('article reverts', async () => {
+      const article = await newArticle('# One\n\nStart.', 'Revert race');
+      const section = sectionOf(article, 0);
+      const first = (await revisionsOf('article', article.id)).items[0];
+      const saved = await me.patch(
+        `/api/v1/articles/${article.id}`,
+        {
+          title: 'Changed',
+          document: { source: '# One\n\nChanged.', section_ids: [section.id] },
+          change_class: 'editorial',
+        },
+        match(article.revision),
+      );
+      const token = saved.json<ArticleBody>().revision;
+      const results = await Promise.all(
+        racers.map((reason) =>
+          me.post(
+            `/api/v1/revisions/${first.id}/revert`,
+            { change_class: 'refined', reason: `Racer ${reason}` },
+            match(token),
+          ),
+        ),
+      );
+      expect(results.map((r) => r.status).sort()).toEqual([200, 412, 412, 412]);
+      expect((await readArticle(article.id)).title).toBe('Revert race');
+      // one restoring revision, so the numbers stay contiguous: 1 create, 2 change, 3 revert
+      expect((await revisionsOf('article', article.id)).items.map((r) => r.number)).toEqual([
+        3, 2, 1,
+      ]);
+      expect((await revisionsOf('section', section.id)).items.map((r) => r.number)).toEqual([
+        3, 2, 1,
+      ]);
+    });
+
+    it('a revert racing a section edit: the loser is a 412, no edit is lost', async () => {
+      const article = await newArticle('# One\n\nStart.', 'Mixed race');
+      const section = sectionOf(article, 0);
+      const first = (await revisionsOf('article', article.id)).items[0];
+      const saved = await me.patch(
+        `/api/v1/articles/${article.id}`,
+        {
+          document: { source: '# One\n\nChanged.', section_ids: [section.id] },
+          change_class: 'editorial',
+        },
+        match(article.revision),
+      );
+      const current = saved.json<ArticleBody>();
+      const [revertResult, editResult] = await Promise.all([
+        me.post(
+          `/api/v1/revisions/${first.id}/revert`,
+          { change_class: 'editorial' },
+          match(current.revision),
+        ),
+        me.patch(
+          `/api/v1/sections/${section.id}`,
+          { body_source: 'Edited meanwhile.', change_class: 'editorial' },
+          match(sectionOf(current, 0).revision),
+        ),
+      ]);
+      // whichever lands second sees the other one's token: never both silently
+      expect([revertResult.status, editResult.status].sort()).toEqual([200, 412]);
+      const body = (await readSection(section.id)).body.source;
+      expect(body).toBe(revertResult.status === 200 ? 'Start.' : 'Edited meanwhile.');
+    });
   });
 
   it('restores a source from its snapshot, with the derived columns', async () => {

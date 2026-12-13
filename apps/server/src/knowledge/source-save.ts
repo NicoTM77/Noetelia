@@ -3,10 +3,10 @@ import type { Transaction } from 'kysely';
 import { appendAudit } from '../audit/audit.ts';
 import type { DatabaseSchema } from '../db/database.ts';
 import { canonicalJson } from '../http/idempotency.ts';
-import { ApiError } from '../http/problem.ts';
+import { ApiError, type ValidationItem } from '../http/problem.ts';
 import { assertCurrent } from './preconditions.ts';
 import { newIds, recordMediaReferences, type ChangeMeta, type WriteContext } from './save.ts';
-import type { DerivedSource } from './source-input.ts';
+import { applyCslPatch, type DerivedSource } from './source-input.ts';
 
 /**
  * The shared revision writer of sources (docs/DATA_MODEL.md §5; D-052; CON-009): one call runs in
@@ -151,6 +151,11 @@ export interface SourceChange {
   readonly csl?: object;
   /** The derived columns of the new `csl`; required exactly when `csl` is. */
   readonly derived?: DerivedSource;
+  /**
+   * A merge patch (RFC 7396) of the stored CSL-JSON, applied under the row lock to the CSL the
+   * lock returns and validated as a whole (`source.update`). Exclusive with `csl`.
+   */
+  readonly cslPatch?: object;
   readonly notes?: string | null;
   readonly privateCopyMediaId?: string | null;
   readonly meta: ChangeMeta;
@@ -175,6 +180,9 @@ export async function saveSourceChange(
   if ((change.csl === undefined) !== (change.derived === undefined)) {
     throw new Error('csl and its derived columns change together');
   }
+  if (change.cslPatch !== undefined && change.csl !== undefined) {
+    throw new Error('a csl and a csl patch are exclusive');
+  }
   // The row lock serializes this write with the section writers that pin the source (FOR SHARE).
   const current = await trx
     .selectFrom('source')
@@ -188,16 +196,24 @@ export async function saveSourceChange(
     assertCurrent(sourceId, current.revision, change.expectedRevision);
   }
 
+  let patched: { csl: object; derived: DerivedSource } | undefined;
+  if (change.cslPatch !== undefined) {
+    const issues: ValidationItem[] = [];
+    patched = applyCslPatch(current.csl, change.cslPatch, issues);
+    if (patched === undefined) throw new ApiError('invalid_request', { errors: issues });
+  }
+  const csl = patched?.csl ?? change.csl;
   const next: SourceState = {
     type: change.type ?? current.type,
-    csl: change.csl ?? current.csl,
-    derived: change.derived ?? {
-      title: current.title,
-      authors: current.authors,
-      year: current.year,
-      url: current.url,
-      language: current.language,
-    },
+    csl: csl ?? current.csl,
+    derived: patched?.derived ??
+      change.derived ?? {
+        title: current.title,
+        authors: current.authors,
+        year: current.year,
+        url: current.url,
+        language: current.language,
+      },
     notes: change.notes === undefined ? current.notes : change.notes,
     privateCopyMediaId:
       change.privateCopyMediaId === undefined
@@ -207,7 +223,7 @@ export async function saveSourceChange(
 
   const changed: string[] = [];
   if (next.type !== current.type) changed.push('type');
-  if (change.csl !== undefined && canonicalJson(change.csl) !== canonicalJson(current.csl)) {
+  if (csl !== undefined && canonicalJson(csl) !== canonicalJson(current.csl)) {
     changed.push('csl');
   }
   if (next.notes !== current.notes) changed.push('notes');

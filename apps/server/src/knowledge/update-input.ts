@@ -9,7 +9,7 @@ import {
   TITLE_MAX,
   type DocumentInput,
 } from './input.ts';
-import { checkCsl, SOURCE_NOTES_MAX, SOURCE_TYPES, type DerivedSource } from './source-input.ts';
+import { CSL_MAX_BYTES, CSL_MAX_DEPTH, SOURCE_NOTES_MAX, SOURCE_TYPES } from './source-input.ts';
 
 /**
  * Strict validation of the merge-patch and revert bodies of the revisioned writes against the
@@ -261,10 +261,41 @@ export function readSectionUpdate(
   };
 }
 
+/**
+ * The `csl` member of a source update is a merge patch (RFC 7396) of the stored CSL-JSON: it is
+ * an object whose members may be `null` (delete). It is bounded here, before it is merged;
+ * the merged result is validated as CSL when the stored value is known (`applyCslPatch`).
+ */
+function readCslPatch(value: unknown, issues: ValidationItem[]): object | undefined {
+  const fail = (code: string, message: string): void => {
+    issues.push({ location: 'body', path: '/csl', code, message });
+  };
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    fail('invalid_type', 'Expected a JSON object.');
+    return undefined;
+  }
+  // Depth first: the merge and the size check recurse, so a hostile nesting must be refused
+  // before either runs.
+  const deep = (node: unknown, depth: number): boolean => {
+    if (typeof node !== 'object' || node === null) return false;
+    if (depth > CSL_MAX_DEPTH) return true;
+    return Object.values(node).some((child) => deep(child, depth + 1));
+  };
+  if (deep(value, 0)) {
+    fail('too_deep', 'The CSL data is nested too deeply.');
+    return undefined;
+  }
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > CSL_MAX_BYTES) {
+    fail('too_long', 'The CSL data is too large.');
+    return undefined;
+  }
+  return value;
+}
+
 export interface SourceUpdateInput {
   readonly type: string | undefined;
+  /** The merge patch of the stored CSL-JSON (RFC 7396); `undefined` keeps it. */
   readonly csl: object | undefined;
-  readonly derived: DerivedSource | undefined;
   readonly notes: string | null | undefined;
   readonly privateCopyMediaId: string | null | undefined;
   readonly tagIds: readonly string[] | undefined;
@@ -292,7 +323,7 @@ export function readSourceUpdate(
   const has = (key: string): boolean => Object.hasOwn(record, key);
 
   const type = has('type') ? reader.oneOf(record['type'], '/type', SOURCE_TYPES) : undefined;
-  const derived = has('csl') ? checkCsl(record['csl'], '/csl', issues) : undefined;
+  const csl = has('csl') ? readCslPatch(record['csl'], issues) : undefined;
   let notes: string | null | undefined;
   if (has('notes')) {
     notes =
@@ -314,7 +345,7 @@ export function readSourceUpdate(
     issues.length > before ||
     declaration === undefined ||
     (has('type') && type === undefined) ||
-    (has('csl') && derived === undefined) ||
+    (has('csl') && csl === undefined) ||
     (has('notes') && notes === undefined) ||
     (has('private_copy_media_id') && media === undefined) ||
     (has('tag_ids') && tags === undefined)
@@ -323,8 +354,7 @@ export function readSourceUpdate(
   }
   return {
     type,
-    csl: has('csl') ? (record['csl'] as object) : undefined,
-    derived,
+    csl,
     notes,
     privateCopyMediaId: media,
     tagIds: tags,

@@ -89,6 +89,28 @@ describe('strict bodies', () => {
     expect(source.value).toMatchObject({ notes: null, privateCopyMediaId: null, csl: undefined });
   });
 
+  it('reads csl as a merge patch: partial and null members are fine, the shape and size are bounded', () => {
+    const patch = { DOI: null, author: [{ literal: 'A' }], nested: { b: null } };
+    const ok = run(readSourceUpdate, { csl: patch, change_class: 'editorial' });
+    expect(ok.issues).toEqual([]);
+    expect(ok.value).toMatchObject({ csl: patch });
+    expect(run(readSourceUpdate, { csl: {}, change_class: 'editorial' }).issues).toEqual([]);
+    for (const csl of [['x'], 'x', null, 5]) {
+      expect(run(readSourceUpdate, { csl, change_class: 'editorial' }).issues).toEqual([
+        'body:/csl:invalid_type',
+      ]);
+    }
+    let deep: Record<string, unknown> = { leaf: 1 };
+    for (let level = 0; level < 12; level += 1) deep = { n: deep };
+    expect(run(readSourceUpdate, { csl: deep, change_class: 'editorial' }).issues).toEqual([
+      'body:/csl:too_deep',
+    ]);
+    const huge = { text: 'x'.repeat(70_000) };
+    expect(run(readSourceUpdate, { csl: huge, change_class: 'editorial' }).issues).toEqual([
+      'body:/csl:too_long',
+    ]);
+  });
+
   it('bounds positions and validates identifiers', () => {
     expect(run(readSectionUpdate, { position: -1, change_class: 'editorial' }).issues).toEqual([
       'body:/position:out_of_range',
