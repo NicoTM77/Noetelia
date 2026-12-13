@@ -10,17 +10,27 @@ import { decorateCaller, knowledgeGuard, type KnowledgeGuardDeps } from './guard
 import { readArticleCreate, readSectionCreate } from './input.ts';
 import { getArticle, getSection, listArticles, listSections } from './read.ts';
 import {
+  getClaim,
+  getSource,
+  listClaims,
+  listSources,
+  type SourceSort,
+} from './read-provenance.ts';
+import { readSourceCreate, SOURCE_TYPES } from './source-input.ts';
+import {
   createArticle,
   createSection,
+  createSource,
   parseArticleDocument,
   parseSectionTexts,
   type KnowledgeDeps,
 } from './service.ts';
 
 /**
- * REST routes of articles and sections under `/api/v1` (docs/API_SPECIFICATION.md §14.2). Operation
- * keys: `article.list`, `article.get`, `article.create`, `section.list`, `section.get`,
- * `section.create` (`spec/openapi/scope-matrix.json`). Handlers only translate: request validation,
+ * REST routes of articles, sections, claims and sources under `/api/v1`
+ * (docs/API_SPECIFICATION.md §14.2). Operation keys: `article.list`, `article.get`,
+ * `article.create`, `section.list`, `section.get`, `section.create`, `claim.list`,
+ * `claim.get`, `source.list`, `source.get`, `source.create` (`spec/openapi/scope-matrix.json`). Handlers only translate: request validation,
  * the use case in `service.ts` and the response headers. Every operation is guarded by
  * `knowledgeGuard` (authentication, CSRF, principal type, scopes) before its body is read.
  */
@@ -283,6 +293,149 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
       return sendCreated(reply, outcome);
     },
   );
+
+  // claim.list — claims derived from section bodies (decision G-1: read-only).
+  app.get(`${API}/claims`, { onRequest: guard('claim.list') }, async (request, reply) => {
+    const issues = new Issues();
+    const query = parseQueryInto(
+      request.url,
+      {
+        limit: { kind: 'integer', min: 1, max: 200 },
+        cursor: { kind: 'string', maxLength: 1024, pattern: /^[A-Za-z0-9_-]+$/u },
+        article_id: { kind: 'uuid' },
+        section_id: { kind: 'uuid' },
+        source_id: { kind: 'uuid' },
+      },
+      issues,
+    );
+    unsupportedKey(request, issues);
+    issues.throwIfAny();
+    const page = await listClaims(deps.db, {
+      limit: query.limit ?? DEFAULT_PAGE_SIZE,
+      cursor: query.cursor,
+      key: deps.cursorKey,
+      principalId: caller(request).principalId,
+      articleId: query.article_id,
+      sectionId: query.section_id,
+      sourceId: query.source_id,
+    });
+    noCache(reply);
+    return reply.send(page);
+  });
+
+  // claim.get — one claim with its citations (kind, stance, passage, locators).
+  app.get<{ Params: { claim_id: string } }>(
+    `${API}/claims/:claim_id`,
+    { onRequest: guard('claim.get') },
+    async (request, reply) => {
+      const issues = new Issues();
+      parseQueryInto(request.url, {}, issues);
+      unsupportedKey(request, issues);
+      issues.throwIfAny();
+      const id = parseUuidParam(request.params.claim_id, 'claim_id');
+      const claim = await getClaim(deps.db, id);
+      if (claim === undefined) throw new ApiError('not_found');
+      noCache(reply);
+      void reply.header('etag', quote(claim.revision));
+      if (etagMatches(request.headers['if-none-match'], claim.revision)) {
+        return reply.code(304).send();
+      }
+      return reply.send(claim);
+    },
+  );
+
+  // source.list — the global source library, cursor-paginated (UN-EDIT-09).
+  app.get(`${API}/sources`, { onRequest: guard('source.list') }, async (request, reply) => {
+    const issues = new Issues();
+    const query = parseQueryInto(
+      request.url,
+      {
+        limit: { kind: 'integer', min: 1, max: 200 },
+        cursor: { kind: 'string', maxLength: 1024, pattern: /^[A-Za-z0-9_-]+$/u },
+        q: { kind: 'string', maxLength: 200, pattern: /^[^\p{Cc}]+$/u },
+        tag_id: { kind: 'uuid_list', maxItems: 50 },
+        type: { kind: 'enum_list', values: SOURCE_TYPES, maxItems: 50 },
+        sort: { kind: 'enum', values: ['title', '-title', '-updated_at'] },
+      },
+      issues,
+    );
+    unsupportedKey(request, issues);
+    issues.throwIfAny();
+    const page = await listSources(deps.db, {
+      limit: query.limit ?? DEFAULT_PAGE_SIZE,
+      cursor: query.cursor,
+      key: deps.cursorKey,
+      principalId: caller(request).principalId,
+      q: query.q,
+      tagIds: query.tag_id ?? [],
+      types: query.type ?? [],
+      sort: (query.sort ?? 'title') as SourceSort,
+    });
+    noCache(reply);
+    return reply.send(page);
+  });
+
+  // source.get — one source with its CSL data.
+  app.get<{ Params: { source_id: string } }>(
+    `${API}/sources/:source_id`,
+    { onRequest: guard('source.get') },
+    async (request, reply) => {
+      const issues = new Issues();
+      parseQueryInto(request.url, {}, issues);
+      unsupportedKey(request, issues);
+      issues.throwIfAny();
+      const id = parseUuidParam(request.params.source_id, 'source_id');
+      const source = await getSource(deps.db, id);
+      if (source === undefined) throw new ApiError('not_found');
+      noCache(reply);
+      void reply.header('etag', quote(source.revision));
+      if (etagMatches(request.headers['if-none-match'], source.revision)) {
+        return reply.code(304).send();
+      }
+      return reply.send(source);
+    },
+  );
+
+  // source.create — stores the CSL-JSON supplied; nothing is fetched.
+  app.post(`${API}/sources`, { onRequest: guard('source.create') }, async (request, reply) => {
+    const who = caller(request);
+    const issues = new Issues();
+    const input = readSourceCreate(request.body, issues.items);
+    const key = idempotencyKeyOf(request.headers['idempotency-key'], true);
+    issues.items.push(...key.items);
+    parseQueryInto(request.url, {}, issues);
+    issues.throwIfAny();
+    if (input === undefined) throw new ApiError('invalid_request');
+
+    const outcome = await deps.db.transaction().execute(async (trx) => {
+      const execute = async () => {
+        const created = await createSource(deps, trx, who.principalId, input);
+        return {
+          status: 201,
+          body: created.body,
+          headers: { Location: created.location, ETag: quote(created.etag) },
+        };
+      };
+      if (key.key === undefined) return { ...(await execute()), replayed: false };
+      return runIdempotent(
+        trx,
+        {
+          principalId: who.principalId,
+          operation: 'source.create',
+          key: key.key,
+          fingerprint: requestFingerprint({
+            operation: 'source.create',
+            pathParams: {},
+            query: {},
+            body: request.body,
+          }),
+        },
+        deps.clock(),
+        execute,
+      );
+    });
+    return sendCreated(reply, outcome);
+  });
 }
 
 function sendCreated(

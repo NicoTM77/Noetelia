@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { extractReferences, type DocumentNode } from '@noetelia/content';
+import { extractReferences, type DocumentNode, type SourcePin } from '@noetelia/content';
 import { sql, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { ChangeClass, DatabaseSchema, Language } from '../db/database.ts';
 import { ApiError, type ValidationItem } from '../http/problem.ts';
+import { pinsOf, recordProvenance } from './provenance.ts';
 import type { PreparedText } from './text.ts';
 
 /**
@@ -177,7 +178,7 @@ interface SectionState {
   readonly language: Language | null;
 }
 
-function sectionSnapshot(state: SectionState): object {
+function sectionSnapshot(state: SectionState, pins: readonly SourcePin[]): object {
   return {
     entity_type: 'section',
     article_id: state.articleId,
@@ -187,8 +188,8 @@ function sectionSnapshot(state: SectionState): object {
     summary: richText(state.summary),
     body: richText(state.body),
     language: state.language,
-    // Sources can be cited from card v0.2-5 on; its writer pins them here (provenance-1.md §5).
-    source_pins: [],
+    // The source revision in force for every cited source (provenance-1.md §5).
+    source_pins: pins,
     dialect_version: DIALECT_VERSION,
   };
 }
@@ -199,12 +200,13 @@ function sectionSnapshot(state: SectionState): object {
  * (`attachment_unavailable`, every unusable one listed at once); it may keep a reference its
  * predecessor revision already had.
  */
-async function recordMediaReferences(
+export async function recordMediaReferences(
   trx: Trx,
-  sectionId: string,
+  owner: { readonly type: 'section' | 'source'; readonly id: string },
   revisionId: string,
   mediaIds: readonly string[],
   inherited: ReadonlySet<string>,
+  path = '/body_source',
 ): Promise<void> {
   if (mediaIds.length === 0) return;
   const ids = [...mediaIds].sort();
@@ -221,7 +223,7 @@ async function recordMediaReferences(
   for (const id of ids) {
     const row = byId.get(id);
     if (row === undefined) {
-      throw invalidReference('/body_source', 'A referenced media does not exist.');
+      throw invalidReference(path, 'A referenced media does not exist.');
     }
     if (row.state === 'pending') unavailable.push({ id, reason: 'not_published' });
     else if (row.state !== 'live') unavailable.push({ id, reason: 'retired' });
@@ -255,8 +257,8 @@ async function recordMediaReferences(
     .values(
       ids.map((id) => ({
         media_id: id,
-        owner_type: 'section' as const,
-        owner_id: sectionId,
+        owner_type: owner.type,
+        owner_id: owner.id,
         revision_id: revisionId,
       })),
     )
@@ -272,7 +274,9 @@ async function insertSectionRevision(
   meta: ChangeMeta,
   changed: readonly string[],
   inherited: ReadonlySet<string>,
+  provenance: { readonly record: boolean; readonly confirmClaimRemoval: boolean },
 ): Promise<void> {
+  const pins = await pinsOf(trx, state.body.ast, '/body_source');
   await trx
     .insertInto('revision')
     .values({
@@ -286,16 +290,22 @@ async function insertSectionRevision(
       reason: meta.reason,
       restores_revision_id: null,
       changed: [...changed],
-      snapshot: JSON.stringify(sectionSnapshot(state)),
+      snapshot: JSON.stringify(sectionSnapshot(state, pins)),
     })
     .execute();
   await recordMediaReferences(
     trx,
-    sectionId,
+    { type: 'section', id: sectionId },
     revisionId,
     state.body.refs.media.map((ref) => ref.id),
     inherited,
   );
+  // The derived claim, citation and citation-source rows follow the new body (provenance-1.md §1).
+  if (provenance.record) {
+    await recordProvenance(trx, ctx.now, sectionId, state.body.ast, {
+      confirmClaimRemoval: provenance.confirmClaimRemoval,
+    });
+  }
 }
 
 interface ArticleState {
@@ -497,6 +507,7 @@ export async function saveNewArticle(
       { changeClass: 'editorial', reason: null },
       ['title', 'body', ...(section.summary === null ? [] : ['summary'])],
       new Set(),
+      { record: true, confirmClaimRemoval: false },
     );
   }
 
@@ -734,6 +745,7 @@ export async function saveNewSection(
     input.meta,
     ['title', 'body', ...(input.summary === null ? [] : ['summary'])],
     new Set(),
+    { record: true, confirmClaimRemoval: false },
   );
 
   const change = await writeArticleRevision(
@@ -767,6 +779,12 @@ export interface SectionChange {
     readonly position?: number;
   };
   readonly meta: ChangeMeta;
+  /**
+   * The write carries the confirmation of a dry run for removing claims that have dependents
+   * (D-014; API_SPECIFICATION.md §14.3 "Claim removal"). Without it, a body that drops a claim with
+   * attached citations is `409 dependents_require_confirmation` and nothing is written.
+   */
+  readonly confirmClaimRemoval?: boolean;
 }
 
 /**
@@ -977,6 +995,8 @@ export async function saveSectionChange(
     change.meta,
     changed,
     inherited,
+    // Only a new body changes what the section claims and cites; a title edit or a move does not.
+    { record: change.body !== undefined, confirmClaimRemoval: change.confirmClaimRemoval === true },
   );
 
   // Descendants that moved to another article: their own snapshot records the new article.
@@ -1026,6 +1046,7 @@ export async function saveSectionChange(
         change.meta,
         ['article_id'],
         previous,
+        { record: false, confirmClaimRemoval: false },
       );
     }
   }

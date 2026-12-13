@@ -60,6 +60,17 @@ export const OPERATIONS = {
     precondition: 'none',
     idempotency: 'key-supported',
   },
+  // Claims are read-only: they are derived from section bodies (decision G-1).
+  'claim.list': READ_ANY,
+  'claim.get': READ_ANY,
+  'source.list': READ_ANY,
+  'source.get': READ_ANY,
+  'source.create': {
+    scopes: ['knowledge:write', 'knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'key-supported',
+  },
   // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
   'media.upload': {
     scopes: ['knowledge:write', 'knowledge:read'],
