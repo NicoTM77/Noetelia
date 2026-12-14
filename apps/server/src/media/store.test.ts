@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
+import { chmod, mkdtemp, readdir, rm, writeFile, mkdir, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -210,4 +210,41 @@ describe('the files the orphan sweep may consider', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+  // A directory cannot be made unreadable for root, so this one needs an unprivileged user.
+  it.skipIf(process.getuid?.() === 0)(
+    'reports an unreadable directory to onError and walks on; without onError it throws',
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'noetelia-walk-'));
+      const sealed = join(dir, 'objects', 'ab');
+      try {
+        await mkdir(join(dir, 'incoming'), { recursive: true });
+        await mkdir(join(dir, 'objects', 'cd'), { recursive: true });
+        await mkdir(sealed, { recursive: true });
+        const other = '0193a5c4-7e40-7a00-8000-000000000002';
+        await writeFile(join(dir, 'incoming', `${ID}.part`), 'bytes');
+        await writeFile(join(dir, 'objects', 'cd', `${'cd'.repeat(32)}-${other}`), 'bytes');
+        await chmod(sealed, 0o000);
+
+        const found: string[] = [];
+        await expect(
+          (async () => {
+            for await (const file of walkVolume(dir)) found.push(file.id);
+          })(),
+        ).rejects.toMatchObject({ name: 'StorageError', operation: 'readdir', code: 'EACCES' });
+
+        found.length = 0;
+        const errors: StorageError[] = [];
+        for await (const file of walkVolume(dir, (error) => errors.push(error))) {
+          found.push(file.id);
+        }
+        expect(found.sort()).toEqual([ID, other].sort());
+        expect(errors.map((error) => [error.operation, error.code])).toEqual([
+          ['readdir', 'EACCES'],
+        ]);
+      } finally {
+        await chmod(sealed, 0o700);
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

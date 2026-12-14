@@ -254,15 +254,26 @@ export interface VolumeFile {
 /**
  * Walks `incoming/` and `objects/<xx>/` and yields every regular file whose name follows the
  * pattern of §3.1, with its copy ID. Anything else (a foreign file, a directory, a symbolic link)
- * is skipped, never reported. A directory that does not exist yields nothing.
+ * is skipped, never reported. A directory that does not exist yields nothing. A directory or file
+ * that cannot be read (a permission or I/O error) throws a `StorageError`, unless `onError` is
+ * given: then the error is reported to it and the walk continues with everything else, so one
+ * unreadable corner of the volume does not hide the rest from a sweep.
  */
-export async function* walkVolume(root: string): AsyncGenerator<VolumeFile> {
+export async function* walkVolume(
+  root: string,
+  onError?: (error: StorageError) => void,
+): AsyncGenerator<VolumeFile> {
+  const fail = (error: StorageError): void => {
+    if (onError === undefined) throw error;
+    onError(error);
+  };
   const listing = async (directory: string): Promise<Dirent[]> => {
     try {
       return await readdir(directory, { withFileTypes: true });
     } catch (error) {
       if (codeOf(error) === 'ENOENT' || codeOf(error) === 'ENOTDIR') return [];
-      throw new StorageError('readdir', codeOf(error));
+      fail(new StorageError('readdir', codeOf(error)));
+      return [];
     }
   };
   const directories: { path: string; label: string }[] = [
@@ -284,7 +295,7 @@ export async function* walkVolume(root: string): AsyncGenerator<VolumeFile> {
         if (info.isFile()) yield { path: file, id, size: info.size, modifiedMs: info.mtimeMs };
       } catch (error) {
         // Removed since the listing (an upload moved it, a cleaner unlinked it): nothing to report.
-        if (codeOf(error) !== 'ENOENT') throw new StorageError('stat', codeOf(error));
+        if (codeOf(error) !== 'ENOENT') fail(new StorageError('stat', codeOf(error)));
       }
     }
   }

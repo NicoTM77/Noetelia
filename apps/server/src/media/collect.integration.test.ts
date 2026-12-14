@@ -701,6 +701,45 @@ describe('the backup-capture lock (§6.2 skip rule, §6.4)', () => {
     expect(await collectNow(rig)).toMatchObject({ kind: 'collected', count: 1 });
   });
 
+  it('concurrent collections do not exclude one another: the claim takes the capture lock shared', async () => {
+    const copies = [
+      await uploadCopy(rig),
+      await uploadCopy(rig, 720),
+      await uploadCopy(rig, 740),
+      await uploadCopy(rig, 760),
+    ];
+    for (const copy of copies) await markUnreferenced(rig, copy.id, GRACE + DAY);
+    // Another collection is in its claim phase: it holds the capture lock shared.
+    const other = await capture();
+    try {
+      await other.query('select pg_advisory_lock_shared($1)', [MEDIA_CAPTURE_LOCK_KEY]);
+      const result = await collectNow(rig);
+      expect(result).toMatchObject({ kind: 'collected', count: 4, failed: 0 });
+      expect((result as { stoppedByBackup?: boolean }).stoppedByBackup).not.toBe(true);
+    } finally {
+      await other.query('select pg_advisory_unlock_shared($1)', [MEDIA_CAPTURE_LOCK_KEY]);
+      await other.end();
+    }
+    await nothingLeft(rig.f);
+  });
+
+  it('overlapping collections never report a backup and collect every copy exactly once', async () => {
+    const copies: Awaited<ReturnType<typeof uploadCopy>>[] = [];
+    for (let index = 0; index < 6; index += 1) copies.push(await uploadCopy(rig, 700 + 20 * index));
+    for (const copy of copies) await markUnreferenced(rig, copy.id, GRACE + DAY);
+    const runs = await Promise.all([0, 1, 2].map(() => collectNow(rig, { batchSize: 1 })));
+    for (const result of runs) {
+      expect(result.kind).toBe('collected');
+      expect((result as { stoppedByBackup?: boolean }).stoppedByBackup).not.toBe(true);
+    }
+    const total = runs.reduce(
+      (sum, result) => sum + (result.kind === 'collected' ? result.count : 0),
+      0,
+    );
+    expect(total).toBe(6);
+    await nothingLeft(rig.f);
+  });
+
   it('stops claiming when a capture begins between batches and reports it', async () => {
     const copies = [await uploadCopy(rig), await uploadCopy(rig, 720), await uploadCopy(rig, 740)];
     for (const copy of copies) await markUnreferenced(rig, copy.id, GRACE + DAY);

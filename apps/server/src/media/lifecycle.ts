@@ -222,7 +222,8 @@ export async function claimAbandoned(
  * The advisory lock that a backup capture holds while it lists and copies the live copies
  * (MEDIA_STORAGE.md §6.4): the claim phase of a collection takes it for the length of its claim
  * transaction, so a copy cannot be claimed between the capture's listing and its copying. The
- * backup mechanics (a later card) take the same key exclusively.
+ * claim takes it shared, so concurrent collections do not exclude one another; the backup
+ * mechanics (a later card) take the same key exclusively, which excludes every claim.
  */
 export const MEDIA_CAPTURE_LOCK_KEY = 6_377_204_101;
 
@@ -276,7 +277,7 @@ export type ClaimOutcome =
 
 /**
  * The claim phase of a collection (§6.2): moves up to `limit` eligible copies to `retiring`, each
- * with a fresh token and lease, in one transaction that first takes the capture lock without
+ * with a fresh token and lease, in one transaction that first takes the capture lock (shared) without
  * waiting (§6.4). A row that a writer holds locked is skipped, not waited for: the writer is
  * about to clear the unreferenced mark, so the copy is not eligible when the lock is released, and
  * the next run sees it. The eligibility condition is part of the same statement, so a copy that
@@ -288,7 +289,7 @@ export async function claimEligible(
 ): Promise<ClaimOutcome> {
   return db.transaction().execute(async (trx) => {
     const lock = await sql<{ locked: boolean }>`
-      select pg_try_advisory_xact_lock(${MEDIA_CAPTURE_LOCK_KEY}) as locked`.execute(trx);
+      select pg_try_advisory_xact_lock_shared(${MEDIA_CAPTURE_LOCK_KEY}) as locked`.execute(trx);
     if (lock.rows[0]?.locked !== true) return { kind: 'backup_running' } as const;
     const result = await sql<{
       id: string;

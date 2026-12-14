@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- rows and responses are read untyped */
-import { mkdir, symlink, utimes, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { sql } from 'kysely';
@@ -108,7 +108,7 @@ describe('the orphan-file sweep', () => {
     await age(paths);
 
     const result = await sweep();
-    expect(result).toEqual({ count: 5, bytes: 25 });
+    expect(result).toEqual({ count: 5, bytes: 25, failed: 0 });
     expect(await listFiles(root())).toEqual([]);
   });
 
@@ -116,7 +116,7 @@ describe('the orphan-file sweep', () => {
     const orphan = await mintId();
     const paths = await writeFilesOf(orphan);
     await age(paths, new Date(Date.now() - (AGE - 120) * 1000));
-    expect(await sweep()).toEqual({ count: 0, bytes: 0 });
+    expect(await sweep()).toEqual({ count: 0, bytes: 0, failed: 0 });
     expect(await listFiles(root())).toHaveLength(5);
     // The same files, one margin later, are old enough.
     await age(paths, new Date(Date.now() - (AGE + 120) * 1000));
@@ -134,7 +134,7 @@ describe('the orphan-file sweep', () => {
                 ${state === 'pending' ? sql`clock_timestamp()` : null})`.execute(dbOf(rig));
       await age(await writeFilesOf(id));
     }
-    expect(await sweep()).toEqual({ count: 0, bytes: 0 });
+    expect(await sweep()).toEqual({ count: 0, bytes: 0, failed: 0 });
     expect(await listFiles(root())).toHaveLength(5 * states.length);
     for (const id of ids) expect((await filesOf(rig, id)).length).toBe(5);
     await sql`delete from media`.execute(dbOf(rig));
@@ -167,14 +167,14 @@ describe('the orphan-file sweep', () => {
     await symlink('/etc/hostname', join(root(), 'incoming', `${await mintId()}.out`));
 
     const before = await listFiles(root());
-    expect(await sweep()).toEqual({ count: 0, bytes: 0 });
+    expect(await sweep()).toEqual({ count: 0, bytes: 0, failed: 0 });
     expect(await listFiles(root())).toEqual(before);
   });
 
   it('handles a volume with no objects directory yet', async () => {
     const { rm } = await import('node:fs/promises');
     await rm(join(root(), 'objects'), { recursive: true });
-    expect(await sweep()).toEqual({ count: 0, bytes: 0 });
+    expect(await sweep()).toEqual({ count: 0, bytes: 0, failed: 0 });
     await mkdir(join(root(), 'objects'), { recursive: true });
   });
 });
@@ -193,7 +193,7 @@ describe('the orphan-file sweep racing an in-flight upload (deterministic barrie
       for (const name of await listFiles(root())) await age([join(root(), name)]);
       const onVolume = await listFiles(root());
       expect(onVolume.length, point).toBeGreaterThan(0);
-      expect(await sweep(), point).toEqual({ count: 0, bytes: 0 });
+      expect(await sweep(), point).toEqual({ count: 0, bytes: 0, failed: 0 });
       expect(await listFiles(root()), point).toEqual(onVolume);
 
       paused.release();
@@ -223,7 +223,7 @@ describe('the orphan-file sweep racing an in-flight upload (deterministic barrie
         expect(response.status, response.text).toBe(201);
       },
     });
-    expect(await sweeping).toEqual({ count: 0, bytes: 0 });
+    expect(await sweeping).toEqual({ count: 0, bytes: 0, failed: 0 });
     const rows = await dbOf(rig).selectFrom('media').select(['id', 'state']).execute();
     expect(rows.map((row) => row.state)).toEqual(['live']);
     expect(await filesOf(rig, rows[0]?.id ?? '')).toHaveLength(3);
@@ -239,7 +239,7 @@ describe('the orphan-file sweep racing an in-flight upload (deterministic barrie
         uploaded = await uploadCopy(rig); // a whole new copy, reserved and published mid-sweep
       },
     });
-    expect(result).toEqual({ count: 5, bytes: 25 });
+    expect(result).toEqual({ count: 5, bytes: 25, failed: 0 });
     if (uploaded === undefined) throw new Error('the barrier did not run');
     expect(await filesOf(rig, uploaded.id)).toEqual(uploaded.files);
     expect((await rig.f.read(uploaded.id)).status).toBe(200);
@@ -254,7 +254,7 @@ describe('the orphan-file sweep racing an in-flight upload (deterministic barrie
     );
     await age(await writeFilesOf(id));
     // The row exists: the sweep must not remove its files.
-    expect(await sweep()).toEqual({ count: 0, bytes: 0 });
+    expect(await sweep()).toEqual({ count: 0, bytes: 0, failed: 0 });
     // The pending sweep claims and deletes the row and unlinks the files named by it.
     const run = await runMediaRecovery({
       db: dbOf(rig),
@@ -270,7 +270,7 @@ describe('the orphan-file sweep racing an in-flight upload (deterministic barrie
     await mkdir(join(files.object(id, HASH), '..'), { recursive: true });
     await writeFile(files.object(id, HASH), 'late');
     await age([files.object(id, HASH)]);
-    expect(await sweep()).toEqual({ count: 1, bytes: 4 });
+    expect(await sweep()).toEqual({ count: 1, bytes: 4, failed: 0 });
     expect(await listFiles(root())).toEqual([]);
   });
 });
@@ -355,6 +355,89 @@ describe('a recovery run', () => {
     await expireLease(rig, stuck.id);
     expect(await run()).toMatchObject({ claimed: 1, failed: 0 });
     await nothingLeft(rig.f);
+  });
+
+  it('an orphan file that cannot be removed does not starve the others, is reported, and the run is still audited', async () => {
+    // An abandoned upload (its row and files are removed by the pending sweep) and four rowless
+    // files in four prefix directories.
+    const abandoned = await mintId();
+    await sql`insert into media (id, state, created_at, expires_at, content_hash, byte_size)
+      values (${abandoned}, 'pending', clock_timestamp() - interval '3 hours', clock_timestamp() - interval '2 hours', ${HASH}, 5)`.execute(
+      dbOf(rig),
+    );
+    await age(await writeFilesOf(abandoned));
+    const hashes = ['11', '22', '33', '44'].map((prefix) => prefix.repeat(32));
+    const orphans: { id: string; path: string }[] = [];
+    for (const hash of hashes) {
+      const id = await mintId();
+      const paths = await writeFilesOf(id, hash);
+      await age(paths);
+      orphans.push({ id, path: paths[3] ?? '' });
+    }
+    // The second orphan's object is replaced by a directory just before it is unlinked, which
+    // unlink(2) refuses (EISDIR/EPERM): a file the sweep cannot remove, independent of the user.
+    const stuck = orphans[1]?.path ?? '';
+    const before = (await auditActions(rig.f, 'media.sweep.run')).length;
+    const result = await runMediaRecovery({
+      db: dbOf(rig),
+      root: root(),
+      policy: rig.policy,
+      now: () => new Date(),
+      orphanHooks: {
+        beforeUnlink: async (file) => {
+          if (file.path !== stuck) return;
+          await rm(stuck);
+          await mkdir(join(stuck, 'inside'), { recursive: true });
+        },
+      },
+    });
+    expect(result).toMatchObject({ claimed: 1, failed: 1, orphanFiles: 4 * 5 - 1 });
+    // The failure did not abort the run: every other orphan is gone, and so is the abandoned copy.
+    expect(await listFiles(root())).toEqual([]);
+    expect((await stat(stuck)).isDirectory()).toBe(true);
+    expect(await filesOf(rig, abandoned)).toEqual([]);
+    // Everything that was removed is audited, with its counts.
+    const audits = await auditActions(rig.f, 'media.sweep.run');
+    expect(audits).toHaveLength(before + 1);
+    expect(audits.at(-1)?.metadata).toEqual({
+      count: result.claimed + result.orphanFiles,
+      bytes: result.bytes,
+    });
+    // Once the obstacle is gone, the next run removes the rest.
+    await rm(stuck, { recursive: true });
+    expect(await run()).toMatchObject({ claimed: 0, failed: 0, orphanFiles: 0 });
+  });
+
+  it('audits what was removed even when a later phase of the run fails', async () => {
+    const abandoned = await mintId();
+    await sql`insert into media (id, state, created_at, expires_at, content_hash, byte_size)
+      values (${abandoned}, 'pending', clock_timestamp() - interval '3 hours', clock_timestamp() - interval '2 hours', ${HASH}, 5)`.execute(
+      dbOf(rig),
+    );
+    await age(await writeFilesOf(abandoned));
+    const orphan = await mintId();
+    await age(await writeFilesOf(orphan, 'cd'.repeat(32)));
+    const before = (await auditActions(rig.f, 'media.sweep.run')).length;
+    // A failure that is not a file-system error (the process or database died): the run rejects,
+    // but the abandoned copy it had already removed is on the record.
+    await expect(
+      runMediaRecovery({
+        db: dbOf(rig),
+        root: root(),
+        policy: rig.policy,
+        now: () => new Date(),
+        orphanHooks: {
+          afterList: () => {
+            throw new Error('the database went away');
+          },
+        },
+      }),
+    ).rejects.toThrow('the database went away');
+    const audits = await auditActions(rig.f, 'media.sweep.run');
+    expect(audits).toHaveLength(before + 1);
+    expect(audits.at(-1)?.metadata).toEqual({ count: 1, bytes: 5 });
+    // The orphan survived the aborted run and the next run removes it.
+    expect(await run()).toMatchObject({ orphanFiles: 5 });
   });
 
   it('never touches a published copy, whatever its age or reference state', async () => {

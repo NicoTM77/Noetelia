@@ -1,8 +1,11 @@
+import { mkdir, rm } from 'node:fs/promises';
+
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import pg from 'pg';
 
 import { runCli } from '../cli.ts';
 import {
+  articleWith,
   DAY,
   filesOf,
   markUnreferenced,
@@ -14,7 +17,10 @@ import {
   type Rig,
 } from '../test/collect-support.ts';
 import { auditActions } from '../test/media-support.ts';
+import type { Suite } from '../test/organization-support.ts';
+import { purgeIt, trashConfirmed } from '../test/trash-support.ts';
 import { MEDIA_CAPTURE_LOCK_KEY } from './lifecycle.ts';
+import { defaultMediaPolicy, withGcGrace } from './policy.ts';
 
 /**
  * `noetelia media gc [--dry-run]` as the owner runs it (MEDIA_STORAGE.md §6.2, D-085 O-1): the
@@ -132,6 +138,23 @@ describe('noetelia media gc', () => {
     expect(await stateOf(rig, copy.id)).toBe('live');
   });
 
+  it('exits 1 and says so when a claimed copy could not be removed completely, while the others are collected', async () => {
+    const [stuck, fine] = [await uploadCopy(rig), await uploadCopy(rig, 720)];
+    for (const copy of [stuck, fine]) await markUnreferenced(rig, copy.id, GRACE + DAY);
+    // The original of one copy is replaced by a directory, which unlink(2) refuses.
+    const original = `${rig.f.harness.mediaDir}/${stuck.files.find((name) => !name.includes('.r')) ?? ''}`;
+    await rm(original);
+    await mkdir(`${original}/inside`, { recursive: true });
+
+    const result = await gc([]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain('Collected 1 media copy');
+    expect(result.err).toContain('1 claimed copy could not be removed completely');
+    expect(await stateOf(rig, fine.id)).toBeUndefined();
+    expect(await stateOf(rig, stuck.id)).toBe('retiring');
+    await rm(original, { recursive: true });
+  });
+
   it('reports a running backup capture and removes nothing', async () => {
     const copy = await uploadCopy(rig);
     await markUnreferenced(rig, copy.id, GRACE + DAY);
@@ -183,5 +206,36 @@ describe('noetelia media gc', () => {
     }
     expect(await stateOf(rig, copy.id)).toBe('live');
     expect(await filesOf(rig, copy.id)).toHaveLength(3);
+  });
+});
+
+describe('the purge discloses the configured grace period (MEDIA_GC_GRACE_SECONDS)', () => {
+  it('earliest_unlink_at and gc_grace_seconds follow the server policy, not the default', async () => {
+    const short = await startRig({ policy: withGcGrace(defaultMediaPolicy(), String(DAY)) });
+    try {
+      const copy = await uploadCopy(short);
+      const made = await articleWith(short, [copy.id], 'Short grace');
+      const suite = { me: short.me } as unknown as Suite;
+      const trashed = await trashConfirmed(suite, `/api/v1/articles/${made.id}`, made.revision);
+      expect(trashed.status, trashed.text).toBe(200);
+      const token = trashed.json<{ revision: string }>().revision;
+
+      const impact = (await purgeIt(suite, made.id, token, true)).json<{
+        gc_grace_seconds: number;
+        earliest_unlink_at: string;
+      }>();
+      expect(impact.gc_grace_seconds).toBe(DAY);
+      expect(impact.earliest_unlink_at).toBe(
+        new Date(short.f.harness.now().getTime() + DAY * 1000).toISOString(),
+      );
+      const purged = await purgeIt(suite, made.id, token);
+      expect(purged.status, purged.text).toBe(200);
+      const body = purged.json<{ purged_at: string; earliest_unlink_at: string }>();
+      expect(body.earliest_unlink_at).toBe(
+        new Date(Date.parse(body.purged_at) + DAY * 1000).toISOString(),
+      );
+    } finally {
+      await short.f.harness.close();
+    }
   });
 });
