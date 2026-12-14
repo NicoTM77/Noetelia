@@ -66,12 +66,10 @@ export async function expectNoAxeViolations(page: Page, scope?: string): Promise
     page.context().browser()?.browserType().name() === 'firefox' &&
     /^\/articles\/[^/]+$/.test(new URL(page.url()).pathname)
   ) {
-    test
-      .info()
-      .annotations.push({
-        type: 'axe skipped',
-        description: 'Firefox crashes on the article reader',
-      });
+    test.info().annotations.push({
+      type: 'axe skipped',
+      description: 'Firefox crashes on the article reader',
+    });
     return;
   }
   builder = builder.exclude('.katex');
