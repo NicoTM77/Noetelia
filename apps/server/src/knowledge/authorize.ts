@@ -157,6 +157,8 @@ export const OPERATIONS = {
     precondition: 'if-match',
     idempotency: 'none',
   },
+  // Full-text search (card v0.2-10). The R4 conditional scope joins with the learning filters.
+  'search.query': READ_ANY,
   // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
   'media.upload': {
     scopes: ['knowledge:write', 'knowledge:read'],

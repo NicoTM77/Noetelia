@@ -18,6 +18,7 @@ import {
   type SourceSort,
 } from './read-provenance.ts';
 import { registerRevisionRoutes } from './routes-revisions.ts';
+import { registerSearchRoutes } from './routes-search.ts';
 import { registerTrashRoutes } from './routes-trash.ts';
 import { readSourceCreate, SOURCE_TYPES } from './source-input.ts';
 import {
@@ -450,6 +451,7 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
   registerRevisionRoutes(app, deps);
   registerOrganizationRoutes(app, deps);
   registerTrashRoutes(app, deps);
+  registerSearchRoutes(app, deps);
 }
 
 function sendCreated(
