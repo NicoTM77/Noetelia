@@ -73,7 +73,14 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     if (dialog === null) return;
-    // `close` also fires for Esc; `cancel` is left to the browser, so Esc always closes.
+    // Esc is a request, answered by the parent: the dialog stays open until `open` turns false, so
+    // the native state and the prop never disagree (a late `close` event of a native close could
+    // otherwise reach a dialog that was opened again, and a refusal such as "busy" is honoured).
+    const handleCancel = (event: Event): void => {
+      event.preventDefault();
+      onCloseRef.current();
+    };
+    // Fallback for closes that cannot be cancelled (the browser closes on a repeated Esc).
     const handleClose = (): void => {
       if (closedByParent.current) {
         closedByParent.current = false;
@@ -81,8 +88,10 @@ export function Modal({
       }
       onCloseRef.current();
     };
+    dialog.addEventListener('cancel', handleCancel);
     dialog.addEventListener('close', handleClose);
     return () => {
+      dialog.removeEventListener('cancel', handleCancel);
       dialog.removeEventListener('close', handleClose);
     };
   }, []);

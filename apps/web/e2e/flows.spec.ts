@@ -103,6 +103,7 @@ test.describe('Trash: permanent deletion', () => {
     // the confirmed path
     await page.keyboard.press('Enter');
     await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('3 revisions'); // the impact has loaded: the button acts
     // aria-disabled: an early press is allowed, and explains itself
     await dialog.getByRole('button', { name: 'Delete permanently' }).click({ force: true });
     await expect(dialog.getByText('The text does not match the title yet.')).toBeVisible();
