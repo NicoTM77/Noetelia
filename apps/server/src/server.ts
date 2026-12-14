@@ -14,6 +14,7 @@ import type { BearerResolver } from './knowledge/guard.ts';
 import { createJobQueue, type JobQueue } from './jobs/queue.ts';
 import { createMediaContext, type MediaOverrides } from './media/context.ts';
 import type { MediaPolicy } from './media/policy.ts';
+import { registerMediaRecovery } from './media/recovery.ts';
 import { prepareVolume } from './media/store.ts';
 
 export interface RunningServer {
@@ -38,6 +39,12 @@ export interface StartOptions {
   readonly videoHosts?: readonly string[];
   /** Replaces the media policy and seams (processing runner, hooks, free space) in tests. */
   readonly media?: MediaOverrides & { readonly policy?: MediaPolicy };
+  /**
+   * Registers the media recovery job (docs/MEDIA_STORAGE.md §5.2: at start-up and every 15
+   * minutes). On by default; the integration harness switches it off so that a background run
+   * never interleaves with a test's own deterministic sweeps, and one test turns it on.
+   */
+  readonly mediaRecovery?: boolean;
 }
 
 /**
@@ -69,13 +76,23 @@ export async function startServer(
     // The media volume must be usable before the listener is up (docs/DEPLOYMENT.md §6).
     await prepareVolume(config.media.dir);
     const clock = options.clock ?? (() => new Date());
+    const mediaPolicy = options.media?.policy ?? config.media.policy;
     const mediaContext = createMediaContext({
       db: database.db,
       clock,
       dir: config.media.dir,
-      policy: options.media?.policy ?? config.media.policy,
+      policy: mediaPolicy,
       overrides: options.media ?? {},
     });
+    if (options.mediaRecovery !== false) {
+      await registerMediaRecovery(queue, {
+        db: database.db,
+        root: config.media.dir,
+        policy: mediaPolicy,
+        now: clock,
+        logger,
+      });
+    }
     const authService = new AuthService({ db: database.db, config: config.auth, clock });
     // Keyset cursors are signed with a key derived from the instance ID of the baseline migration.
     const instance = await database.db
@@ -95,6 +112,8 @@ export async function startServer(
         db: database.db,
         clock,
         policy: { videoHosts: options.videoHosts ?? [] },
+        // The purge discloses when the owner's collection may unlink the bytes (§6.3).
+        mediaGraceSeconds: mediaPolicy.collection.graceSeconds,
         cursorKey,
         confirmationKey: createHmac('sha256', 'noetelia:confirmation:v1')
           .update(instance.value)

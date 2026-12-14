@@ -2,7 +2,7 @@ import { sql, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { Db, DatabaseSchema, MediaRenditionRecord } from '../db/database.ts';
-import { removeFile, type MediaFiles } from './store.ts';
+import { removeFile, StorageError, type MediaFiles } from './store.ts';
 import { renditionWidth } from './types.ts';
 
 /**
@@ -218,16 +218,119 @@ export async function claimAbandoned(
   return result.rows.map((row) => claimed(row));
 }
 
-export interface SweepResult {
+/**
+ * The advisory lock that a backup capture holds while it lists and copies the live copies
+ * (MEDIA_STORAGE.md §6.4): the claim phase of a collection takes it for the length of its claim
+ * transaction, so a copy cannot be claimed between the capture's listing and its copying. The
+ * claim takes it shared, so concurrent collections do not exclude one another; the backup
+ * mechanics (a later card) take the same key exclusively, which excludes every claim.
+ */
+export const MEDIA_CAPTURE_LOCK_KEY = 6_377_204_101;
+
+/** Bytes a copy occupies on the volume: the original and every recorded rendition. */
+export function copyBytes(copy: {
+  readonly byteSize: number;
+  readonly renditions: readonly MediaRenditionRecord[];
+}): number {
+  return copy.byteSize + copy.renditions.reduce((sum, entry) => sum + entry.byte_size, 0);
+}
+
+/**
+ * Eligibility for collection (§6.2) as one SQL condition on `media m`, against the database
+ * clock: a `live` copy with no reference row whose unreferenced mark is older than the grace
+ * period, or a `withdrawn` copy withdrawn longer ago than the grace period. A `live` copy with no
+ * unreferenced mark is never eligible, whatever else is true of it.
+ */
+function eligible(graceSeconds: number) {
+  return sql<boolean>`(
+    (m.state = 'live'
+      and m.unreferenced_since is not null
+      and m.unreferenced_since <= clock_timestamp() - make_interval(secs => ${graceSeconds})
+      and not exists (select 1 from media_reference r where r.media_id = m.id))
+    or (m.state = 'withdrawn'
+      and m.withdrawn_at is not null
+      and m.withdrawn_at <= clock_timestamp() - make_interval(secs => ${graceSeconds}))
+  )`;
+}
+
+export interface EligibleTotals {
   readonly count: number;
   readonly bytes: number;
+}
+
+/** The dry run (§6.2): how many copies are eligible and how many bytes they occupy; changes nothing. */
+export async function countEligible(db: Db, graceSeconds: number): Promise<EligibleTotals> {
+  const result = await sql<{ count: string; bytes: string }>`
+    select count(*) as count,
+           coalesce(sum(coalesce(m.byte_size, 0)
+             + coalesce((select sum((r ->> 'byte_size')::bigint)
+                         from jsonb_array_elements(m.renditions) r), 0)), 0) as bytes
+    from media m
+    where ${eligible(graceSeconds)}`.execute(db);
+  const row = result.rows[0];
+  return { count: Number(row?.count ?? 0), bytes: Number(row?.bytes ?? 0) };
+}
+
+export type ClaimOutcome =
+  | { readonly kind: 'claimed'; readonly claims: ClaimedCopy[] }
+  | { readonly kind: 'backup_running' };
+
+/**
+ * The claim phase of a collection (§6.2): moves up to `limit` eligible copies to `retiring`, each
+ * with a fresh token and lease, in one transaction that first takes the capture lock (shared) without
+ * waiting (§6.4). A row that a writer holds locked is skipped, not waited for: the writer is
+ * about to clear the unreferenced mark, so the copy is not eligible when the lock is released, and
+ * the next run sees it. The eligibility condition is part of the same statement, so a copy that
+ * stopped being eligible after the candidates were chosen is never claimed.
+ */
+export async function claimEligible(
+  db: Db,
+  options: { graceSeconds: number; leaseSeconds: number; limit: number },
+): Promise<ClaimOutcome> {
+  return db.transaction().execute(async (trx) => {
+    const lock = await sql<{ locked: boolean }>`
+      select pg_try_advisory_xact_lock_shared(${MEDIA_CAPTURE_LOCK_KEY}) as locked`.execute(trx);
+    if (lock.rows[0]?.locked !== true) return { kind: 'backup_running' } as const;
+    const result = await sql<{
+      id: string;
+      claim_token: string;
+      content_hash: string | null;
+      byte_size: string | null;
+      renditions: MediaRenditionRecord[];
+    }>`
+      with candidates as (
+        select m.id from media m
+        where ${eligible(options.graceSeconds)}
+        order by m.id
+        limit ${options.limit}
+        for update of m skip locked
+      )
+      update media m
+      set state = 'retiring',
+          unreferenced_since = null,
+          claim_token = gen_random_uuid(),
+          claim_expires_at = clock_timestamp() + make_interval(secs => ${options.leaseSeconds})
+      from candidates c
+      where m.id = c.id and ${eligible(options.graceSeconds)}
+      returning m.id, m.claim_token, m.content_hash, m.byte_size, m.renditions`.execute(trx);
+    return { kind: 'claimed', claims: result.rows.map((row) => claimed(row)) } as const;
+  });
+}
+
+export interface SweepResult {
+  /** Claimed copies whose files were removed and whose rows were deleted. */
+  readonly count: number;
+  readonly bytes: number;
+  /** Claimed copies whose files could not all be removed; their claims lapse and are retried. */
+  readonly failed: number;
 }
 
 /**
  * One recovery pass over abandoned uploads: claim, unlink the claimed copies' own files, delete
  * the rows. A run that claimed anything writes one `media.sweep.run` audit entry (§9; counts and
- * bytes only). The scheduling of this pass and the orphan-file sweep belong to the collection card
- * (v0.2-13); this is the step an expired upload meets (§4.3).
+ * bytes only) unless the caller writes the combined entry of a whole recovery run (`audit: false`,
+ * see `recovery.ts`). This is also the step an expired upload meets (§4.3) and the step that
+ * finishes a collection that was interrupted after its claim (§5.1).
  */
 export async function sweepAbandoned(
   db: Db,
@@ -238,6 +341,7 @@ export async function sweepAbandoned(
     renditionWidths: readonly number[];
     now: () => Date;
     limit?: number;
+    audit?: boolean;
   },
 ): Promise<SweepResult> {
   const claims = await claimAbandoned(db, {
@@ -246,16 +350,27 @@ export async function sweepAbandoned(
     limit: options.limit ?? 100,
   });
   let bytes = 0;
+  let failed = 0;
   for (const claim of claims) {
-    bytes += claim.byteSize + claim.renditions.reduce((sum, entry) => sum + entry.byte_size, 0);
-    await unlinkCopyFiles(files, claim, options.renditionWidths);
+    try {
+      await unlinkCopyFiles(files, claim, options.renditionWidths);
+    } catch (error) {
+      // One copy that cannot be removed (a file system error) must not hold back the others in
+      // the batch, or a permanently stuck copy would starve every later one. Its claim lapses and
+      // the next run retries it.
+      if (!(error instanceof StorageError)) throw error;
+      failed += 1;
+      continue;
+    }
+    bytes += copyBytes(claim);
     await deleteClaimed(db, claim.id, claim.claimToken);
   }
-  if (claims.length > 0) {
+  const count = claims.length - failed;
+  if (count > 0 && options.audit !== false) {
     await appendAudit(db, options.now(), {
       action: 'media.sweep.run',
-      metadata: { count: claims.length, bytes },
+      metadata: { count, bytes },
     });
   }
-  return { count: claims.length, bytes };
+  return { count, bytes, failed };
 }

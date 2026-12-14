@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { isAbsolute } from 'node:path';
 
-import { defaultMediaPolicy, withUploadLimits, type MediaPolicy } from './media/policy.ts';
+import {
+  defaultMediaPolicy,
+  withGcGrace,
+  withUploadLimits,
+  type MediaPolicy,
+} from './media/policy.ts';
 
 /** Environment source; `process.env` in production, a plain object in tests. */
 export type Env = Record<string, string | undefined>;
@@ -84,7 +89,8 @@ export function loadMediaConfig(env: Env): MediaConfig {
   if (!isAbsolute(dir) || dir.includes('\0')) {
     throw new Error('Invalid MEDIA_DIR: an absolute path is required');
   }
-  return { dir, policy: withUploadLimits(defaultMediaPolicy(), env['MEDIA_UPLOAD_LIMITS']) };
+  const limited = withUploadLimits(defaultMediaPolicy(), env['MEDIA_UPLOAD_LIMITS']);
+  return { dir, policy: withGcGrace(limited, env['MEDIA_GC_GRACE_SECONDS']) };
 }
 
 const DEFAULT_HOST = '127.0.0.1';
@@ -361,6 +367,19 @@ export function loadCliConfig(env: Env = process.env, readFile?: ReadTextFile): 
     database: loadDatabaseConfig(env, readFile),
     publicOrigin: parsePublicOrigin(env['PUBLIC_ORIGIN']),
   };
+}
+
+/** Settings of `noetelia media …`: the database and the media volume; no public origin needed. */
+export interface MediaCliConfig {
+  readonly database: DatabaseConfig;
+  readonly media: MediaConfig;
+}
+
+export function loadMediaCliConfig(
+  env: Env = process.env,
+  readFile?: ReadTextFile,
+): MediaCliConfig {
+  return { database: loadDatabaseConfig(env, readFile), media: loadMediaConfig(env) };
 }
 
 /** Reads the whole server configuration; invalid or missing required values fail fast. */

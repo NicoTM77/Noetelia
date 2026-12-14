@@ -50,7 +50,30 @@ describe('loadConfig', () => {
     expect(limits['image/jpeg']).toBe(26_214_400);
   });
 
+  it('reads the minimum age of collection, default seven days', () => {
+    expect(loadMediaConfig({}).policy.collection).toEqual({
+      graceSeconds: 604_800,
+      graceMinSeconds: 86_400,
+    });
+    expect(loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '172800' }).policy.collection).toEqual({
+      graceSeconds: 172_800,
+      graceMinSeconds: 86_400,
+    });
+    expect(
+      loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '86400' }).policy.collection.graceSeconds,
+    ).toBe(86_400);
+    expect(loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '' }).policy.collection.graceSeconds).toBe(
+      604_800,
+    );
+  });
+
   it.each([
+    [{ MEDIA_GC_GRACE_SECONDS: '86399' }],
+    [{ MEDIA_GC_GRACE_SECONDS: '0' }],
+    [{ MEDIA_GC_GRACE_SECONDS: '-86400' }],
+    [{ MEDIA_GC_GRACE_SECONDS: '7 days' }],
+    [{ MEDIA_GC_GRACE_SECONDS: '1.5e5' }],
+    [{ MEDIA_GC_GRACE_SECONDS: '315360001' }],
     [{ MEDIA_DIR: 'relative/path' }],
     [{ MEDIA_UPLOAD_LIMITS: 'image/png=0' }],
     [{ MEDIA_UPLOAD_LIMITS: 'image/png=2147483649' }],

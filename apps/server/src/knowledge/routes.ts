@@ -49,7 +49,7 @@ export interface KnowledgeRouteDeps extends KnowledgeGuardDeps, KnowledgeDeps {
   readonly confirmationKey: Buffer;
   /**
    * `gc_grace_seconds` of the media collection, disclosed by the purge (MEDIA_STORAGE.md §6.3);
-   * default 604800 (`spec/openapi/media-policy.json`). The collection itself is card v0.2-13.
+   * default 604800 (`spec/openapi/media-policy.json`); `MEDIA_GC_GRACE_SECONDS` configures it.
    */
   readonly mediaGraceSeconds?: number;
 }
