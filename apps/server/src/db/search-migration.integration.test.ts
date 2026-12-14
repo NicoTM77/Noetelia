@@ -166,6 +166,125 @@ describe('0009_search', () => {
     expect(await count('section', 'running', 'simple')).toBe(0);
   });
 
+  it('extracts the text, the alternative text of images and the titles of audio and video, never math', async () => {
+    await runMigrations(handle.db, logger);
+    const { article } = await seed();
+    const ast = JSON.stringify({
+      type: 'document',
+      dialect_version: '1.0',
+      profile: 'body',
+      children: [
+        {
+          type: 'paragraph',
+          children: [
+            { type: 'text', value: 'Sichtbar' },
+            { type: 'math_inline', tex: 'mathsecret' },
+          ],
+        },
+        { type: 'math_block', tex: 'blocksecret' },
+        {
+          type: 'image',
+          media_id: 'x',
+          alt: 'Bildbeschreibung',
+          decorative: false,
+          caption: [{ type: 'text', value: 'Unterschrift' }],
+          attribution: null,
+          licence: null,
+        },
+        {
+          type: 'image',
+          media_id: 'y',
+          alt: null,
+          decorative: true,
+          caption: [],
+          attribution: null,
+          licence: null,
+        },
+        { type: 'audio', media_id: 'z', title: 'Tonaufnahme', caption: [] },
+        { type: 'code_block', lang: null, value: 'compute_stuff()' },
+      ],
+    });
+    const inserted = await sql<{ id: string }>`
+      insert into section (article_id, position, title, body_source, body_ast, dialect_version, revision, created_at, updated_at)
+      values (${article}, 1, 'Medien', 'x', ${ast}::jsonb, '1.0', 'r1', now(), now()) returning id`.execute(
+      handle.db,
+    );
+    const id = inserted.rows[0]?.id ?? '';
+    const extracted = await sql<{ text: string; code: string }>`
+      select noetelia_ast_text(body_ast) as text, noetelia_ast_code(body_ast) as code
+        from section where id = ${id}`.execute(handle.db);
+    expect(extracted.rows[0]).toEqual({
+      text: 'Sichtbar Unterschrift Bildbeschreibung Tonaufnahme',
+      code: 'compute_stuff()',
+    });
+    const found = async (query: string, config: string): Promise<boolean> =>
+      Number(
+        (
+          await sql<{ n: string }>`select count(*) as n from section
+            where id = ${id} and search_vector @@ websearch_to_tsquery(${config}::regconfig, ${query})`.execute(
+            handle.db,
+          )
+        ).rows[0]?.n,
+      ) === 1;
+    expect(await found('Bildbeschreibung', 'german')).toBe(true);
+    expect(await found('Tonaufnahme', 'german')).toBe(true);
+    expect(await found('compute_stuff', 'simple')).toBe(true);
+    expect(await found('mathsecret', 'simple')).toBe(false);
+    expect(await found('blocksecret', 'simple')).toBe(false);
+  });
+
+  it('indexes a section that moves to another article in the language of the new article', async () => {
+    await runMigrations(handle.db, logger);
+    const { folder, section } = await seed();
+    const english =
+      (
+        await sql<{ id: string }>`
+        insert into article (title, language, home_folder_id, dialect_version, revision, created_at, updated_at)
+        values ('English', 'en', ${folder}, '1.0', 'r1', now(), now()) returning id`.execute(
+          handle.db,
+        )
+      ).rows[0]?.id ?? '';
+    await sql`update section set body_ast = ${textAst('The running dogs')}::jsonb where id = ${section}`.execute(
+      handle.db,
+    );
+    const count = async (): Promise<number> =>
+      Number(
+        (
+          await sql<{ n: string }>`select count(*) as n from section
+            where id = ${section} and search_vector @@ websearch_to_tsquery('english', 'run')`.execute(
+            handle.db,
+          )
+        ).rows[0]?.n,
+      );
+    expect(await count()).toBe(0);
+    await sql`update section set article_id = ${english} where id = ${section}`.execute(handle.db);
+    expect(await count()).toBe(1);
+  });
+
+  it('removes a tag name or alias from the index when its key row goes', async () => {
+    await runMigrations(handle.db, logger);
+    const tag =
+      (
+        await sql<{ id: string }>`insert into tag (name, created_at, updated_at)
+        values ('Chemie', now(), now()) returning id`.execute(handle.db)
+      ).rows[0]?.id ?? '';
+    await sql`insert into tag_key (key, tag_id, kind, display) values ('chemie', ${tag}, 'name', 'Chemie'),
+      ('stoffkunde', ${tag}, 'alias', 'Stoffkunde')`.execute(handle.db);
+    const found = async (query: string): Promise<boolean> =>
+      Number(
+        (
+          await sql<{ n: string }>`select count(*) as n from tag
+            where search_vector @@ websearch_to_tsquery('simple', ${query})`.execute(handle.db)
+        ).rows[0]?.n,
+      ) === 1;
+    expect(await found('Stoffkunde')).toBe(true);
+    await sql`delete from tag_key where key = 'stoffkunde'`.execute(handle.db);
+    expect(await found('Stoffkunde')).toBe(false);
+    expect(await found('Chemie')).toBe(true);
+    await sql`delete from tag_key where tag_id = ${tag}`.execute(handle.db);
+    expect(await found('Chemie')).toBe(false);
+  });
+
   it('computes the vector again only when an indexed column changes', async () => {
     await runMigrations(handle.db, logger);
     const { article, section } = await seed();

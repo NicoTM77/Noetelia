@@ -174,6 +174,38 @@ describe('German and English matching', () => {
     expect((await find(`${m} houses`)).items).toEqual([]);
   });
 
+  it('runs the query in the German and in the English form against the text of each language', async () => {
+    const m = marker();
+    // German: the stem of "Bäume" is the stem of "Baum" (the English and the unstemmed form are not)
+    const wald = await article(`Wald ${m}`, `# Teil\n\nDer ${m} Baum steht.`, { language: 'de' });
+    expect(ids(await find(`${m} Bäume`, { entity_type: 'section' }))).toEqual([
+      wald.sections[0]?.id,
+    ]);
+    // English: the stem of "running" is the stem of "runs" (the German and the unstemmed form are not)
+    const lauf = await article(`Lauf ${m}`, `# Part\n\nHe ${m} runs fast.`);
+    expect(ids(await find(`${m} running`, { entity_type: 'section' }))).toEqual([
+      lauf.sections[0]?.id,
+    ]);
+  });
+
+  it('re-indexes the claims of a section whose language override changes', async () => {
+    const m = marker();
+    const claim = claimId(next());
+    const made = await article(
+      `Override ${m}`,
+      `# Teil\n\n${claimSpan(claim, `Die ${m} Häuser stehen.`)}`,
+    );
+    expect((await find(`${m} Haus`, { entity_type: 'claim' })).items).toEqual([]);
+    const token = await tokenOf(s, `/api/v1/sections/${made.sections[0]?.id}`);
+    const patch = await s.me.patch(
+      `/api/v1/sections/${made.sections[0]?.id}`,
+      { language: 'de', change_class: 'editorial' },
+      ifMatch(token),
+    );
+    expect(patch.status, patch.text).toBe(200);
+    expect(ids(await find(`${m} Haus`, { entity_type: 'claim' }))).toEqual([claim]);
+  });
+
   it('indexes every text in its own language: article language, overridden per section', async () => {
     const m = marker();
     const made = await article(
@@ -259,6 +291,27 @@ describe('German and English matching', () => {
     expect(await byField(`${m}note`, 'source')).toEqual([[source.id, 'source']]);
     expect(await byField(`Source of ${m}`, 'source')).toEqual([[source.id, 'title']]);
     expect(await byField(`tag-${m}`, 'tag')).toEqual([[tag.id, 'title']]);
+  });
+
+  it('names the first field that satisfies the whole query, else the first that has a term', async () => {
+    const m = marker();
+    const made = await article(
+      `Title ${m}a`,
+      `Both ${m}a and ${m}b here.\n\n# Part\n\nNothing`,
+      {},
+    );
+    const whole = (await find(`${m}a ${m}b`, { entity_type: 'article' })).items[0];
+    // the title has only one of the two terms, the TL;DR has both
+    expect(whole).toMatchObject({ id: made.id, matched_field: 'tldr' });
+    const snippet = whole?.snippet;
+    expect(snippet?.highlights.map((range) => snippet.text.slice(range.start, range.end))).toEqual([
+      `${m}a`,
+      `${m}b`,
+    ]);
+    // no single field has both terms (title: a, description: b): the first field with a term
+    const split = await article(`Split ${m}c`, `# Part\n\nNothing`, { description: `Only ${m}d` });
+    const part = (await find(`${m}c ${m}d`, { entity_type: 'article' })).items[0];
+    expect(part).toMatchObject({ id: split.id, matched_field: 'title' });
   });
 
   it('describes a hit: containing article and section, breadcrumb path, tags and a snippet', async () => {
@@ -618,6 +671,28 @@ describe('ranking and pagination', () => {
     expect(order.indexOf(tldr.id)).toBeLessThan(order.indexOf(body.sections[0]?.id ?? ''));
   });
 
+  it('weighs the title above the summary above the body of a section (texts of equal length)', async () => {
+    const m = marker();
+    const made = await article(`Weights ${marker()}`, '# Seed\n\nseed');
+    const fillers = (): string => [marker('fl'), marker('fl'), marker('fl')].join(' ');
+    const section = async (place: 'title' | 'summary' | 'body'): Promise<string> => {
+      const field = (name: string): string =>
+        name === place ? `${m} ${fillers()}` : `${fillers()} ${marker('fl')}`;
+      const response = await s.me.post(`/api/v1/articles/${made.id}/sections`, {
+        title: field('title'),
+        summary_source: field('summary'),
+        body_source: field('body'),
+        change_class: 'editorial',
+      });
+      expect(response.status, response.text).toBe(201);
+      return response.json<{ id: string }>().id;
+    };
+    const inBody = await section('body');
+    const inTitle = await section('title');
+    const inSummary = await section('summary');
+    expect(ids(await find(m, { entity_type: 'section' }))).toEqual([inTitle, inSummary, inBody]);
+  });
+
   it('pages without skipping or repeating, in a stable order, and ends with a null cursor', async () => {
     const m = marker();
     const made: string[] = [];
@@ -669,6 +744,26 @@ describe('ranking and pagination', () => {
     expect(walked).toEqual(ids(single));
   });
 
+  it('gives a later page that has run empty no suggestions', async () => {
+    const m = marker();
+    const first = await article(`Later ${m} one`, `# Part\n\n${m}`);
+    const second = await article(`Later ${m} two`, `# Part\n\n${m}`);
+    const page = await find(m, { entity_type: 'article', limit: 1 });
+    const seen = ids(page)[0];
+    expect(page.next_cursor).not.toBeNull();
+    // the hit that the next page would show goes to the trash in between
+    const gone = seen === first.id ? second : first;
+    expect((await trashConfirmed(s, `/api/v1/articles/${gone.id}`, gone.revision)).status).toBe(
+      200,
+    );
+    const later = await find(m, {
+      entity_type: 'article',
+      limit: 1,
+      cursor: page.next_cursor ?? '',
+    });
+    expect(later).toEqual({ items: [], next_cursor: null });
+  });
+
   it('binds a cursor to the query, the filters and the principal', async () => {
     const m = marker();
     for (let index = 0; index < 3; index += 1)
@@ -718,6 +813,12 @@ describe('ranking and pagination', () => {
       id: tag.id,
       title: `Chlorophyll ${m}`,
     });
+    // a trashed tag is not suggested any more
+    const tagToken = await tokenOf(s, `/api/v1/tags/${tag.id}`);
+    expect((await trashConfirmed(s, `/api/v1/tags/${tag.id}`, tagToken)).status).toBe(200);
+    expect((await find(`Chlorofyll ${m}`)).suggestions ?? []).not.toContainEqual(
+      expect.objectContaining({ id: tag.id }),
+    );
     // no suggestions with hits, and none on a later page
     expect((await find(`Photosynthesis ${m}`)).suggestions).toBeUndefined();
     expect((await find(`zzzz${marker()}`)).suggestions).toEqual([]);
@@ -786,6 +887,16 @@ describe('the index follows every write', () => {
     expect(byName).toMatchObject({ id: tag.id, matched_field: 'title' });
     const byAlias = (await find(`Alias${m}`, { entity_type: 'tag' })).items[0];
     expect(byAlias).toMatchObject({ id: tag.id, matched_field: 'alias', title: `Fresh${m}` });
+
+    // removing the alias removes it from the index
+    const second = await s.me.patch(
+      `/api/v1/tags/${tag.id}`,
+      { aliases: [] },
+      ifMatch(renamed.json<{ revision: string }>().revision),
+    );
+    expect(second.status, second.text).toBe(200);
+    expect((await find(`Alias${m}`, { entity_type: 'tag' })).items).toEqual([]);
+    expect(ids(await find(`Fresh${m}`, { entity_type: 'tag' }))).toEqual([tag.id]);
 
     const source = await createSourceVia(s.me, { title: `Alpha ${m}` });
     const edit = await s.me.patch(
