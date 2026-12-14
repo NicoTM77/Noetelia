@@ -86,13 +86,13 @@ function send(reply: FastifyReply, outcome: WriteOutcome): FastifyReply {
 }
 
 /** The request members every conditional write shares (§8.6 steps 6 and 7). */
-interface Conditional {
+export interface Conditional {
   readonly expected: string;
   readonly token: string | undefined;
   readonly dryRun: boolean;
 }
 
-function readConditional(request: FastifyRequest, issues: Issues): Conditional | undefined {
+export function readConditional(request: FastifyRequest, issues: Issues): Conditional | undefined {
   requireIfMatchHeader(request);
   const expected = parseIfMatch(request.headers['if-match'], issues.items);
   const token = parseConfirmationHeader(request.headers['x-confirmation-token'], issues.items);
@@ -101,7 +101,7 @@ function readConditional(request: FastifyRequest, issues: Issues): Conditional |
   return expected === undefined ? undefined : { expected, token, dryRun: query.dry_run === true };
 }
 
-function pathId(value: string, name: string, items: ValidationItem[]): string | undefined {
+export function pathId(value: string, name: string, items: ValidationItem[]): string | undefined {
   try {
     return parseUuidParam(value, name);
   } catch (error) {

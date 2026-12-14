@@ -18,6 +18,7 @@ import {
   type SourceSort,
 } from './read-provenance.ts';
 import { registerRevisionRoutes } from './routes-revisions.ts';
+import { registerTrashRoutes } from './routes-trash.ts';
 import { readSourceCreate, SOURCE_TYPES } from './source-input.ts';
 import {
   createArticle,
@@ -45,6 +46,11 @@ export interface KnowledgeRouteDeps extends KnowledgeGuardDeps, KnowledgeDeps {
   readonly cursorKey: Buffer;
   /** Key that signs the confirmation tokens of dry runs (§14.3). */
   readonly confirmationKey: Buffer;
+  /**
+   * `gc_grace_seconds` of the media collection, disclosed by the purge (MEDIA_STORAGE.md §6.3);
+   * default 604800 (`spec/openapi/media-policy.json`). The collection itself is card v0.2-13.
+   */
+  readonly mediaGraceSeconds?: number;
 }
 
 const quote = (token: string): string => `"${token}"`;
@@ -443,6 +449,7 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
 
   registerRevisionRoutes(app, deps);
   registerOrganizationRoutes(app, deps);
+  registerTrashRoutes(app, deps);
 }
 
 function sendCreated(

@@ -64,6 +64,17 @@ const ORGANIZE_CHANGE: Operation = {
   idempotency: 'none',
 };
 
+/**
+ * Soft delete to the trash: `knowledge:delete` (R5), session only because every delete carries the
+ * dry-run/confirmation safeguard (R7, D-055) whose wire form exists for the session.
+ */
+const DELETE_TO_TRASH: Operation = {
+  scopes: ['knowledge:delete', 'knowledge:read'],
+  principals: ['session'],
+  precondition: 'if-match',
+  idempotency: 'none',
+};
+
 export const OPERATIONS = {
   'article.list': READ_ANY,
   'article.get': READ_ANY,
@@ -120,6 +131,32 @@ export const OPERATIONS = {
   'relationship.list': READ_ANY,
   'relationship.get': READ_ANY,
   'relationship.create': ORGANIZE_NEW,
+  // Trash, restore and purge (card v0.2-9). Restore is reversible and has an MCP tool, so agents
+  // keep it (R5, R7); purge is the interactive owner only (D-053, D-076).
+  'article.delete': DELETE_TO_TRASH,
+  'section.delete': DELETE_TO_TRASH,
+  'source.delete': DELETE_TO_TRASH,
+  'folder.delete': DELETE_TO_TRASH,
+  'tag.delete': DELETE_TO_TRASH,
+  'relationship.delete': DELETE_TO_TRASH,
+  'trash.list': {
+    scopes: ['knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'none',
+  },
+  'trash.restore': {
+    scopes: ['knowledge:delete', 'knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'if-match',
+    idempotency: 'none',
+  },
+  'trash.purge': {
+    scopes: ['admin'],
+    principals: ['session'],
+    precondition: 'if-match',
+    idempotency: 'none',
+  },
   // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
   'media.upload': {
     scopes: ['knowledge:write', 'knowledge:read'],

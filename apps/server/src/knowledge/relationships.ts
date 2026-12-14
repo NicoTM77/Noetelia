@@ -60,7 +60,7 @@ export function isAcyclicEdge(
 
 // ------------------------------------------------------------------------------- reading
 
-interface EntityLink {
+export interface EntityLink {
   entity_type: RelationshipEndType;
   id: string;
   title?: string;
@@ -73,7 +73,7 @@ function clip(text: string): string {
 }
 
 /** Title and state of the ends of relationships (`EntityLink`): live, trashed or unavailable. */
-async function entityLinks(
+export async function entityLinks(
   db: Db | Trx,
   ends: readonly RelationshipEnd[],
 ): Promise<Map<string, EntityLink>> {
@@ -315,7 +315,7 @@ export interface RelationshipCreate {
 }
 
 /** The article that owns an end (the end itself for an article); `undefined` when it is unknown. */
-async function owningArticle(trx: Trx, end: RelationshipEnd): Promise<string | undefined> {
+export async function owningArticle(trx: Trx, end: RelationshipEnd): Promise<string | undefined> {
   switch (end.entityType) {
     case 'article':
       return end.id;
@@ -348,7 +348,7 @@ async function owningArticle(trx: Trx, end: RelationshipEnd): Promise<string | u
  * order keeps the two writers deadlock-free; trashing the owning article (card v0.2-9) is
  * ordered the same way. An end that moves to another article meanwhile is locked again.
  */
-async function lockOwners(trx: Trx, ends: readonly RelationshipEnd[]): Promise<void> {
+export async function lockOwners(trx: Trx, ends: readonly RelationshipEnd[]): Promise<void> {
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const owners = await Promise.all(ends.map((end) => owningArticle(trx, end)));
     const ids = [...new Set(owners.filter((id): id is string => id !== undefined))].sort();
@@ -372,7 +372,7 @@ async function lockOwners(trx: Trx, ends: readonly RelationshipEnd[]): Promise<v
  * a claim of a live section of a live article). The owning articles are locked first
  * (`lockOwners`).
  */
-async function liveEnd(trx: Trx, end: RelationshipEnd): Promise<boolean> {
+export async function liveEnd(trx: Trx, end: RelationshipEnd): Promise<boolean> {
   switch (end.entityType) {
     case 'article':
       return (
@@ -433,7 +433,7 @@ async function liveCitation(trx: Trx, id: string): Promise<boolean> {
  * (set semantics), so a dense graph cannot make the search blow up; the path is read back from the
  * recorded predecessors.
  */
-async function pathBetween(
+export async function pathBetween(
   trx: Trx,
   type: RelationshipType,
   from: string,

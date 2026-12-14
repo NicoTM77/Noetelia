@@ -24,10 +24,16 @@ const SIGNATURE_LENGTH = 43; // base64url of 32 bytes
 
 export type InvalidReason = 'expired' | 'void' | 'mismatch';
 
-/** What a dry run reports of a claim removal (§14.3 "Claim removal"). */
+/**
+ * What a dry run reports of what depends on the entity it would remove: for a claim removal
+ * (§14.3 "Claim removal") entity type `claim` and kind `citation` or `relationship`; for a delete
+ * the entity type is the kind of entity that has the dependents and `kind` is an open set
+ * (`DependentSummary` of `v1.yaml`: `citation`, `relationship`, `child_section`, ...).
+ */
 export interface DependentSummary {
-  readonly entity_type: 'claim';
-  readonly kind: 'citation' | 'relationship';
+  readonly entity_type:
+    'article' | 'section' | 'claim' | 'source' | 'folder' | 'tag' | 'relationship';
+  readonly kind: string;
   readonly count: number;
 }
 
@@ -192,10 +198,40 @@ export class WriteGate {
     removal: ClaimRemoval | undefined,
     warnings: readonly Warning[],
   ): DryRunResult | undefined {
-    const state = digestOf({
-      claim_ids: removal?.claimIds ?? [],
-      dependents: removal?.dependents ?? [],
-    });
+    return this.finish(
+      digestOf({
+        claim_ids: removal?.claimIds ?? [],
+        dependents: removal?.dependents ?? [],
+      }),
+      removal?.dependents ?? [],
+      superseded || (removal?.claimIds.length ?? 0) > 0,
+      warnings,
+    );
+  }
+
+  /**
+   * The same for a delete: the token binds the dependents the dry run showed (`void` when they
+   * changed without changing the target's revision); the dry run says whether they need the
+   * token.
+   */
+  settleDelete(
+    dependents: readonly DependentSummary[],
+    confirmationRequired: boolean,
+  ): DryRunResult | undefined {
+    return this.finish(
+      digestOf({ claim_ids: [], dependents }),
+      dependents,
+      confirmationRequired,
+      [],
+    );
+  }
+
+  private finish(
+    state: string,
+    dependents: readonly DependentSummary[],
+    confirmationRequired: boolean,
+    warnings: readonly Warning[],
+  ): DryRunResult | undefined {
     const { now, key } = this.options;
     if (!this.options.dryRun) {
       if (this.presentedState !== undefined && this.presentedState !== state) {
@@ -211,9 +247,9 @@ export class WriteGate {
       dry_run: true,
       valid: true,
       warnings,
-      dependents: removal?.dependents ?? [],
+      dependents,
       affected_objectives: [],
-      confirmation_required: superseded || (removal?.claimIds.length ?? 0) > 0,
+      confirmation_required: confirmationRequired,
       confirmation_token: `${payload}${sign(key, payload)}`,
       expires_at: new Date(expires).toISOString(),
     };

@@ -315,6 +315,7 @@ async function insertSectionRevision(
   // The derived claim, citation and citation-source rows follow the new body (provenance-1.md §1).
   if (provenance.record) {
     await recordProvenanceBatch(trx, ctx.now, [{ sectionId, ast: state.body.ast }], {
+      principalId: ctx.principalId,
       confirmClaimRemoval: provenance.confirmClaimRemoval,
       ...(provenance.onRemoval === undefined ? {} : { onRemoval: provenance.onRemoval }),
     });
@@ -398,11 +399,15 @@ export async function unusableFolderItems(
   crossListing: readonly string[],
 ): Promise<ValidationItem[]> {
   const wanted = [...new Set([home, ...crossListing])];
+  // Shared lock: a folder cannot be trashed between this check and the article that is homed in
+  // or listed under it (`folder.delete` takes the row `FOR UPDATE` and then counts its articles).
   const rows = await trx
     .selectFrom('folder')
     .select('id')
     .where('id', 'in', wanted)
     .where('trashed_at', 'is', null)
+    .orderBy('id')
+    .forShare()
     .execute();
   const usable = new Set(rows.map((row) => row.id));
   const items: ValidationItem[] = [];
@@ -573,7 +578,7 @@ export async function saveNewArticle(
   return { article, sectionRevisions };
 }
 
-interface LockedArticle {
+export interface LockedArticle {
   readonly id: string;
   readonly title: string;
   readonly description: string;
@@ -585,7 +590,10 @@ interface LockedArticle {
 }
 
 /** Locks live articles in ID order (a move between two articles takes both) and loads them. */
-async function lockArticles(trx: Trx, ids: readonly string[]): Promise<Map<string, LockedArticle>> {
+export async function lockArticles(
+  trx: Trx,
+  ids: readonly string[],
+): Promise<Map<string, LockedArticle>> {
   const wanted = [...new Set(ids)].sort();
   const rows = await trx
     .selectFrom('article')
@@ -629,7 +637,11 @@ async function articleStateOf(trx: Trx, article: LockedArticle): Promise<Article
 }
 
 /** Sibling IDs under one parent in order (live sections only). */
-async function siblingIds(trx: Trx, articleId: string, parentId: string | null): Promise<string[]> {
+export async function siblingIds(
+  trx: Trx,
+  articleId: string,
+  parentId: string | null,
+): Promise<string[]> {
   const rows = await trx
     .selectFrom('section')
     .select('id')
@@ -643,7 +655,7 @@ async function siblingIds(trx: Trx, articleId: string, parentId: string | null):
 }
 
 /** Rewrites the dense positions of a sibling list; only rows whose position changes are touched. */
-async function renumber(trx: Trx, ordered: readonly string[]): Promise<void> {
+export async function renumber(trx: Trx, ordered: readonly string[]): Promise<void> {
   for (const [position, id] of ordered.entries()) {
     await trx
       .updateTable('section')
@@ -654,7 +666,7 @@ async function renumber(trx: Trx, ordered: readonly string[]): Promise<void> {
   }
 }
 
-async function depthOf(trx: Trx, sectionId: string): Promise<number> {
+export async function depthOf(trx: Trx, sectionId: string): Promise<number> {
   const rows = await sql<{ depth: number }>`
     with recursive chain (id, parent_section_id, depth) as (
       select id, parent_section_id, 1 from section where id = ${sectionId}
@@ -795,6 +807,29 @@ export async function saveNewSection(
   return { sectionId: input.id, revisionId, affected: [change] };
 }
 
+/**
+ * Writes the article revision of a change to the set of live sections of an article that no
+ * section edit caused: a section went to the trash or came back (card v0.2-9; §14.3 "Article
+ * revisions"). The manifest changed, so the token of the article does; the section rows
+ * themselves were written by the caller, who holds the article `FOR UPDATE` (`lockArticles`).
+ */
+export async function recordSectionSetChange(
+  trx: Trx,
+  ctx: WriteContext,
+  articleId: string,
+): Promise<ArticleRevisionChange> {
+  const article = (await lockArticles(trx, [articleId])).get(articleId);
+  if (article === undefined) throw new ApiError('not_found');
+  return writeArticleRevision(
+    trx,
+    ctx,
+    await articleStateOf(trx, article),
+    { changeClass: 'editorial', reason: null },
+    ['sections'],
+    article.revision,
+  );
+}
+
 export interface SectionChange {
   readonly title?: string;
   readonly summary?: PreparedText | null;
@@ -886,16 +921,19 @@ export async function saveSectionChange(
     return { sectionId, revisionId: locked.revision, affected: [], unchanged: true };
   }
 
-  // Subtree of the section (itself first): the unit that moves and the cycle guard.
-  const subtree = await sql<{ id: string; depth: number }>`
-    with recursive subtree (id, depth) as (
-      select id, 1 from section where id = ${sectionId}
+  // Subtree of the section (itself first): the unit that moves and the cycle guard. Subsections in
+  // the trash belong to it: they keep their parent, so they move with it (never left behind in
+  // another article) and count towards its height (a later restore can never exceed the depth cap).
+  const subtree = await sql<{ id: string; depth: number; trashed: boolean }>`
+    with recursive subtree (id, depth, trashed) as (
+      select id, 1, trashed_at is not null from section where id = ${sectionId}
       union all
-      select s.id, subtree.depth + 1 from section s join subtree on s.parent_section_id = subtree.id
-       where s.trashed_at is null
+      select s.id, subtree.depth + 1, s.trashed_at is not null
+        from section s join subtree on s.parent_section_id = subtree.id
     )
-    select id, depth::int as depth from subtree order by depth, id`.execute(trx);
+    select id, depth::int as depth, trashed from subtree order by depth, id`.execute(trx);
   const subtreeIds = subtree.rows.map((row) => row.id);
+  const liveSubtreeSize = subtree.rows.filter((row) => !row.trashed).length;
   const height = Math.max(...subtree.rows.map((row) => row.depth));
 
   if (moving && parentId !== null) {
@@ -940,7 +978,7 @@ export async function saveSectionChange(
       .where('article_id', '=', targetArticleId)
       .where('trashed_at', 'is', null)
       .executeTakeFirst();
-    if (Number(count?.count ?? 0) + subtreeIds.length > MAX_SECTIONS_PER_ARTICLE) {
+    if (Number(count?.count ?? 0) + liveSubtreeSize > MAX_SECTIONS_PER_ARTICLE) {
       throw domainRule(
         'state_conflict',
         '',
@@ -1390,6 +1428,7 @@ export async function saveArticleChange(
   }
 
   await recordProvenanceBatch(trx, ctx.now, rewritten, {
+    principalId: ctx.principalId,
     confirmClaimRemoval: change.confirmClaimRemoval === true,
     ...(change.onRemoval === undefined ? {} : { onRemoval: change.onRemoval }),
   });
