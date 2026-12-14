@@ -16,7 +16,8 @@ pnpm --filter @noetelia/web run test:browsers   # Playwright: chromium, firefox,
 node scripts/ui-tokens.js check             # design tokens: generated CSS current, 192 contrast pairings
 ```
 
-`test:browsers` builds the application and serves it with `e2e/server.ts`, which applies the
+`test:browsers` builds the application and serves it with the production wiring of `apps/server`
+(`scripts/web-e2e-server.ts`, no database), which applies the
 production header profile of `packages/browser-security` (fresh nonce per document, `assetHeaders`,
 the nonce-less `/theme-init.js`). The API is answered in the browser by `e2e/api.ts` (`page.route`),
 so each state (412, upload timeout, missing media, purge) is provoked deterministically.
@@ -30,13 +31,35 @@ so each state (412, upload timeout, missing media, purge) is provoked determinis
 - **Writes:** every write sends `If-Match`; a 412 is shown once with its choices and is never
   retried by the code. Nothing retries automatically (`retry: false`).
 - **Copy:** all user-facing text is in `src/lib/strings.ts` (English, sentence case, no blame).
-- **Router:** `src/app/nav.tsx` is a small History-API router. `@tanstack/react-router` (named in
-  D-041) pulls in `isbot` (Unlicense), which is not on the D-007 allow-list, so it is not used;
-  the owner can approve an exception and the swap is local to `src/app/`.
+- **Session:** a `401` with nothing to lose goes to the server's sign-in page. While editor text or
+  uploaded files are unsaved the page stays: the shell shows "Your session ended. Sign in again."
+  with a sign-in link that opens in a new tab, and returning to the tab confirms the session and
+  takes a fresh CSRF token (`src/lib/session.ts`, `src/app/SessionNotice.tsx`).
+- **Uploads:** the body transfer is bound by inactivity (60 s without upload progress; every
+  progress event resets it) and the attempt by 1260 s, above the server's 1200 s request deadline,
+  so the server's `408 upload_timeout` decides. A healthy slow upload is never cut off
+  (`src/lib/upload.test.ts`).
+
+## Deviations from D-041 (owner decision points)
+
+D-041 (Approved) names TanStack Router, React Aria Components and Tailwind CSS. This card delivers
+none of the three. AGENTS.md requires an owner decision for a deviation from an approved decision;
+none has been made, so each point below is open and is repeated in the pull request.
+
+| D-041 names           | Delivered                                                                                                                                                                                                                                                                      | Why                                                                                                                                                                                                                                                                      | Options                                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| TanStack Router       | A small History-API router, `src/app/nav.tsx` (blockers for unsaved work, scroll and focus handling)                                                                                                                                                                           | `@tanstack/react-router` depends on `isbot`, licensed Unlicense, which is not on the D-007 allow-list                                                                                                                                                                    | (a) approve a D-007 exception for `isbot` and swap the router (local to `src/app/`); (b) amend D-041 to the History-API router |
+| React Aria Components | Native elements and small components: `<dialog>` in `src/components/Modal.tsx`, `<progress>` in the upload dialog, radio inputs in `src/components/Appearance.tsx`, tabs in the editor. Keyboard, focus and screen-reader behaviour is covered by the Playwright and axe tests | No licence blocker was found (Apache-2.0). The implementer chose native elements and fewer moving parts. The bundle was **not** measured with React Aria; the initial JavaScript is 109.6 KB gzip against the D-078 budget of 250 KB, so size is not a reason against it | (a) amend D-041 to native elements; (b) a follow-up card that adopts React Aria Components where it improves a widget          |
+| Tailwind CSS          | Hand-written CSS (`src/styles/app.css`, 1.8k lines) over the generated design tokens (`src/styles/tokens.css`, `docs/design/knowledge-ui/tokens.json`), 192 contrast pairings checked by `scripts/ui-tokens.js`                                                                | The tokens are the single source of the Light/Dark/System themes and of the contrast gate; utilities would duplicate them. No licence blocker (MIT). Not measured against Tailwind                                                                                       | (a) amend D-041; (b) a follow-up card that adopts Tailwind over the same tokens                                                |
+
+Because Tailwind is not used, the Tailwind floor note of `docs/SECURITY.md` §4.3.6 is replaced by a
+statement of the CSS features that the UI uses; no browser floor is claimed.
 
 ## Serving
 
-`apps/server` does not serve this build yet. When it does, it must use
-`documentHeaders({ styleNonce, videoFrameOrigins, publicOrigin })` with `assertPublicOrigin`, so
-that a missing or malformed `PUBLIC_ORIGIN` stops the process (`e2e/server.ts` is the reference
-wiring, `e2e/policy.spec.ts` the test).
+`apps/server` serves this build (`apps/server/src/web/app.ts`, `registerWebApp`) from `/app/web` in
+the image, or from `WEB_DIR`, with `documentHeaders` of `@noetelia/browser-security` and a fresh
+nonce per document. The process refuses to start without a valid `PUBLIC_ORIGIN` and refuses a
+video provider host equal to its own (`docs/SECURITY.md` §4.3.7, `docs/DEPLOYMENT.md` §4).
+`test:browsers` builds the packages and the UI and starts `apps/server/scripts/web-e2e-server.ts`
+(the same wiring, no database) so that every browser test runs under the production profile.
