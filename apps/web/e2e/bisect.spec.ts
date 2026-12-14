@@ -13,6 +13,13 @@ const removeAll = (selector: string) => (page: Page) =>
     });
   }, selector);
 
+const removeAttr = (selector: string) => (page: Page) =>
+  page.evaluate((s) => {
+    document.querySelectorAll(s).forEach((element) => {
+      element.removeAttribute('tabindex');
+    });
+  }, selector);
+
 test('bisect axe on firefox', async ({ browser, browserName }) => {
   test.skip(browserName !== 'firefox', 'firefox only');
   const outcome: string[] = [];
@@ -37,19 +44,29 @@ test('bisect axe on firefox', async ({ browser, browserName }) => {
     }
     await context.close();
   };
-  const none = (): Promise<void> => Promise.resolve();
   const ts = (b: AxeBuilder): AxeBuilder => b.options({ runOnly: ['target-size'] });
-  await run('ts-plain', none, ts);
-  await run('ts-no-header', removeAll('header'), ts);
-  await run('ts-no-nav', removeAll('nav'), ts);
-  await run('ts-no-aside', removeAll('aside'), ts);
-  await run('ts-no-main-links', removeAll('main a'), ts);
-  await run('ts-no-sup', removeAll('sup'), ts);
-  await run('ts-no-buttons', removeAll('button'), ts);
-  await run('ts-no-details', removeAll('details'), ts);
-  await run('ts-no-links-at-all', removeAll('a'), ts);
-  await run('ts-no-inputs', removeAll('input, select, textarea, summary, [tabindex]'), ts);
-  await run('ts-no-main', removeAll('main'), ts);
-  await run('ts-body-only-header', removeAll('main, footer'), ts);
+  const info = (selector: string) => async (page: Page) => {
+    outcome.push(
+      `   [${selector}] ${await page.evaluate(
+        (s) =>
+          [...document.querySelectorAll(s)]
+            .slice(0, 12)
+            .map(
+              (e) =>
+                `${e.tagName.toLowerCase()}${e.className === '' ? '' : `.${String(e.className).split(' ')[0] ?? ''}`}`,
+            )
+            .join(','),
+        selector,
+      )}`,
+    );
+  };
+  await run('ts-list', info('[tabindex]'), ts);
+  await run('ts-no-main-tabindex', removeAttr('main[tabindex]'), ts);
+  await run('ts-no-h1-tabindex', removeAttr('h1[tabindex]'), ts);
+  await run('ts-no-tabindex-0', removeAttr('[tabindex="0"]'), ts);
+  await run('ts-no-tabindex-any', removeAttr('[tabindex]'), ts);
+  await run('ts-no-select-input', removeAll('input, select, textarea'), ts);
+  await run('ts-no-summary', removeAll('summary'), ts);
+  await run('ts-no-pre', removeAll('pre'), ts);
   expect(outcome.join('\n')).toBe('PRINT');
 });
