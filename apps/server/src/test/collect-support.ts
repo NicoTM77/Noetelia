@@ -9,7 +9,13 @@ import { sweepAbandoned } from '../media/lifecycle.ts';
 import { defaultMediaPolicy, type MediaPolicy } from '../media/policy.ts';
 import { mediaFiles } from '../media/store.ts';
 import { png } from './media-fixtures.ts';
-import { type Descriptor, type Fixture, fixture, type FixtureOptions, listFiles } from './media-support.ts';
+import {
+  type Descriptor,
+  type Fixture,
+  fixture,
+  type FixtureOptions,
+  listFiles,
+} from './media-support.ts';
 import { asOwner, insertFolder } from './knowledge-support.ts';
 
 /**
@@ -89,10 +95,7 @@ export async function expireLease(rig: Rig, id: string): Promise<void> {
     where id = ${id} and state = 'retiring'`.execute(dbOf(rig));
 }
 
-export const collectNow = (
-  rig: Rig,
-  extra: Partial<CollectOptions> = {},
-): Promise<CollectResult> =>
+export const collectNow = (rig: Rig, extra: Partial<CollectOptions> = {}): Promise<CollectResult> =>
   collectMedia(dbOf(rig), mediaFiles(rig.f.harness.mediaDir), {
     graceSeconds: rig.policy.collection.graceSeconds,
     leaseSeconds: rig.policy.timings.claimLeaseSeconds,
@@ -211,7 +214,9 @@ export async function soundnessProblems(rig: Rig): Promise<string[]> {
     }
     for (const entry of row.renditions) {
       const width = Number(entry.rendition.replace(/^w/u, ''));
-      if ((await sizeOf(files.objectRendition(row.id, row.content_hash, width))) !== entry.byte_size) {
+      if (
+        (await sizeOf(files.objectRendition(row.id, row.content_hash, width))) !== entry.byte_size
+      ) {
         problems.push(`${row.id}: live record without its rendition ${entry.rendition}`);
       }
     }
@@ -232,7 +237,9 @@ export async function leaks(rig: Rig): Promise<string[]> {
     rows.filter((row) => row.state === 'live' || row.state === 'withdrawn').map((row) => row.id),
   );
   for (const name of await listFiles(rig.f.harness.mediaDir)) {
-    const id = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/u.exec(name)?.[0];
+    const id = /[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/u.exec(
+      name,
+    )?.[0];
     if (id === undefined || !owned.has(id)) found.push(`leaked file ${name}`);
   }
   return found;

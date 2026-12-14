@@ -229,17 +229,14 @@ export async function listDirectory(path: string): Promise<string[]> {
 
 const ID_SOURCE = ID.source.slice(1, -1);
 const INCOMING_NAME = new RegExp(`^(${ID_SOURCE})\\.(?:part|out|r[1-9][0-9]{0,4})$`, 'u');
-const OBJECT_NAME = new RegExp(
-  `^([0-9a-f]{64})-(${ID_SOURCE})(?:\\.r[1-9][0-9]{0,4})?$`,
-  'u',
-);
+const OBJECT_NAME = new RegExp(`^([0-9a-f]{64})-(${ID_SOURCE})(?:\\.r[1-9][0-9]{0,4})?$`, 'u');
 
 /**
  * The copy ID named by a file of the volume, or `undefined` for a name that does not follow the
  * naming pattern of §3.1 (`directory` is `incoming`, or the `objects/` sub-directory). Only a
  * name that matches is ever considered for removal by the orphan-file sweep.
  */
-export function copyIdOfFile(directory: 'incoming' | string, name: string): string | undefined {
+export function copyIdOfFile(directory: string, name: string): string | undefined {
   if (directory === 'incoming') return INCOMING_NAME.exec(name)?.[1];
   const match = OBJECT_NAME.exec(name);
   if (match === null || match[1]?.slice(0, 2) !== directory) return undefined;

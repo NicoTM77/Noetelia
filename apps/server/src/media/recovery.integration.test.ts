@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-explicit-any -- rows and responses are read untyped */
+/* eslint-disable @typescript-eslint/no-explicit-any -- rows and responses are read untyped */
 import { mkdir, symlink, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -21,7 +21,13 @@ import {
 } from '../test/collect-support.ts';
 import { png } from '../test/media-fixtures.ts';
 import { auditActions, listFiles, nothingLeft } from '../test/media-support.ts';
-import { MEDIA_RECOVERY_CRON, MEDIA_RECOVERY_QUEUE, runMediaRecovery, sweepOrphanFiles, type OrphanHooks } from './recovery.ts';
+import {
+  MEDIA_RECOVERY_CRON,
+  MEDIA_RECOVERY_QUEUE,
+  runMediaRecovery,
+  sweepOrphanFiles,
+  type OrphanHooks,
+} from './recovery.ts';
 import { mediaFiles } from './store.ts';
 import type { UploadHooks } from './upload.ts';
 
@@ -318,6 +324,16 @@ describe('a recovery run', () => {
     expect(await leaks(rig)).toEqual([]);
   });
 
+  it('audits a run that removed only rowless files, with their count and bytes', async () => {
+    const orphan = await mintId();
+    await age(await writeFilesOf(orphan));
+    const before = (await auditActions(rig.f, 'media.sweep.run')).length;
+    expect(await run()).toEqual({ claimed: 0, failed: 0, orphanFiles: 5, bytes: 25 });
+    const audits = await auditActions(rig.f, 'media.sweep.run');
+    expect(audits).toHaveLength(before + 1);
+    expect(audits.at(-1)?.metadata).toEqual({ count: 5, bytes: 25 });
+  });
+
   it('a copy that cannot be removed does not starve the others, and is reported', async () => {
     const [stuck, fine] = [await uploadCopy(rig), await uploadCopy(rig, 720)];
     for (const copy of [stuck, fine]) {
@@ -369,12 +385,14 @@ describe('the recovery job on the queue', () => {
     expect(schedules.rows).toEqual([{ name: MEDIA_RECOVERY_QUEUE, cron: MEDIA_RECOVERY_CRON }]);
     expect(MEDIA_RECOVERY_CRON).toBe('*/15 * * * *');
     const start = await sql<{ n: string }>`
-      select count(*) as n from pgboss.job where name = ${MEDIA_RECOVERY_QUEUE}`.execute(dbOf(queued));
+      select count(*) as n from pgboss.job where name = ${MEDIA_RECOVERY_QUEUE}`.execute(
+      dbOf(queued),
+    );
     expect(Number(start.rows[0]?.n)).toBeGreaterThanOrEqual(1);
 
     // An abandoned upload and a rowless file appear after start-up; the next run removes them.
-    const id = (await sql<{ id: string }>`select uuidv7()::text as id`.execute(dbOf(queued))).rows[0]
-      ?.id;
+    const id = (await sql<{ id: string }>`select uuidv7()::text as id`.execute(dbOf(queued)))
+      .rows[0]?.id;
     if (id === undefined) throw new Error('no id');
     await sql`insert into media (id, state, created_at, expires_at)
       values (${id}, 'pending', clock_timestamp() - interval '5 hours', clock_timestamp() - interval '4 hours')`.execute(

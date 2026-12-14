@@ -120,6 +120,25 @@ describe('what is eligible', () => {
     expect(JSON.stringify(audits.at(-1))).not.toContain(copy.hash);
   });
 
+  it('a run that collects nothing writes no audit entry', async () => {
+    await uploadCopy(rig);
+    const before = (await auditActions(rig.f, 'media.gc.run')).length;
+    expect(await collectNow(rig)).toMatchObject({ kind: 'collected', count: 0 });
+    expect(await auditActions(rig.f, 'media.gc.run')).toHaveLength(before);
+  });
+
+  it('never collects a live copy that has no unreferenced mark, however old it is and even with no reference', async () => {
+    const copy = await uploadCopy(rig);
+    await sql`update media set unreferenced_since = null,
+      published_at = clock_timestamp() - interval '400 days',
+      created_at = clock_timestamp() - interval '400 days' where id = ${copy.id}`.execute(
+      dbOf(rig),
+    );
+    expect(await countEligible(dbOf(rig), GRACE)).toEqual({ count: 0, bytes: 0 });
+    expect(await collectNow(rig)).toMatchObject({ kind: 'collected', count: 0 });
+    expect(await filesOf(rig, copy.id)).toHaveLength(3);
+  });
+
   it('treats a copy that is exactly as old as the grace period as eligible', async () => {
     const copy = await uploadCopy(rig);
     await markUnreferenced(rig, copy.id, GRACE);
@@ -173,10 +192,9 @@ describe('what is eligible', () => {
     expect((await read(copy.id, '?rendition=w320')).status).toBe(200);
 
     // The old revision is still renderable and can be brought back.
-    const history = await rig.me.get(
-      `/api/v1/revisions?entity_type=section&entity_id=${first.id}`,
-    );
-    const oldest = history.json<any>().items.at(-1) as { id: string };
+    const history = await rig.me.get(`/api/v1/revisions?entity_type=section&entity_id=${first.id}`);
+    const oldest = history.json<{ items: { id: string }[] }>().items.at(-1);
+    if (oldest === undefined) throw new Error('no revision history');
     const reverted = await rig.me.post(
       `/api/v1/revisions/${oldest.id}/revert`,
       { change_class: 'editorial' },
@@ -194,7 +212,7 @@ describe('what is eligible', () => {
 
     const trashed = await trashConfirmed(suite, `/api/v1/articles/${target.id}`, target.revision);
     expect(trashed.status, trashed.text).toBe(200);
-    const token = trashed.json<any>().revision as string;
+    const token = trashed.json<{ revision: string }>().revision;
     for (const copy of [only, shared]) await markUnreferenced(rig, copy.id, 30 * DAY);
     // In the trash the references are retained history: nothing is eligible.
     expect(await collectNow(rig)).toMatchObject({ kind: 'collected', count: 0 });
@@ -275,7 +293,10 @@ describe('what is eligible', () => {
     const copies = [];
     for (let n = 0; n < 5; n += 1) copies.push(await uploadCopy(rig, 700 + n));
     for (const copy of copies) await markUnreferenced(rig, copy.id, GRACE + DAY);
-    const foreign = [`${rig.f.harness.mediaDir}/incoming/notes.txt`, `${rig.f.harness.mediaDir}/objects/ab/README`];
+    const foreign = [
+      `${rig.f.harness.mediaDir}/incoming/notes.txt`,
+      `${rig.f.harness.mediaDir}/objects/ab/README`,
+    ];
     for (const path of foreign) {
       await mkdir(dirname(path), { recursive: true });
       await writeFile(path, 'not ours');
@@ -288,7 +309,10 @@ describe('what is eligible', () => {
       bytes: copies.reduce((sum, copy) => sum + copy.bytes, 0),
     });
     expect(await dbOf(rig).selectFrom('media').select('id').execute()).toEqual([]);
-    expect(await leaks(rig)).toEqual(['leaked file incoming/notes.txt', 'leaked file objects/ab/README']);
+    expect(await leaks(rig)).toEqual([
+      'leaked file incoming/notes.txt',
+      'leaked file objects/ab/README',
+    ]);
   });
 
   it('finishes a copy whose file is already gone: a missing file is success', async () => {
@@ -488,7 +512,9 @@ describe('stale cleanup racing recovery, re-upload and delete/re-upload (determi
     const suite = { me: rig.me } as unknown as Suite;
     const trashed = await trashConfirmed(suite, `/api/v1/articles/${made.id}`, made.revision);
     expect(trashed.status, trashed.text).toBe(200);
-    expect((await purgeIt(suite, made.id, trashed.json<any>().revision)).status).toBe(200);
+    expect(
+      (await purgeIt(suite, made.id, trashed.json<{ revision: string }>().revision)).status,
+    ).toBe(200);
     expect(await stateOf(rig, copy.id)).toBe('withdrawn');
     await ageWithdrawn(rig, copy.id, GRACE + 60);
 
@@ -663,7 +689,9 @@ describe('the backup-capture lock (§6.2 skip rule, §6.4)', () => {
       expect(await stateOf(rig, copy.id)).toBe('live');
       expect(await filesOf(rig, copy.id)).toHaveLength(3);
       expect(await collectNow(rig, { dryRun: true })).toMatchObject({ kind: 'dry_run', count: 1 });
-      expect(await claimEligible(dbOf(rig), { graceSeconds: GRACE, leaseSeconds: 60, limit: 10 })).toEqual({
+      expect(
+        await claimEligible(dbOf(rig), { graceSeconds: GRACE, leaseSeconds: 60, limit: 10 }),
+      ).toEqual({
         kind: 'backup_running',
       });
     } finally {
@@ -714,13 +742,15 @@ describe('no published record loses its bytes', () => {
     expect((await editSection(rig, a.section, [referenced.id, shared.id])).status).toBe(200);
     const b = await articleWith(rig, [trashedOnly.id, shared.id], 'Trashed');
     const suite = { me: rig.me } as unknown as Suite;
-    expect(
-      (await trashConfirmed(suite, `/api/v1/articles/${b.id}`, b.revision)).status,
-    ).toBe(200);
+    expect((await trashConfirmed(suite, `/api/v1/articles/${b.id}`, b.revision)).status).toBe(200);
     // `fresh` stays young; `orphan` is old and unreferenced.
     await markUnreferenced(rig, orphan.id, GRACE + 3 * DAY);
 
-    expect(await collectNow(rig)).toMatchObject({ kind: 'collected', count: 1, bytes: orphan.bytes });
+    expect(await collectNow(rig)).toMatchObject({
+      kind: 'collected',
+      count: 1,
+      bytes: orphan.bytes,
+    });
     for (const survivor of [referenced, history, trashedOnly, shared, fresh]) {
       expect(await stateOf(rig, survivor.id), survivor.id).toBe('live');
       expect(await filesOf(rig, survivor.id)).toEqual(survivor.files);

@@ -163,7 +163,12 @@ describe('noetelia media gc', () => {
   it('cannot be triggered through the HTTP API by the owner session, an agent or a device', async () => {
     const copy = await uploadCopy(rig);
     await markUnreferenced(rig, copy.id, GRACE + DAY);
-    const paths = ['/api/v1/media/gc', '/api/v1/media/collect', '/api/v1/media:gc', '/api/v1/admin/media/gc'];
+    const paths = [
+      '/api/v1/media/gc',
+      '/api/v1/media/collect',
+      '/api/v1/media:gc',
+      '/api/v1/admin/media/gc',
+    ];
     for (const path of paths) {
       for (const method of ['POST', 'PUT', 'DELETE', 'PATCH']) {
         const owner = await rig.f.harness.http(method, path, {

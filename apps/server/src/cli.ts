@@ -39,8 +39,7 @@ MEDIA_DIR and MEDIA_GC_GRACE_SECONDS for media).
 `;
 
 type CliSettings =
-  | ({ readonly kind: 'auth' } & CliConfig)
-  | ({ readonly kind: 'media' } & MediaCliConfig);
+  ({ readonly kind: 'auth' } & CliConfig) | ({ readonly kind: 'media' } & MediaCliConfig);
 
 export interface CliIo {
   out(text: string): void;
@@ -59,7 +58,11 @@ export function loginLinkUrl(publicOrigin: string, token: string): string {
 }
 
 type ParsedArgs =
-  | { readonly kind: 'auth'; readonly command: 'setup' | 'recover'; readonly username: string | undefined }
+  | {
+      readonly kind: 'auth';
+      readonly command: 'setup' | 'recover';
+      readonly username: string | undefined;
+    }
   | { readonly kind: 'media-gc'; readonly dryRun: boolean };
 
 function parseArgs(args: readonly string[]): ParsedArgs | string {

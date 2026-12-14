@@ -101,7 +101,12 @@ export async function runMediaGc(run: MediaGcRun): Promise<MediaGcReport> {
           'A backup capture started during the run, so the remaining copies were not claimed (backup_running). Run the command again after it has finished.\n',
         );
       }
-      return { status: result.failed > 0 ? 1 : 0, out: lines.join(''), err: notes.join(''), result };
+      return {
+        status: result.failed > 0 ? 1 : 0,
+        out: lines.join(''),
+        err: notes.join(''),
+        result,
+      };
     }
   }
 }

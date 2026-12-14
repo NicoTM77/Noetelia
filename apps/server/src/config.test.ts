@@ -59,9 +59,9 @@ describe('loadConfig', () => {
       graceSeconds: 172_800,
       graceMinSeconds: 86_400,
     });
-    expect(loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '86400' }).policy.collection.graceSeconds).toBe(
-      86_400,
-    );
+    expect(
+      loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '86400' }).policy.collection.graceSeconds,
+    ).toBe(86_400);
     expect(loadMediaConfig({ MEDIA_GC_GRACE_SECONDS: '' }).policy.collection.graceSeconds).toBe(
       604_800,
     );

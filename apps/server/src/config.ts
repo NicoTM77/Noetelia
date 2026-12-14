@@ -375,7 +375,10 @@ export interface MediaCliConfig {
   readonly media: MediaConfig;
 }
 
-export function loadMediaCliConfig(env: Env = process.env, readFile?: ReadTextFile): MediaCliConfig {
+export function loadMediaCliConfig(
+  env: Env = process.env,
+  readFile?: ReadTextFile,
+): MediaCliConfig {
   return { database: loadDatabaseConfig(env, readFile), media: loadMediaConfig(env) };
 }
 

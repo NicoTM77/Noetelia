@@ -163,11 +163,21 @@ describe('MEDIA_GC_GRACE_SECONDS', () => {
     expect(withGcGrace(defaultMediaPolicy(), undefined)).toEqual(defaultMediaPolicy());
     expect(withGcGrace(defaultMediaPolicy(), ' ')).toEqual(defaultMediaPolicy());
     expect(withGcGrace(defaultMediaPolicy(), '86400').collection.graceSeconds).toBe(86_400);
-    expect(withGcGrace(defaultMediaPolicy(), String(MAX_GC_GRACE_SECONDS)).collection.graceSeconds).toBe(
-      MAX_GC_GRACE_SECONDS,
-    );
-    for (const bad of ['86399', '0', '-1', '1e6', '12.5', 'abc', String(MAX_GC_GRACE_SECONDS + 1)]) {
-      expect(() => withGcGrace(defaultMediaPolicy(), bad), bad).toThrow(/Invalid MEDIA_GC_GRACE_SECONDS/u);
+    expect(
+      withGcGrace(defaultMediaPolicy(), String(MAX_GC_GRACE_SECONDS)).collection.graceSeconds,
+    ).toBe(MAX_GC_GRACE_SECONDS);
+    for (const bad of [
+      '86399',
+      '0',
+      '-1',
+      '1e6',
+      '12.5',
+      'abc',
+      String(MAX_GC_GRACE_SECONDS + 1),
+    ]) {
+      expect(() => withGcGrace(defaultMediaPolicy(), bad), bad).toThrow(
+        /Invalid MEDIA_GC_GRACE_SECONDS/u,
+      );
     }
   });
 });

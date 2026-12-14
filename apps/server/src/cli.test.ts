@@ -59,7 +59,9 @@ describe('noetelia CLI (D-036)', () => {
 
   it('reports a missing database configuration of the media command without secrets', async () => {
     const { io, err } = capture();
-    expect(await runCli(['media', 'gc', '--dry-run'], { env: { DATABASE_HOST: 'db' }, io })).toBe(1);
+    expect(await runCli(['media', 'gc', '--dry-run'], { env: { DATABASE_HOST: 'db' }, io })).toBe(
+      1,
+    );
     expect(err.join('')).toContain('Database not configured');
     const second = capture();
     expect(
