@@ -274,12 +274,19 @@ export function uploadMedia(file: File, options: UploadOptions): UploadHandle {
   const idleMs = options.idleTimeoutMs ?? UPLOAD_IDLE_TIMEOUT_MS;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let stalled = false;
+  // Set once the whole body is sent: from then on the idle timer must never be armed again.
+  let bodySent = false;
   const stopIdle = (): void => {
     if (idleTimer !== undefined) clearTimeout(idleTimer);
     idleTimer = undefined;
   };
+  const markBodySent = (): void => {
+    bodySent = true;
+    stopIdle();
+  };
   const armIdle = (): void => {
     stopIdle();
+    if (bodySent) return;
     idleTimer = setTimeout(() => {
       stalled = true;
       xhr.abort();
@@ -294,11 +301,14 @@ export function uploadMedia(file: File, options: UploadOptions): UploadHandle {
     xhr.setRequestHeader('Idempotency-Key', options.idempotencyKey);
     if (csrfToken !== undefined) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
     xhr.upload.onprogress = (event) => {
-      armIdle();
+      // The last progress event (loaded == total) is the end of the body. Firefox fires
+      // `upload.load` only together with the response, so it cannot be the only signal.
+      if (event.lengthComputable && event.loaded >= event.total) markBodySent();
+      else armIdle();
       if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
     };
     // The whole body is sent: from here the server decides how long it needs (up to its deadline).
-    xhr.upload.onload = stopIdle;
+    xhr.upload.onload = markBodySent;
     xhr.onload = () => {
       stopIdle();
       let parsed: unknown;

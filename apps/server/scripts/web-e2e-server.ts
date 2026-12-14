@@ -33,6 +33,33 @@ try {
       allowLoopbackHttp: true, // the tests run on loopback http
     },
   });
+  // The real-network upload regression (apps/web/e2e/upload-network.spec.ts): a raw
+  // POST /api/v1/media that reads the whole body at once and answers 201 after a delay, so that a
+  // browser's own XHR event order (Firefox fires `upload.load` only with the response) is the one
+  // under test. A Playwright `route` cannot do this: it never fires the XHR upload events.
+  // `GET /__e2e/upload-delay/<seconds>` selects the delay. Test server only, never in the image.
+  let uploadDelayS = 0;
+  app.addHook('onRequest', (request, reply, done) => {
+    const prefix = '/__e2e/upload-delay/';
+    if (request.url.startsWith(prefix)) {
+      uploadDelayS = Number(request.url.slice(prefix.length));
+      void reply.send({ delay_s: uploadDelayS });
+      return;
+    }
+    if (request.method === 'POST' && request.url === '/api/v1/media') {
+      reply.hijack();
+      const answer = (): void => {
+        reply.raw.writeHead(201, { 'content-type': 'application/json' });
+        reply.raw.end(
+          JSON.stringify({ id: '0198a000-0000-7000-8000-0000000000e3', media_type: 'image/png' }),
+        );
+      };
+      request.raw.on('end', () => setTimeout(answer, uploadDelayS * 1000));
+      request.raw.resume();
+      return;
+    }
+    done();
+  });
   await app.listen({ host: 'localhost', port });
   console.log(`web test server on http://localhost:${String(port)}`);
 } catch (error) {

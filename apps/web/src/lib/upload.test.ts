@@ -108,6 +108,42 @@ describe('uploadMedia timing', () => {
     expect(xhr.aborted).toBe(false);
   });
 
+  it('Firefox event order: the last progress event ends the body, upload.load comes with the response', async () => {
+    // Firefox fires `upload.load` only together with the response (measured: final progress at
+    // 0.05 s, upload.load at 10.02 s), so a 65 s answer must not depend on `bodySent()`.
+    const handle = uploadMedia(file, { idempotencyKey: 'k2b' });
+    const result = settle(handle.promise);
+    const xhr = FakeXhr.last;
+    xhr.progress(50, 100);
+    xhr.progress(100, 100); // no bodySent() here
+    await vi.advanceTimersByTimeAsync(65_000);
+    expect(xhr.aborted).toBe(false);
+    xhr.respond(201, CREATED);
+    expect(await result).toEqual({ ok: CREATED });
+  });
+
+  it('does not re-arm the idle timer by a progress event after the body was sent', async () => {
+    const handle = uploadMedia(file, { idempotencyKey: 'k2c' });
+    const result = settle(handle.promise);
+    const xhr = FakeXhr.last;
+    xhr.progress(100, 100);
+    xhr.progress(100, 100); // a repeated final event
+    await vi.advanceTimersByTimeAsync(UPLOAD_IDLE_TIMEOUT_MS * 2);
+    expect(xhr.aborted).toBe(false);
+    xhr.respond(201, CREATED);
+    expect(await result).toEqual({ ok: CREATED });
+  });
+
+  it('keeps the idle bound for a body that stops before the end (loaded < total)', async () => {
+    const handle = uploadMedia(file, { idempotencyKey: 'k2d' });
+    const result = settle(handle.promise);
+    const xhr = FakeXhr.last;
+    xhr.progress(99, 100);
+    await vi.advanceTimersByTimeAsync(UPLOAD_IDLE_TIMEOUT_MS);
+    expect(xhr.aborted).toBe(true);
+    expect(await result).toMatchObject({ error: { code: NETWORK_ERROR, retryable: true } });
+  });
+
   it('keeps waiting for processing for several minutes (the server deadline decides)', async () => {
     const handle = uploadMedia(file, { idempotencyKey: 'k3' });
     const result = settle(handle.promise);

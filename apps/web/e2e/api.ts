@@ -84,6 +84,8 @@ export interface MockApi {
     source: string;
     trash: TrashItem[];
     uploadFailures: ('timeout' | 'expired')[];
+    /** `POST /media` is continued to the test server instead of being answered by the stand-in. */
+    uploadOverNetwork: boolean;
     /** Every request answers `401 unauthenticated` until `signIn()` (a lost session). */
     sessionLost: boolean;
   };
@@ -276,6 +278,7 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
         },
       ],
       uploadFailures: [],
+      uploadOverNetwork: false,
       sessionLost: false,
     },
     signIn: () => {
@@ -312,6 +315,10 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
     });
     const send = (response: Parameters<Route['fulfill']>[0]) => route.fulfill(response);
     if (api.state.sessionLost) return send(problem(401, 'unauthenticated'));
+    // The upload goes over the real connection to the test server (see upload-network.spec.ts):
+    // only then does the browser fire its own XHR upload events.
+    if (api.state.uploadOverNetwork && method === 'POST' && path === '/media')
+      return route.continue();
 
     if (method === 'GET') {
       if (path === '/auth/session') return send(ok(session));

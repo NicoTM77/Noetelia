@@ -1,8 +1,8 @@
 // A lost session (design §5, review round 1 of card v0.2-11): with unsaved work the page stays, the
 // text stays, the message and a sign-in link in a new tab are shown, and nothing navigates or
 // prompts; without unsaved work the application leaves for the sign-in page. The timing of a slow
-// but healthy upload is a unit test (src/lib/upload.test.ts): a Playwright `route` never fires the
-// XHR upload events, so it cannot show the idle timer behaviour of a real transfer.
+// but healthy upload is a unit test (src/lib/upload.test.ts) and, over a real connection in every
+// engine, e2e/upload-network.spec.ts: a Playwright `route` never fires the XHR upload events.
 import { expect, test, type Page } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';

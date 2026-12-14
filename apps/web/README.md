@@ -37,8 +37,10 @@ so each state (412, upload timeout, missing media, purge) is provoked determinis
   takes a fresh CSRF token (`src/lib/session.ts`, `src/app/SessionNotice.tsx`).
 - **Uploads:** the body transfer is bound by inactivity (60 s without upload progress; every
   progress event resets it) and the attempt by 1260 s, above the server's 1200 s request deadline,
-  so the server's `408 upload_timeout` decides. A healthy slow upload is never cut off
-  (`src/lib/upload.test.ts`).
+  so the server's `408 upload_timeout` decides. The last progress event (`loaded == total`) ends
+  the idle bound for good, because Firefox fires `xhr.upload.load` only together with the response.
+  A healthy slow upload is never cut off (`src/lib/upload.test.ts`; over a real connection in
+  Chromium, Firefox and WebKit: `e2e/upload-network.spec.ts`, a 65 s answer).
 
 ## Deviations from D-041 (owner decision points)
 
