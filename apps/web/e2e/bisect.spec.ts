@@ -37,7 +37,7 @@ test('bisect axe on firefox', async ({ browser, browserName }) => {
     }
     await context.close();
   };
-  const none = async (): Promise<void> => undefined;
+  const none = (): Promise<void> => Promise.resolve();
   await run('plain', none);
   await run('exclude-katex', none, (b) => b.exclude('.katex'));
   await run('remove-katex', removeAll('.katex'));
