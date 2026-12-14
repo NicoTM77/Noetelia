@@ -657,6 +657,10 @@ kbd {
   text-decoration: none;
 }
 
+a.chip {
+  min-height: var(--nt-target-min); /* WCAG 2.5.8: a link chip is a target of its own */
+}
+
 a.chip:visited {
   color: var(--nt-text-secondary);
 }

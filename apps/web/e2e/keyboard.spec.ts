@@ -127,25 +127,43 @@ test('the phone menu is a modal sheet: focus moves in, is trapped, and returns o
   await expect(opener).toBeFocused();
 });
 
-test('touch targets of the primary controls are at least 24 × 24 CSS px (WCAG 2.5.8)', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 740 });
-  await mockApi(page);
-  await page.goto('/library');
-  const small = await page.evaluate(() =>
-    [...document.querySelectorAll('button, a[href], input, select, summary')]
-      .filter((el) => (el as HTMLElement).offsetParent !== null)
-      .filter((el) => !el.closest('.visually-hidden') && !el.classList.contains('skip-link'))
-      .map((el) => ({
-        name: el.textContent.trim().slice(0, 30) || el.tagName,
-        rect: el.getBoundingClientRect(),
-      }))
-      .filter(({ rect }) => rect.width < 24 || rect.height < 24)
-      .map(
-        ({ name, rect }) =>
-          `${name} ${String(Math.round(rect.width))}x${String(Math.round(rect.height))}`,
-      ),
-  );
-  expect(small).toEqual([]);
-});
+// WCAG 2.5.8 Target Size (Minimum): the spacing/size exception for inline text links applies, so
+// links that flow in a sentence are left out. Run on every screen and in every engine; it is also
+// what stands in for axe's `target-size` rule in Firefox (see helpers.ts).
+for (const [name, path] of [
+  ['library', '/library'],
+  ['article', `/articles/${IDS.article}`],
+  ['editor', `/articles/${IDS.article}/edit`],
+  ['history', `/articles/${IDS.article}/history`],
+  ['trash', '/trash'],
+  ['search', '/search?q=spaced'],
+  ['settings', '/settings'],
+] as const) {
+  test(`${name}: controls are at least 24 × 24 CSS px at 360 px (WCAG 2.5.8)`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await mockApi(page);
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const small = await page.evaluate(() =>
+      [...document.querySelectorAll('button, a[href], input, select, summary')]
+        .filter((el) => (el as HTMLElement).offsetParent !== null)
+        .filter(
+          (el) =>
+            !el.closest('.visually-hidden, .cm-editor, .reader') &&
+            !el.classList.contains('skip-link'),
+        )
+        .filter((el) => getComputedStyle(el).display !== 'inline')
+        .map((el) => ({
+          name: el.textContent.trim().slice(0, 30) || el.tagName,
+          // a checkbox or radio inside its label is one target: the label
+          rect: (el.closest('label') ?? el).getBoundingClientRect(),
+        }))
+        .filter(({ rect }) => rect.width < 24 || rect.height < 24)
+        .map(
+          ({ name: label, rect }) =>
+            `${label} ${String(Math.round(rect.width))}x${String(Math.round(rect.height))}`,
+        ),
+    );
+    expect(small).toEqual([]);
+  });
+}

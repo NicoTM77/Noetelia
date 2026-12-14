@@ -54,10 +54,17 @@ export async function expectNoAxeViolations(page: Page, scope?: string): Promise
     'wcag22aa',
   ]);
   if (scope !== undefined) builder = builder.include(scope);
-  // axe-core crashes the Firefox content process ("Page crashed", Firefox 159 in CI) on the KaTeX
-  // output (hundreds of absolutely positioned spans plus a MathML twin); the cause is not isolated.
-  // The formula is excluded here and checked on its own in flows.spec.ts (contrast, MathML twin).
+  // axe-core 4.14.1 crashes the Firefox 159 content process ("Page crashed", reproduced in CI, not
+  // locally: no Firefox here) in two situations, found by bisecting in CI:
+  //  1. its checks over the KaTeX output (editor preview): the formula is excluded and checked on
+  //     its own in flows.spec.ts (contrast, MathML twin);
+  //  2. the `target-size` rule on the article screen (the culprit inside `main` is not isolated):
+  //     the rule is skipped in Firefox only; the 24 px minimum is still measured in every engine
+  //     by keyboard.spec.ts, and axe's rule still runs in Chromium and WebKit.
   builder = builder.exclude('.katex');
+  if (page.context().browser()?.browserType().name() === 'firefox') {
+    builder = builder.disableRules(['target-size']);
+  }
   const { violations } = await builder.analyze();
   const summary = violations.map(
     (v) => `${v.id} (${v.impact ?? '?'}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,
