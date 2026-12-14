@@ -73,6 +73,7 @@ export interface PreparedDocument {
  */
 export function parseArticleDocument(
   input: ArticleCreateInput['document'] & object,
+  mode: 'create' | 'update' = 'create',
 ): PreparedDocument {
   const result = parseDocument(input.source);
   const items: ValidationItem[] = [];
@@ -82,23 +83,35 @@ export function parseArticleDocument(
     });
   }
   const { document } = result;
+  if (input.sectionIds === undefined && mode === 'update') {
+    // The mapping of headings to existing sections is the point of a document save (D-019).
+    items.push({
+      location: 'body',
+      path: '/document/section_ids',
+      code: 'required',
+      message: 'A document save needs one section_ids entry per heading.',
+    });
+  }
   if (input.sectionIds !== undefined) {
     items.push(
       ...checkSectionIds(document.sections.length, input.sectionIds).map((error) =>
         documentItem(error, '/document/source'),
       ),
     );
-    // Creating an article creates its sections: no existing section can be mapped.
-    input.sectionIds.forEach((id, index) => {
-      if (id !== null) {
-        items.push({
-          location: 'body',
-          path: `/document/section_ids/${String(index)}`,
-          code: 'invalid_reference',
-          message: 'The ID is not a section of this article.',
-        });
-      }
-    });
+    // Creating an article creates its sections: no existing section can be mapped. On a save
+    // the IDs are checked against the article's sections once it is resolved.
+    if (mode === 'create') {
+      input.sectionIds.forEach((id, index) => {
+        if (id !== null) {
+          items.push({
+            location: 'body',
+            path: `/document/section_ids/${String(index)}`,
+            code: 'invalid_reference',
+            message: 'The ID is not a section of this article.',
+          });
+        }
+      });
+    }
   }
   if (items.length > 0) throw new ApiError('invalid_request', { errors: items });
 

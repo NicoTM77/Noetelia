@@ -41,6 +41,13 @@ const READ_ANY: Operation = {
   idempotency: 'none',
 };
 
+const CHANGE_EXISTING: Operation = {
+  scopes: ['knowledge:write', 'knowledge:read'],
+  principals: ['session'],
+  precondition: 'if-match',
+  idempotency: 'none',
+};
+
 /** Creating organization entities (no revisioned content): session and agent, key-supported. */
 const ORGANIZE_NEW: Operation = {
   scopes: ['knowledge:write', 'knowledge:read'],
@@ -86,6 +93,20 @@ export const OPERATIONS = {
     principals: ['session', 'agent'],
     precondition: 'none',
     idempotency: 'key-supported',
+  },
+  // Changes of existing knowledge carry the change-class safeguard (D-051), so the agent type is
+  // excluded until the shared MCP wire form exists (§4.2 R7).
+  'article.update': CHANGE_EXISTING,
+  'section.update': CHANGE_EXISTING,
+  'source.update': CHANGE_EXISTING,
+  'revision.revert': CHANGE_EXISTING,
+  'revision.list': READ_ANY,
+  'revision.get': READ_ANY,
+  'change.list': {
+    scopes: ['knowledge:read'],
+    principals: ['session', 'agent'],
+    precondition: 'none',
+    idempotency: 'none',
   },
   // Folders, tags and relationships (card v0.2-8); their deletes are trash operations (v0.2-9).
   'folder.list': READ_ANY,

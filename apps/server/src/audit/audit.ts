@@ -33,6 +33,9 @@ export const AUDIT_ACTIONS = [
   'section.created',
   'source.created',
   'source.updated',
+  'article.updated',
+  'section.updated',
+  'revision.reverted',
   // Organization (D-048, D-052): folders, tags and relationships are audit-logged, not
   // revision-snapshotted; identifiers and the names of the changed members only.
   'folder.created',

@@ -166,6 +166,11 @@ export async function checkTexts(
   policy: TextPolicy,
   inputs: readonly TextInput[],
   parsed: readonly ParsedText[],
+  /**
+   * Sections whose claim and citation rows this write replaces: an ID they own may move to
+   * another of them in the same write (a document save), so it is not an `id_conflict`.
+   */
+  rewritten: ReadonlySet<string> = new Set(),
 ): Promise<PreparedText[]> {
   const items: ValidationItem[] = [];
   const articles = new Set<string>();
@@ -245,8 +250,16 @@ export async function checkTexts(
     path: [] as string[],
   };
   // The section that owns a claim or citation ID already (`id_conflict`, provenance-1.md §2.1).
-  const claimOwners = Object.fromEntries(claimRows.map((row) => [row.id, row.section_id]));
-  const citationOwners = Object.fromEntries(citationRows.map((row) => [row.id, row.section_id]));
+  const claimOwners = Object.fromEntries(
+    claimRows
+      .filter((row) => !rewritten.has(row.section_id))
+      .map((row) => [row.id, row.section_id]),
+  );
+  const citationOwners = Object.fromEntries(
+    citationRows
+      .filter((row) => !rewritten.has(row.section_id))
+      .map((row) => [row.id, row.section_id]),
+  );
   const storedKinds = new Map(mediaRows.map((row) => [row.id, mediaKindOf(row.media_type)]));
   // A live copy of a type no directive can embed (PDF, unknown type) is attachment-only (§7.3;
   // MEDIA_STORAGE.md §2.1, §8). Copies that are not live are judged by the saving transaction.

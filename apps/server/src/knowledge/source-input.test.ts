@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ValidationItem } from '../http/problem.ts';
 import { likePattern } from './read-provenance.ts';
-import { checkCsl, readSourceCreate } from './source-input.ts';
+import { applyCslPatch, checkCsl, mergeCslPatch, readSourceCreate } from './source-input.ts';
 
 /**
  * The CSL profile of sources (docs/SOURCE_PROVENANCE.md §2; card v0.2-5): which CSL-JSON is
@@ -140,6 +140,59 @@ describe('refusals', () => {
   it('reports a bad member name and does not accept an empty one', () => {
     expect(check(JSON.parse('{"title":"t","":1}')).derived).toBeUndefined();
     expect(check({ title: 't', ['k'.repeat(101)]: 1 }).derived).toBeUndefined();
+  });
+});
+
+describe('the csl merge patch of a source update (RFC 7396)', () => {
+  const stored = {
+    title: 'Plant Physiology',
+    author: [{ family: 'Taiz' }],
+    issued: { 'date-parts': [[2015]] },
+    custom: { keep: 1, drop: 2, deep: { a: 1 } },
+  };
+
+  it('keeps members the patch does not name, merges objects, replaces arrays, null deletes', () => {
+    expect(mergeCslPatch(stored, { title: 'New' })).toEqual({ ...stored, title: 'New' });
+    expect(mergeCslPatch(stored, { custom: { drop: null, deep: { b: 2 } } })).toEqual({
+      ...stored,
+      custom: { keep: 1, deep: { a: 1, b: 2 } },
+    });
+    expect(mergeCslPatch(stored, { author: [{ literal: 'X' }] })).toEqual({
+      ...stored,
+      author: [{ literal: 'X' }],
+    });
+    expect(mergeCslPatch(stored, { issued: null, nothing: null })).toEqual({
+      title: stored.title,
+      author: stored.author,
+      custom: stored.custom,
+    });
+  });
+
+  it('merges into a non-object by dropping the null members of the patch (RFC 7396 §2)', () => {
+    expect(mergeCslPatch({ a: 'text' }, { a: { b: 1, c: null } })).toEqual({ a: { b: 1 } });
+    expect(mergeCslPatch({ a: { b: 1 } }, { a: 'text' })).toEqual({ a: 'text' });
+    expect(mergeCslPatch({ a: [1, 2] }, { a: [3] })).toEqual({ a: [3] });
+  });
+
+  it('does not modify its input and keeps a __proto__ member as plain data', () => {
+    const before = JSON.stringify(stored);
+    mergeCslPatch(stored, { title: 'x', custom: { drop: null } });
+    expect(JSON.stringify(stored)).toBe(before);
+    const patch = JSON.parse('{"__proto__":{"polluted":"yes"}}') as object;
+    const merged = mergeCslPatch({ title: 't' }, patch) as Record<string, unknown>;
+    expect(Object.keys(merged).sort()).toEqual(['__proto__', 'title']);
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+  });
+
+  it('validates the merged result and derives the columns from it', () => {
+    const issues: ValidationItem[] = [];
+    const ok = applyCslPatch(stored, { title: 'New' }, issues);
+    expect(ok?.derived).toMatchObject({ title: 'New', authors: ['Taiz'], year: 2015 });
+    expect(issues).toEqual([]);
+    const bad = applyCslPatch(stored, { title: null }, issues);
+    expect(bad).toBeUndefined();
+    expect(issues.map((item) => `${item.path} ${item.code}`)).toEqual(['/csl/title required']);
   });
 });
 

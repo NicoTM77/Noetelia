@@ -151,6 +151,37 @@ export const DESCRIPTION_MAX = 500;
 export const DOCUMENT_MAX = 1_048_576;
 export const SECTION_SUMMARY_MAX = 4000;
 
+/** The `document` member (`DocumentInput`) of an article write, if present and valid. */
+export function readDocumentMember(
+  reader: Reader,
+  record: Record<string, unknown>,
+): DocumentInput | undefined {
+  if (!Object.hasOwn(record, 'document')) return undefined;
+  const raw = reader.object(record['document'], '/document');
+  if (raw === undefined) return undefined;
+  reader.closed(raw, '/document', ['source', 'section_ids']);
+  const ok = reader.required(raw, '/document', 'source');
+  const source = ok
+    ? reader.string(raw['source'], '/document/source', { max: DOCUMENT_MAX })
+    : undefined;
+  let sectionIds: (string | null)[] | undefined;
+  if (Object.hasOwn(raw, 'section_ids')) {
+    const list = raw['section_ids'];
+    if (!Array.isArray(list)) {
+      reader.issue('/document/section_ids', 'invalid_type', 'Expected an array.');
+    } else if (list.length > 500) {
+      reader.issue('/document/section_ids', 'too_many_items', 'At most 500 items.');
+    } else {
+      sectionIds = [];
+      list.forEach((entry: unknown, index) => {
+        if (entry === null) sectionIds?.push(null);
+        else sectionIds?.push(reader.uuid(entry, `/document/section_ids${pointer(index)}`) ?? null);
+      });
+    }
+  }
+  return source === undefined ? undefined : { source, sectionIds };
+}
+
 /** Validates an `ArticleCreate` body; the issues are appended to `issues`. */
 export function readArticleCreate(
   body: unknown,
@@ -196,36 +227,7 @@ export function readArticleCreate(
     ? reader.uuidList(record['tag_ids'], '/tag_ids', 50)
     : [];
 
-  let document: DocumentInput | undefined;
-  if (Object.hasOwn(record, 'document')) {
-    const raw = reader.object(record['document'], '/document');
-    if (raw !== undefined) {
-      reader.closed(raw, '/document', ['source', 'section_ids']);
-      const ok = reader.required(raw, '/document', 'source');
-      const source = ok
-        ? reader.string(raw['source'], '/document/source', { max: DOCUMENT_MAX })
-        : undefined;
-      let sectionIds: (string | null)[] | undefined;
-      if (Object.hasOwn(raw, 'section_ids')) {
-        const list = raw['section_ids'];
-        if (!Array.isArray(list)) {
-          reader.issue('/document/section_ids', 'invalid_type', 'Expected an array.');
-        } else if (list.length > 500) {
-          reader.issue('/document/section_ids', 'too_many_items', 'At most 500 items.');
-        } else {
-          sectionIds = [];
-          list.forEach((entry: unknown, index) => {
-            if (entry === null) sectionIds?.push(null);
-            else
-              sectionIds?.push(
-                reader.uuid(entry, `/document/section_ids${pointer(index)}`) ?? null,
-              );
-          });
-        }
-      }
-      if (source !== undefined) document = { source, sectionIds };
-    }
-  }
+  const document = readDocumentMember(reader, record);
 
   if (
     required.includes(false) ||

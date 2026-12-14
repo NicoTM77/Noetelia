@@ -327,6 +327,43 @@ export function checkCsl(
   return { title, authors, year: issued.year, url, language };
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * RFC 7396 merge patch of two CSL-JSON values: a member of the patch replaces the stored one, an
+ * object member merges into the stored object member (a stored non-object is replaced by the
+ * patch with its `null` members dropped), `null` deletes the member and an array replaces the
+ * stored one whole. The result is built from entries, so a member named `__proto__` stays plain
+ * data and never reaches a prototype.
+ */
+export function mergeCslPatch(stored: unknown, patch: unknown): unknown {
+  if (!isPlainObject(patch)) return patch;
+  const target = isPlainObject(stored) ? stored : {};
+  const entries = new Map<string, unknown>(Object.entries(target));
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === null) entries.delete(key);
+    else entries.set(key, mergeCslPatch(entries.get(key), value));
+  }
+  return Object.fromEntries(entries);
+}
+
+/**
+ * Applies the `csl` merge patch of a source update to the stored CSL and validates the merged
+ * result like a created source (`checkCsl`): the patch is not valid CSL on its own (a patch needs
+ * no `title`), only the resulting object is.
+ */
+export function applyCslPatch(
+  stored: unknown,
+  patch: object,
+  issues: ValidationItem[],
+): { csl: object; derived: DerivedSource } | undefined {
+  const merged = mergeCslPatch(stored, patch);
+  const derived = checkCsl(merged, '/csl', issues);
+  return derived === undefined ? undefined : { csl: merged as object, derived };
+}
+
 export interface SourceCreateInput {
   readonly type: SourceType;
   readonly csl: object;

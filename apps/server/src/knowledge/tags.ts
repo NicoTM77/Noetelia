@@ -530,3 +530,66 @@ export async function tagRefsOf(
   }
   return refs;
 }
+
+/**
+ * Replaces the live tags of an existing article or source with exactly `tagIds` (`tag_ids` of a
+ * merge patch). The caller holds the lock of the owner and has checked the IDs with
+ * `unusableTagItems`; links to trashed tags are kept so that restoring a tag restores them. A
+ * change is audit-logged and creates no revision (D-052); an unchanged set writes nothing.
+ */
+export async function replaceTags(
+  trx: Trx,
+  now: Date,
+  principalId: string,
+  type: TaggableType,
+  entityId: string,
+  tagIds: readonly string[],
+): Promise<void> {
+  const rows =
+    type === 'article'
+      ? await trx
+          .selectFrom('article_tag as j')
+          .innerJoin('tag as t', 't.id', 'j.tag_id')
+          .select('j.tag_id')
+          .where('j.article_id', '=', entityId)
+          .where('t.trashed_at', 'is', null)
+          .execute()
+      : await trx
+          .selectFrom('source_tag as j')
+          .innerJoin('tag as t', 't.id', 'j.tag_id')
+          .select('j.tag_id')
+          .where('j.source_id', '=', entityId)
+          .where('t.trashed_at', 'is', null)
+          .execute();
+  const current = rows;
+  const have = new Set(current.map((row) => row.tag_id));
+  const want = new Set(tagIds);
+  const removed = [...have].filter((id) => !want.has(id));
+  const added = [...want].filter((id) => !have.has(id));
+  if (removed.length === 0 && added.length === 0) return;
+  if (removed.length > 0) {
+    if (type === 'article') {
+      await trx
+        .deleteFrom('article_tag')
+        .where('article_id', '=', entityId)
+        .where('tag_id', 'in', removed)
+        .execute();
+    } else {
+      await trx
+        .deleteFrom('source_tag')
+        .where('source_id', '=', entityId)
+        .where('tag_id', 'in', removed)
+        .execute();
+    }
+  }
+  if (added.length > 0) {
+    await assignTags(trx, now, type, entityId, added);
+  }
+  await appendAudit(trx, now, {
+    action: type === 'article' ? 'article.updated' : 'source.updated',
+    principalId,
+    entityType: type,
+    entityId,
+    metadata: { tags_added: added.length, tags_removed: removed.length },
+  });
+}

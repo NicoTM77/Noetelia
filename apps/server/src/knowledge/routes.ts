@@ -17,6 +17,7 @@ import {
   listSources,
   type SourceSort,
 } from './read-provenance.ts';
+import { registerRevisionRoutes } from './routes-revisions.ts';
 import { readSourceCreate, SOURCE_TYPES } from './source-input.ts';
 import {
   createArticle,
@@ -42,6 +43,8 @@ const DEFAULT_PAGE_SIZE = 50;
 export interface KnowledgeRouteDeps extends KnowledgeGuardDeps, KnowledgeDeps {
   /** Key that signs the keyset cursors. */
   readonly cursorKey: Buffer;
+  /** Key that signs the confirmation tokens of dry runs (§14.3). */
+  readonly confirmationKey: Buffer;
 }
 
 const quote = (token: string): string => `"${token}"`;
@@ -438,6 +441,7 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
     return sendCreated(reply, outcome);
   });
 
+  registerRevisionRoutes(app, deps);
   registerOrganizationRoutes(app, deps);
 }
 

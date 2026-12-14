@@ -12,6 +12,7 @@ import type { Kysely, Transaction } from 'kysely';
 import type { DatabaseSchema } from '../db/database.ts';
 import { canonicalJson } from '../http/idempotency.ts';
 import { ApiError } from '../http/problem.ts';
+import type { ClaimRemoval } from './confirmation.ts';
 
 /**
  * The write side of provenance (docs/SOURCE_PROVENANCE.md §3–§4; spec/markdown/provenance-1.md
@@ -106,18 +107,19 @@ function citationDigest(citation: {
   });
 }
 
-export interface ClaimDependents {
-  readonly claimIds: readonly string[];
-  /** Citations attached to the removed claims in the previous body. */
-  readonly citations: number;
-}
-
 export interface RecordOptions {
   /**
    * The caller holds the `X-Confirmation-Token` of a matching dry run for removing claims that
    * have dependents (API_SPECIFICATION.md §14.3 "Claim removal"; D-014).
    */
   readonly confirmClaimRemoval: boolean;
+  /** Receives the removed claims that have dependents, confirmed or not (dry run, token digest). */
+  readonly onRemoval?: (removal: ClaimRemoval) => void;
+}
+
+export interface ProvenanceEntry {
+  readonly sectionId: string;
+  readonly ast: DocumentNode;
 }
 
 /**
@@ -132,27 +134,49 @@ export async function recordProvenance(
   sectionId: string,
   ast: DocumentNode,
   options: RecordOptions,
-): Promise<{ claims: number; citations: number }> {
-  const derived = extractProvenance(ast);
+): Promise<void> {
+  await recordProvenanceBatch(trx, now, [{ sectionId, ast }], options);
+}
+
+/**
+ * The same for several sections of one write (a document save, the revert of an article). A claim
+ * or citation ID that moves from one of these sections to another in the same write keeps its ID
+ * (and a claim its `created_at`): ownership is settled by the whole write, not section by section,
+ * so the moving ID is released before it is taken (§14.3 "Claim removal": a claim whose directive
+ * moves to another section in the same write is not removed).
+ */
+export async function recordProvenanceBatch(
+  trx: Trx,
+  now: Date,
+  entries: readonly ProvenanceEntry[],
+  options: RecordOptions,
+): Promise<void> {
+  if (entries.length === 0) return;
+  const sectionIds = entries.map((entry) => entry.sectionId);
+  const derivedBySection = new Map(
+    entries.map((entry) => [entry.sectionId, extractProvenance(entry.ast)]),
+  );
 
   const [previousClaims, previousCitations, previousSources] = await Promise.all([
-    trx.selectFrom('claim').selectAll().where('section_id', '=', sectionId).execute(),
+    trx.selectFrom('claim').selectAll().where('section_id', 'in', sectionIds).execute(),
     trx
       .selectFrom('citation')
       .select(['id', 'claim_id', 'kind', 'stance', 'passage', 'note', 'ordinal'])
-      .where('section_id', '=', sectionId)
+      .where('section_id', 'in', sectionIds)
       .orderBy('ordinal')
       .execute(),
     trx
       .selectFrom('citation_source as cs')
       .innerJoin('citation as c', 'c.id', 'cs.citation_id')
       .select(['cs.citation_id', 'cs.position', 'cs.source_id', 'cs.locator_json'])
-      .where('c.section_id', '=', sectionId)
+      .where('c.section_id', 'in', sectionIds)
       .orderBy('cs.position')
       .execute(),
   ]);
 
-  const newIds = new Set(derived.claims.map((claim) => claim.id));
+  const newIds = new Set(
+    [...derivedBySection.values()].flatMap((derived) => derived.claims.map((claim) => claim.id)),
+  );
   const removed = previousClaims.filter((claim) => !newIds.has(claim.id)).map((claim) => claim.id);
   if (removed.length > 0) {
     const attached = previousCitations.filter(
@@ -171,33 +195,36 @@ export async function recordProvenance(
         ]),
       )
       .execute();
-    if ((attached > 0 || linked.length > 0) && !options.confirmClaimRemoval) {
-      const withDependents = removed.filter(
-        (id) =>
-          previousCitations.some((citation) => citation.claim_id === id) ||
-          linked.some((edge) => edge.source_id === id || edge.target_id === id),
-      );
-      throw new ApiError('state_conflict', {
-        errors: [
-          {
-            location: 'body',
-            path: '',
-            code: 'dependents_require_confirmation',
-            message: 'The write removes claims that have dependents.',
-            details: {
-              claim_ids: withDependents,
-              dependents: [
-                ...(attached > 0
-                  ? [{ entity_type: 'claim', kind: 'citation', count: attached }]
-                  : []),
-                ...(linked.length > 0
-                  ? [{ entity_type: 'claim', kind: 'relationship', count: linked.length }]
-                  : []),
-              ],
+    if (attached > 0 || linked.length > 0) {
+      const claimIds = removed
+        .filter(
+          (id) =>
+            previousCitations.some((citation) => citation.claim_id === id) ||
+            linked.some((edge) => edge.source_id === id || edge.target_id === id),
+        )
+        .sort();
+      const dependents = [
+        ...(attached > 0
+          ? [{ entity_type: 'claim', kind: 'citation', count: attached } as const]
+          : []),
+        ...(linked.length > 0
+          ? [{ entity_type: 'claim', kind: 'relationship', count: linked.length } as const]
+          : []),
+      ];
+      options.onRemoval?.({ claimIds, dependents });
+      if (!options.confirmClaimRemoval) {
+        throw new ApiError('state_conflict', {
+          errors: [
+            {
+              location: 'body',
+              path: '',
+              code: 'dependents_require_confirmation',
+              message: 'The write removes claims that have dependents.',
+              details: { claim_ids: claimIds, dependents },
             },
-          },
-        ],
-      });
+          ],
+        });
+      }
     }
   }
 
@@ -219,90 +246,97 @@ export async function recordProvenance(
   }
   const previousById = new Map(previousClaims.map((claim) => [claim.id, claim]));
 
-  // Replace: citations first (they reference claims), then claims that left, then the rest.
-  await trx.deleteFrom('citation').where('section_id', '=', sectionId).execute();
-  if (removed.length > 0) {
-    await trx
-      .deleteFrom('claim')
-      .where('id', 'in', removed)
-      .where('section_id', '=', sectionId)
-      .execute();
+  // Release first: every citation of these sections (they reference claims), then the claims that
+  // left the body or move to another section of this write.
+  await trx.deleteFrom('citation').where('section_id', 'in', sectionIds).execute();
+  const released = previousClaims
+    .filter(
+      (claim) =>
+        !derivedBySection.get(claim.section_id)?.claims.some((kept) => kept.id === claim.id),
+    )
+    .map((claim) => claim.id);
+  if (released.length > 0) {
+    await trx.deleteFrom('claim').where('id', 'in', released).execute();
   }
 
-  const citationsOfClaim = (claimId: string): DerivedCitation[] =>
-    derived.citations.filter(
-      (citation) => citation.target.type === 'claim' && citation.target.id === claimId,
-    );
   try {
-    for (const claim of derived.claims) {
-      const before = previousById.get(claim.id);
-      const digest = canonicalJson({
-        text: claim.text,
-        citations: citationsOfClaim(claim.id).map((citation) => citationDigest(citation)),
-      });
-      if (before === undefined) {
+    for (const { sectionId } of entries) {
+      const derived = derivedBySection.get(sectionId);
+      if (derived === undefined) continue;
+      const citationsOfClaim = (claimId: string): DerivedCitation[] =>
+        derived.citations.filter(
+          (citation) => citation.target.type === 'claim' && citation.target.id === claimId,
+        );
+      for (const claim of derived.claims) {
+        const before = previousById.get(claim.id);
+        const digest = canonicalJson({
+          text: claim.text,
+          citations: citationsOfClaim(claim.id).map((citation) => citationDigest(citation)),
+        });
+        if (before?.section_id === sectionId) {
+          await trx
+            .updateTable('claim')
+            .set({
+              ordinal: claim.ordinal,
+              text: claim.text,
+              updated_at: previousDigest.get(claim.id) === digest ? before.updated_at : now,
+            })
+            .where('id', '=', claim.id)
+            .where('section_id', '=', sectionId)
+            .execute();
+        } else {
+          await trx
+            .insertInto('claim')
+            .values({
+              id: claim.id,
+              section_id: sectionId,
+              ordinal: claim.ordinal,
+              text: claim.text,
+              // A claim that moved here keeps its creation time.
+              created_at: before?.created_at ?? now,
+              updated_at: now,
+            })
+            .execute();
+        }
+      }
+
+      if (derived.citations.length > 0) {
         await trx
-          .insertInto('claim')
-          .values({
-            id: claim.id,
-            section_id: sectionId,
-            ordinal: claim.ordinal,
-            text: claim.text,
-            created_at: now,
-            updated_at: now,
-          })
+          .insertInto('citation')
+          .values(
+            derived.citations.map((citation) => ({
+              id: citation.id,
+              section_id: sectionId,
+              claim_id: citation.target.type === 'claim' ? citation.target.id : null,
+              ordinal: citation.ordinal,
+              kind: citation.kind,
+              stance: citation.stance,
+              passage: citation.passage,
+              note: citation.note,
+              ast_position: JSON.stringify(citation.position),
+            })),
+          )
           .execute();
-      } else {
         await trx
-          .updateTable('claim')
-          .set({
-            ordinal: claim.ordinal,
-            text: claim.text,
-            updated_at: previousDigest.get(claim.id) === digest ? before.updated_at : now,
-          })
-          .where('id', '=', claim.id)
-          .where('section_id', '=', sectionId)
+          .insertInto('citation_source')
+          .values(
+            derived.citations.flatMap((citation) =>
+              citation.sources.map((source, position) => ({
+                citation_id: citation.id,
+                position,
+                source_id: source.source_id,
+                locator_json: source.locator === null ? null : JSON.stringify(source.locator),
+              })),
+            ),
+          )
           .execute();
       }
     }
-
-    if (derived.citations.length > 0) {
-      await trx
-        .insertInto('citation')
-        .values(
-          derived.citations.map((citation) => ({
-            id: citation.id,
-            section_id: sectionId,
-            claim_id: citation.target.type === 'claim' ? citation.target.id : null,
-            ordinal: citation.ordinal,
-            kind: citation.kind,
-            stance: citation.stance,
-            passage: citation.passage,
-            note: citation.note,
-            ast_position: JSON.stringify(citation.position),
-          })),
-        )
-        .execute();
-      await trx
-        .insertInto('citation_source')
-        .values(
-          derived.citations.flatMap((citation) =>
-            citation.sources.map((source, position) => ({
-              citation_id: citation.id,
-              position,
-              source_id: source.source_id,
-              locator_json: source.locator === null ? null : JSON.stringify(source.locator),
-            })),
-          ),
-        )
-        .execute();
-    }
   } catch (error) {
-    // Another transaction created the same claim or citation ID between layer 2 and this write.
+    // Another transaction (or another section of this write) took the same claim or citation ID.
     if (isUniqueViolation(error)) throw idConflict('/body_source');
     throw error;
   }
-  return { claims: derived.claims.length, citations: derived.citations.length };
 }
 
 // ------------------------------------------------------------------------ historical provenance
