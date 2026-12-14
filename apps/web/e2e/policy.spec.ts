@@ -1,5 +1,6 @@
 // The production frame-origin gate (v0.2-1 review, D-084, SECURITY.md §4.3.7 item 7), verified
-// against the production wiring of this card: the process that serves the application document.
+// against the production wiring (apps/server `registerWebApp`, started by
+// apps/server/scripts/web-e2e-server.ts) that serves the application document.
 // It refuses to start without a valid PUBLIC_ORIGIN and never allows the application's own
 // origin as a video frame origin. Plus: the document that is served carries the exact profile.
 import { spawn } from 'node:child_process';
@@ -8,28 +9,46 @@ import { gzipSync } from 'node:zlib';
 
 import { expect, test } from '@playwright/test';
 
-const SERVER = fileURLToPath(new URL('./server.ts', import.meta.url));
+const SERVER = fileURLToPath(new URL('../../server/scripts/web-e2e-server.ts', import.meta.url));
 
-function run(
-  env: Record<string, string>,
-  port: number,
-): Promise<{ code: number | null; stderr: string }> {
+interface RunResult {
+  /** Exit code; `null` when the process was still running when it was stopped. */
+  code: number | null;
+  stderr: string;
+  /** The process reported that it listens: the configuration was accepted. */
+  listening: boolean;
+}
+
+function run(env: Record<string, string>, port: number): Promise<RunResult> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [SERVER], {
       env: { PATH: process.env['PATH'] ?? '', WEB_E2E_PORT: String(port), ...env },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stderr = '';
+    let listening = false;
+    let done = false;
+    const timer = setTimeout(() => {
+      finish(null);
+    }, 8000);
+    function finish(code: number | null): void {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      child.kill();
+      resolve({ code, stderr, listening });
+    }
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (chunk.toString().includes('web test server on')) {
+        listening = true;
+        finish(null);
+      }
+    });
     child.stderr.on('data', (chunk: Buffer) => {
       stderr += chunk.toString();
     });
-    const timer = setTimeout(() => {
-      child.kill();
-      resolve({ code: null, stderr });
-    }, 4000);
     child.on('exit', (code) => {
-      clearTimeout(timer);
-      resolve({ code, stderr });
+      finish(code);
     });
   });
 }
@@ -73,7 +92,7 @@ test.describe('fail closed on PUBLIC_ORIGIN', () => {
       },
       4394,
     );
-    // still running when the timer stopped it: no exit code
+    expect(result.listening).toBe(true);
     expect(result.code).toBeNull();
     expect(result.stderr).toBe('');
   });

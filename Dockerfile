@@ -25,6 +25,7 @@ WORKDIR /repo
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/server/package.json apps/server/package.json
 COPY apps/web/package.json apps/web/package.json
+COPY packages/browser-security/package.json packages/browser-security/package.json
 COPY packages/content/package.json packages/content/package.json
 COPY packages/domain/package.json packages/domain/package.json
 COPY packages/learning/package.json packages/learning/package.json
@@ -33,9 +34,31 @@ RUN pnpm install --frozen-lockfile --filter @noetelia/server...
 COPY tsconfig.base.json ./
 # The server consumes the shared content package through its built output (CON-009, ARCHITECTURE.md §3).
 COPY packages/content packages/content
+# The application serves the knowledge UI with the header profile of this package (SECURITY.md §4.3.2).
+COPY packages/browser-security packages/browser-security
 COPY apps/server apps/server
 RUN pnpm --filter @noetelia/server... build \
  && pnpm --filter @noetelia/server deploy --prod --legacy /out
+
+# The knowledge UI (apps/web, D-041): built here, served by the application on the same origin as
+# the API (docs/UX_REQUIREMENTS.md §1). Only static files reach the runtime image.
+FROM base AS webbuild
+ARG PNPM_VERSION=12.26.0
+RUN npm install --global --ignore-scripts pnpm@${PNPM_VERSION}
+WORKDIR /repo
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/web/package.json apps/web/package.json
+COPY packages/content/package.json packages/content/package.json
+RUN pnpm install --frozen-lockfile --filter @noetelia/web...
+COPY tsconfig.base.json ./
+COPY packages/content packages/content
+COPY apps/web apps/web
+# The build must contain the document, the nonce placeholder that the server replaces per response
+# (docs/SECURITY.md §4.3.4) and the theme bootstrap.
+RUN pnpm --filter @noetelia/web run build \
+ && test -f apps/web/dist/index.html \
+ && grep -q __CSP_NONCE__ apps/web/dist/index.html \
+ && test -f apps/web/dist/theme-init.js
 
 FROM base AS runtime
 # Runtime hardening of the base image (docs/CI_CD.md §2.2 "Runtime image hardening"):
@@ -65,6 +88,8 @@ WORKDIR /app
 COPY --from=build --chown=root:root /out/package.json ./package.json
 COPY --from=build --chown=root:root /out/node_modules ./node_modules
 COPY --from=build --chown=root:root /out/dist ./dist
+# The built knowledge UI, read at start-up from /app/web (WEB_DIR overrides, docs/DEPLOYMENT.md §4).
+COPY --from=webbuild --chown=root:root /repo/apps/web/dist ./web
 # Mount points of the declared volumes (docs/DEPLOYMENT.md §3), owned by the runtime user so that
 # fresh named volumes inherit writable ownership.
 RUN mkdir -p /data/media /data/backups && chown node:node /data/media /data/backups

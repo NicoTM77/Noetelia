@@ -16,6 +16,7 @@ import { DEFAULT_BODY_LIMIT_BYTES, registerHttpConventions } from './http/conven
 import type { ReadinessProbe } from './health.ts';
 import { registerKnowledgeRoutes, type KnowledgeRouteDeps } from './knowledge/routes.ts';
 import { registerMediaRoutes, type MediaRouteDeps } from './media/routes.ts';
+import { registerWebApp, type WebAppOptions } from './web/app.ts';
 
 export type App = FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse, Logger>;
 
@@ -38,6 +39,12 @@ export interface AppOptions {
   readonly knowledge?: KnowledgeRouteDeps;
   /** Media upload and serving (`/api/v1/media`); need `auth`. */
   readonly media?: MediaRouteDeps;
+  /**
+   * The built knowledge UI (`apps/web`), served same origin with the production header profile.
+   * Registering it throws, so the process does not start, when `publicOrigin` is missing or when
+   * a video frame origin is the application's own origin (card v0.2-11).
+   */
+  readonly web?: WebAppOptions;
 }
 
 const REQUEST_ID_HEADER = 'x-request-id';
@@ -118,6 +125,8 @@ export function buildApp(options: AppOptions): App {
   }
   if (options.knowledge !== undefined) registerKnowledgeRoutes(app, options.knowledge);
   if (options.media !== undefined) registerMediaRoutes(app, options.media);
+  // Last: the single-page fallback is a wildcard that every specific route above takes over.
+  if (options.web !== undefined) registerWebApp(app, options.web);
 
   return app;
 }

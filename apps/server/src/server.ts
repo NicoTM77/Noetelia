@@ -15,6 +15,7 @@ import { createJobQueue, type JobQueue } from './jobs/queue.ts';
 import { createMediaContext, type MediaOverrides } from './media/context.ts';
 import type { MediaPolicy } from './media/policy.ts';
 import { prepareVolume } from './media/store.ts';
+import { webAppOptions } from './web/app.ts';
 
 export interface RunningServer {
   readonly app: App;
@@ -84,6 +85,7 @@ export async function startServer(
       .where('key', '=', 'instance_id')
       .executeTakeFirstOrThrow();
     const cursorKey = createHmac('sha256', 'noetelia:cursor:v1').update(instance.value).digest();
+    const web = webAppOptions(config, options.videoHosts ?? [], logger);
     const app = buildApp({
       logger,
       readiness: createReadinessProbe(database.db, logger, { provider }),
@@ -101,6 +103,7 @@ export async function startServer(
           .digest(),
         ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       },
+      ...(web === undefined ? {} : { web }),
       media: {
         service: authService,
         config: config.auth,

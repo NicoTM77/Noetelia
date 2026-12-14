@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -210,5 +210,58 @@ describe('failed startup', () => {
       },
     };
     await expect(startServer(unreachable, logger)).rejects.toThrow('did not become reachable');
+  });
+});
+
+describe('the knowledge UI is served by the started application (card v0.2-11)', () => {
+  let webDir: string;
+  beforeEach(async () => {
+    webDir = await mkdtemp(join(tmpdir(), 'noetelia-web-'));
+    await writeFile(
+      join(webDir, 'index.html'),
+      '<!doctype html><meta property="csp-nonce" nonce="__CSP_NONCE__"><div id="root"></div>',
+    );
+  });
+  afterEach(async () => {
+    await rm(webDir, { recursive: true, force: true });
+  });
+
+  it('serves the document with the production profile next to the API and the health routes', async () => {
+    const server = await start({ web: { dir: webDir, required: true } });
+    const page = await fetch(`${baseUrl(server)}/library`);
+    expect(page.status).toBe(200);
+    const csp = page.headers.get('content-security-policy') ?? '';
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).toMatch(/style-src 'self' 'nonce-[A-Za-z0-9+/=]{22,}'/u);
+    expect(csp).toContain("frame-src 'none'");
+    expect(page.headers.get('cache-control')).toBe('no-store');
+    expect(await page.text()).toContain('<div id="root">');
+    // the API keeps answering the problem body, the health route stays the health route
+    const unknown = await fetch(`${baseUrl(server)}/api/v1/does-not-exist`);
+    expect(unknown.status).toBe(404);
+    expect(unknown.headers.get('content-type')).toContain('application/problem+json');
+    expect((await fetch(`${baseUrl(server)}/health/live`)).status).toBe(200);
+  });
+
+  it('refuses to start when a video provider host is the application’s own host', async () => {
+    const config = configFor({
+      auth: defaultAuthConfig('https://noetelia.example'),
+      web: { dir: webDir, required: true },
+    });
+    await expect(startServer(config, logger, { videoHosts: ['noetelia.example'] })).rejects.toThrow(
+      /own origin/u,
+    );
+  });
+
+  it('refuses to start when WEB_DIR names a directory without a build', async () => {
+    await expect(start({ web: { dir: join(webDir, 'absent'), required: true } })).rejects.toThrow(
+      /does not exist/u,
+    );
+  });
+
+  it('serves the API only, without failing, when the optional default build is absent', async () => {
+    const server = await start({ web: { dir: join(webDir, 'absent'), required: false } });
+    expect((await fetch(`${baseUrl(server)}/library`)).status).toBe(404);
+    expect((await fetch(`${baseUrl(server)}/health/live`)).status).toBe(200);
   });
 });

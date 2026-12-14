@@ -5,7 +5,8 @@ const ORIGIN = `http://localhost:${String(PORT)}`;
 
 // The supported browser matrix (docs/SECURITY.md §4.3.6): the three engines Playwright ships,
 // Chromium (Chrome/Edge), Firefox and WebKit (Safari). The application is served by
-// e2e/server.ts with the production header profile, so every test runs under the enforced CSP.
+// the production wiring of apps/server (scripts/web-e2e-server.ts: buildApp with the web option),
+// so every test runs under the enforced CSP and the fail-closed PUBLIC_ORIGIN gate.
 export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
@@ -22,7 +23,9 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
   webServer: {
-    command: 'pnpm exec vite build && node e2e/server.ts',
+    // The server imports its workspace packages from their built output.
+    command:
+      'pnpm --filter "@noetelia/server^..." run build && pnpm exec vite build && node ../server/scripts/web-e2e-server.ts',
     url: `${ORIGIN}/library`,
     reuseExistingServer: false,
     timeout: 120_000,

@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +9,7 @@ import {
   loadCliConfig,
   loadConfig,
   loadMediaConfig,
+  loadWebConfig,
   parsePublicOrigin,
   parseTrustedProxies,
   readSecret,
@@ -35,6 +38,7 @@ describe('loadConfig', () => {
       },
       auth: defaultAuthConfig(ORIGIN),
       media: { dir: '/data/media', policy: defaultMediaPolicy() },
+      web: { dir: fileURLToPath(new URL('../web/', import.meta.url)), required: false },
     });
   });
 
@@ -301,5 +305,19 @@ describe('describeConnection', () => {
     const described = describeConnection({ connectionString: 'postgres://u:topsecret@h:6543/d' });
     expect(described).toBe('h:6543/d');
     expect(described).not.toContain('topsecret');
+  });
+});
+
+describe('loadWebConfig', () => {
+  it('defaults to the optional web/ directory next to the compiled output', () => {
+    expect(loadWebConfig({})).toEqual({
+      dir: fileURLToPath(new URL('../web/', import.meta.url)),
+      required: false,
+    });
+  });
+
+  it('requires an explicit WEB_DIR to exist and to be absolute', () => {
+    expect(loadWebConfig({ WEB_DIR: '/srv/web' })).toEqual({ dir: '/srv/web', required: true });
+    expect(() => loadWebConfig({ WEB_DIR: 'relative/web' })).toThrow('Invalid WEB_DIR');
   });
 });
