@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- parsed JSON response bodies are read untyped */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
