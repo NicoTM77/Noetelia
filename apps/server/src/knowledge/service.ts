@@ -15,9 +15,11 @@ import {
   newIds,
   saveNewArticle,
   saveNewSection,
+  unusableFolderItems,
   type PlannedSection,
   type WriteContext,
 } from './save.ts';
+import { assignTags, unusableTagItems } from './tags.ts';
 import { saveNewSource } from './source-save.ts';
 import type { SourceCreateInput } from './source-input.ts';
 import {
@@ -156,17 +158,12 @@ export async function createArticle(
 ): Promise<CreatedArticle> {
   const ctx: WriteContext = { now: deps.clock(), principalId };
 
-  // Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown.
-  if (input.tagIds.length > 0) {
-    throw new ApiError('invalid_request', {
-      errors: input.tagIds.map((_, index) => ({
-        location: 'body' as const,
-        path: `/tag_ids/${String(index)}`,
-        code: 'invalid_reference',
-        message: 'The tag does not exist.',
-      })),
-    });
-  }
+  // Unknown or trashed folders and tags are reported together (UN-LIB-07, `invalid_reference`).
+  const placement = [
+    ...(await unusableFolderItems(trx, input.homeFolderId, input.crossListingFolderIds)),
+    ...(await unusableTagItems(trx, input.tagIds)),
+  ];
+  if (placement.length > 0) throw new ApiError('invalid_request', { errors: placement });
 
   const sectionCount = prepared?.document.sections.length ?? 0;
   const ids = await newIds(trx, 1 + sectionCount);
@@ -217,9 +214,11 @@ export async function createArticle(
     language: input.language,
     homeFolderId: input.homeFolderId,
     crossListingFolderIds: input.crossListingFolderIds,
+    tagCount: input.tagIds.length,
     tldr,
     sections,
   });
+  await assignTags(trx, ctx.now, 'article', articleId, input.tagIds);
 
   const full = await getArticle(trx, articleId, { document: true });
   if (full === undefined) throw new Error('the created article cannot be read');
@@ -339,17 +338,8 @@ export async function createSource(
   principalId: string,
   input: SourceCreateInput,
 ): Promise<CreatedSource> {
-  // Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown.
-  if (input.tagIds.length > 0) {
-    throw new ApiError('invalid_request', {
-      errors: input.tagIds.map((_, index) => ({
-        location: 'body' as const,
-        path: `/tag_ids/${String(index)}`,
-        code: 'invalid_reference',
-        message: 'The tag does not exist.',
-      })),
-    });
-  }
+  const unusable = await unusableTagItems(trx, input.tagIds);
+  if (unusable.length > 0) throw new ApiError('invalid_request', { errors: unusable });
   const written = await saveNewSource(
     trx,
     { now: deps.clock(), principalId },
@@ -361,6 +351,7 @@ export async function createSource(
       privateCopyMediaId: input.privateCopyMediaId,
     },
   );
+  await assignTags(trx, deps.clock(), 'source', written.sourceId, input.tagIds);
   const source = await getSource(trx, written.sourceId);
   if (source === undefined) throw new Error('the created source cannot be read');
   return {

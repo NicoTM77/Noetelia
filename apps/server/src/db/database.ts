@@ -93,12 +93,12 @@ export type JsonColumn<T> = ColumnType<T, string, string>;
 export type Language = 'de' | 'en';
 export type ChangeClass = 'editorial' | 'refined' | 'superseded';
 
-/** `0004_knowledge`: the minimal folder an article needs; card v0.2-8 extends it. */
+/** `0004_knowledge`, extended by `0007_organization`: `name_key` is the key of names-1.md §1. */
 export interface FolderTable {
   id: Generated<string>;
   parent_id: string | null;
   name: string;
-  revision: string;
+  name_key: string;
   created_at: Date;
   updated_at: Date;
   trashed_at: Date | null;
@@ -160,6 +160,17 @@ export interface RevisionTable {
 
 export type MediaState = 'pending' | 'live' | 'withdrawn' | 'retiring';
 
+/** One entry of `media.renditions` (the original is not listed: its fields are columns). */
+export interface MediaRenditionRecord {
+  readonly rendition: string;
+  readonly width: number;
+  readonly height: number;
+  readonly media_type: string;
+  readonly byte_size: number;
+  /** SHA-256 of the rendition's bytes: the strong `ETag` of the read (API_SPECIFICATION.md §8.5.1). */
+  readonly sha256: string;
+}
+
 /** MEDIA_STORAGE.md §3.1; the upload and collection logic arrive with cards v0.2-7 and v0.2-13. */
 export interface MediaTable {
   id: Generated<string>;
@@ -168,7 +179,10 @@ export interface MediaTable {
   content_hash: string | null;
   media_type: string | null;
   byte_size: number | string | null;
-  renditions: Generated<JsonColumn<unknown[]>>;
+  renditions: ColumnType<MediaRenditionRecord[], string | undefined, string>;
+  width: Generated<number | null>;
+  height: Generated<number | null>;
+  duration_seconds: Generated<number | null>;
   created_at: Date;
   created_by: string | null;
   expires_at: Date | null;
@@ -237,6 +251,65 @@ export interface CitationSourceTable {
   locator_json: JsonColumn<object> | null;
 }
 
+/** `0007_organization`: a flat tag; its name and aliases are rows of `tag_key`. */
+export interface TagTable {
+  id: Generated<string>;
+  name: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
+export interface TagKeyTable {
+  /** The comparison key of names-1.md §1; one namespace for names and aliases. */
+  key: string;
+  tag_id: string;
+  kind: 'name' | 'alias';
+  display: string;
+}
+
+export interface ArticleTagTable {
+  article_id: string;
+  tag_id: string;
+  created_at: Date;
+}
+
+export interface SourceTagTable {
+  source_id: string;
+  tag_id: string;
+  created_at: Date;
+}
+
+export type RelationshipType =
+  | 'prerequisite_of'
+  | 'follow_up'
+  | 'related'
+  | 'specializes'
+  | 'part_of'
+  | 'example_of'
+  | 'contrasts_with'
+  | 'references'
+  | 'disputes'
+  | 'supports';
+export type RelationshipEndType = 'article' | 'section' | 'claim';
+
+export interface RelationshipTable {
+  id: Generated<string>;
+  type: RelationshipType;
+  source_type: RelationshipEndType;
+  source_id: string;
+  target_type: RelationshipEndType;
+  target_id: string;
+  strength: 'essential' | 'helpful' | null;
+  note: string | null;
+  citation_id: string | null;
+  created_by: string;
+  revision: string;
+  created_at: Date;
+  updated_at: Date;
+  trashed_at: Date | null;
+}
+
 export interface IdempotencyRecordTable {
   principal_id: string;
   operation: string;
@@ -267,6 +340,11 @@ export interface DatabaseSchema {
   claim: ClaimTable;
   citation: CitationTable;
   citation_source: CitationSourceTable;
+  tag: TagTable;
+  tag_key: TagKeyTable;
+  article_tag: ArticleTagTable;
+  source_tag: SourceTagTable;
+  relationship: RelationshipTable;
   idempotency_record: IdempotencyRecordTable;
 }
 

@@ -12,6 +12,7 @@ import type { DatabaseSchema, Language } from '../db/database.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
 import { sourceLinkTargets, sourceSummaries } from './read-provenance.ts';
 import { depthFirst, DIALECT_VERSION } from './save.ts';
+import { tagRefsOf, type TagRef } from './tags.ts';
 
 /**
  * Read models of articles and sections: the representations of `spec/openapi/v1.yaml`
@@ -29,14 +30,14 @@ export interface RichText {
   ast: unknown;
 }
 
-interface FolderRef {
+export interface FolderRef {
   id: string;
   name: string;
   path: { id: string; name: string }[];
 }
 
 /** Folder references with their breadcrumb from the root folder (UN-LIB-04). */
-async function folderRefs(db: Db, ids: readonly string[]): Promise<Map<string, FolderRef>> {
+export async function folderRefs(db: Db, ids: readonly string[]): Promise<Map<string, FolderRef>> {
   const wanted = [...new Set(ids)];
   const refs = new Map<string, FolderRef>();
   if (wanted.length === 0) return refs;
@@ -223,7 +224,7 @@ interface ArticleRow {
   updated_at: Date;
 }
 
-function summaryOf(row: ArticleRow, folders: Map<string, FolderRef>) {
+function summaryOf(row: ArticleRow, folders: Map<string, FolderRef>, tags: readonly TagRef[]) {
   return {
     id: row.id,
     revision: row.revision,
@@ -231,8 +232,7 @@ function summaryOf(row: ArticleRow, folders: Map<string, FolderRef>) {
     description: row.description,
     language: row.language,
     home_folder: homeFolder(folders, row.home_folder_id),
-    // Tags arrive with card v0.2-8.
-    tags: [] as { id: string; name: string }[],
+    tags: [...tags],
     created_at: iso(row.created_at),
     updated_at: iso(row.updated_at),
   };
@@ -319,8 +319,13 @@ export async function listArticles(db: Db, options: ArticleListOptions) {
              where cl.article_id = a.id and cl.folder_id in ${scope}))`,
     );
   }
-  // Tags arrive with card v0.2-8: until then no tag exists, so a tag filter matches nothing.
-  if (options.tagIds.length > 0) query = query.where(sql<boolean>`false`);
+  // Every tag must be carried (AND, UN-LIB-05); an unknown or trashed tag matches nothing.
+  for (const tagId of options.tagIds) {
+    query = query.where(
+      sql<boolean>`exists (select 1 from article_tag at join tag t on t.id = at.tag_id
+        where at.article_id = a.id and at.tag_id = ${tagId}::uuid and t.trashed_at is null)`,
+    );
+  }
   if (after !== undefined) {
     const [key, id] = after;
     if (typeof key !== 'string' || typeof id !== 'string') {
@@ -339,14 +344,21 @@ export async function listArticles(db: Db, options: ArticleListOptions) {
 
   const rows = await query.limit(options.limit + 1).execute();
   const page = rows.slice(0, options.limit);
-  const folders = await folderRefs(
-    db,
-    page.map((row) => row.home_folder_id),
-  );
+  const [folders, tags] = await Promise.all([
+    folderRefs(
+      db,
+      page.map((row) => row.home_folder_id),
+    ),
+    tagRefsOf(
+      db,
+      'article',
+      page.map((row) => row.id),
+    ),
+  ]);
   const last = page[page.length - 1];
   return {
     items: page.map((row) => ({
-      ...summaryOf(row as ArticleRow, folders),
+      ...summaryOf(row as ArticleRow, folders, tags.get(row.id) ?? []),
       ...(options.folderId === undefined ? {} : { cross_listed: row.cross_listed }),
     })),
     next_cursor:
@@ -560,8 +572,9 @@ export async function getArticle(db: Db, id: string, options: ArticleReadOptions
     .executeTakeFirst()) as ArticleRow | undefined;
   if (row === undefined) return undefined;
 
-  const [folders, cross, rows, latest] = await Promise.all([
+  const [folders, tags, cross, rows, latest] = await Promise.all([
     folderRefs(db, [row.home_folder_id]),
+    tagRefsOf(db, 'article', [id]),
     db
       .selectFrom('article_cross_listing')
       .select('folder_id')
@@ -610,7 +623,7 @@ export async function getArticle(db: Db, id: string, options: ArticleReadOptions
   }
 
   return {
-    ...summaryOf(row, folders),
+    ...summaryOf(row, folders, tags.get(id) ?? []),
     cross_listing_folder_ids: cross.map((entry) => entry.folder_id),
     tldr:
       row.tldr_source === null || row.tldr_ast === null

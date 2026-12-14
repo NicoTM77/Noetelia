@@ -36,7 +36,7 @@ export async function insertFolder(
       ...(options.id === undefined ? {} : { id: options.id }),
       parent_id: options.parentId ?? null,
       name: options.name,
-      revision: 'f1',
+      name_key: options.name.toLowerCase(),
       created_at: NOW,
       updated_at: NOW,
       trashed_at: options.trashed === true ? NOW : null,

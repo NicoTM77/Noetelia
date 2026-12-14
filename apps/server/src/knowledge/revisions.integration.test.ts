@@ -649,7 +649,7 @@ describe('article.update', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('refuses unknown or trashed folders, and tags before their card, as invalid_reference', async () => {
+  it('refuses unknown or trashed folders and tags as invalid_reference', async () => {
     const article = await newArticle('# One\n\nText.');
     const trashedFolder = await insertFolder(harness.handle.db, { name: 'Old', trashed: true });
     const bad = await me.patch(
@@ -679,6 +679,115 @@ describe('article.update', () => {
     expect(ok.status, ok.text).toBe(200);
     expect(ok.json<any>().home_folder.id).toBe(moved);
     expect(ok.json<any>().cross_listing_folder_ids).toEqual([folder]);
+  });
+
+  it('replaces the tag set: no revision, an audit entry, trashed tags refused, unchanged sets silent', async () => {
+    const article = await newArticle('# One\n\nText.');
+    const mkTag = async (name: string): Promise<{ id: string }> => {
+      const created = await me.post('/api/v1/tags', { name });
+      expect(created.status, created.text).toBe(201);
+      return created.json<{ id: string }>();
+    };
+    const alpha = await mkTag('Alpha-tags-update');
+    const beta = await mkTag('Beta-tags-update');
+    const before = await counts();
+    const set = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { tag_ids: [alpha.id, beta.id] },
+      match(article.revision),
+    );
+    expect(set.status, set.text).toBe(200);
+    conforms('Article', set.json());
+    expect(
+      set
+        .json<any>()
+        .tags.map((tag: { id: string }) => tag.id)
+        .sort(),
+    ).toEqual([alpha.id, beta.id].sort());
+    // tags are not a revisioned member (D-052): same token, no revision, one audit entry
+    expect(set.json<any>().revision).toBe(article.revision);
+    expect(set.json<any>().save).toMatchObject({ revision_id: null, revision_number: null });
+    const after = await counts();
+    expect(after.revisions).toBe(before.revisions);
+    expect(after.audit).toBe(before.audit + 1);
+    const entry = await harness.handle.db
+      .selectFrom('audit_log')
+      .select(['action', 'metadata'])
+      .where('entity_id', '=', article.id)
+      .where('action', '=', 'article.updated')
+      .executeTakeFirstOrThrow();
+    expect(entry.metadata).toEqual({ tags_added: 2, tags_removed: 0 });
+
+    // the same set again writes nothing; a smaller set removes the other tag
+    const same = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { tag_ids: [beta.id, alpha.id] },
+      match(article.revision),
+    );
+    expect(same.status, same.text).toBe(200);
+    expect((await counts()).audit).toBe(after.audit);
+    const smaller = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { tag_ids: [beta.id] },
+      match(article.revision),
+    );
+    expect(smaller.status, smaller.text).toBe(200);
+    expect(smaller.json<any>().tags.map((tag: { id: string }) => tag.id)).toEqual([beta.id]);
+    const cleared = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { tag_ids: [] },
+      match(article.revision),
+    );
+    expect(cleared.json<any>().tags).toEqual([]);
+
+    // a trashed tag is unusable; the refusal writes nothing
+    await harness.handle.db
+      .updateTable('tag')
+      .set({ trashed_at: new Date() })
+      .where('id', '=', alpha.id)
+      .execute();
+    const trashed = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { tag_ids: [alpha.id] },
+      match(article.revision),
+    );
+    expect(problemOf(trashed, 400, 'invalid_request').errors?.[0]).toMatchObject({
+      path: '/tag_ids/0',
+      code: 'invalid_reference',
+    });
+    expect((await readArticle(article.id)).revision).toBe(article.revision);
+  });
+
+  it('applies tags together with a revisioned change, and reports a bad tag with other problems at once', async () => {
+    const article = await newArticle('# One\n\nText.');
+    const created = await me.post('/api/v1/tags', { name: 'Gamma-tags-update' });
+    const tag = created.json<{ id: string }>();
+    const both = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      { title: 'Renamed', tag_ids: [tag.id], change_class: 'editorial' },
+      match(article.revision),
+    );
+    expect(both.status, both.text).toBe(200);
+    expect(both.json<any>().save.revision_number).toBe(2);
+    expect(both.json<any>().tags.map((t: { id: string }) => t.id)).toEqual([tag.id]);
+    const trashedFolder = await insertFolder(harness.handle.db, {
+      name: 'Old-tags',
+      trashed: true,
+    });
+    const bad = await me.patch(
+      `/api/v1/articles/${article.id}`,
+      {
+        home_folder_id: trashedFolder,
+        tag_ids: [MISSING_ID],
+        change_class: 'editorial',
+      },
+      match(both.json<any>().revision),
+    );
+    expect(
+      problemOf(bad, 400, 'invalid_request')
+        .errors?.map((e) => e.path)
+        .sort(),
+    ).toEqual(['/home_folder_id', '/tag_ids/0']);
   });
 
   it('saves the whole document: headings map to section IDs, texts change, new headings create sections', async () => {
@@ -1299,7 +1408,30 @@ describe('source.update', () => {
     expect((await revisionsOf('source', source.id)).items.map((r) => r.number)).toEqual([3, 2, 1]);
   });
 
-  it('validates the CSL and the media reference, and refuses tags before their card', async () => {
+  it('replaces the tags of a source together with an edit, and a tags-only patch makes no revision', async () => {
+    const source = await createSourceVia(me, { title: 'Tagged source' });
+    const created = await me.post('/api/v1/tags', { name: 'Delta-tags-update' });
+    const tag = created.json<{ id: string }>();
+    const tagsOnly = await me.patch(
+      `/api/v1/sources/${source.id}`,
+      { tag_ids: [tag.id], change_class: 'editorial' },
+      match(source.revision),
+    );
+    expect(tagsOnly.status, tagsOnly.text).toBe(200);
+    expect(tagsOnly.json<any>().tags.map((t: { id: string }) => t.id)).toEqual([tag.id]);
+    expect(tagsOnly.json<any>().revision).toBe(source.revision);
+    expect((await revisionsOf('source', source.id)).items).toHaveLength(1);
+    const edit = await me.patch(
+      `/api/v1/sources/${source.id}`,
+      { notes: 'with tags cleared', tag_ids: [], change_class: 'editorial' },
+      match(source.revision),
+    );
+    expect(edit.status, edit.text).toBe(200);
+    expect(edit.json<any>().tags).toEqual([]);
+    expect((await revisionsOf('source', source.id)).items).toHaveLength(2);
+  });
+
+  it('validates the CSL and the media reference, and refuses unknown tags', async () => {
     const source = await createSourceVia(me, { title: 'Valid' });
     const bad = await me.patch(
       `/api/v1/sources/${source.id}`,
@@ -1497,6 +1629,52 @@ describe('claim removal and moves through section writes (D-014, §14.3 "Claim r
     const snapshot = (await me.get(`/api/v1/revisions/${earlier.id}`)).json<any>().snapshot;
     expect(snapshot.body.source).toContain(`id=${claimId(500)}`);
     expect(snapshot.source_pins).toHaveLength(1);
+  });
+
+  it('counts a live relationship on the removed claim as a dependent (kind relationship, card v0.2-8)', async () => {
+    const article = await newArticle(
+      `# Linked\n\n${claimSpan(claimId(520), 'Water boils.')} Own words.`,
+    );
+    const other = await newArticle(`# Other\n\n${claimSpan(claimId(521), 'Water never boils.')}`);
+    const section = sectionOf(article, 0);
+    const edge = await me.post('/api/v1/relationships', {
+      type: 'disputes',
+      source: { entity_type: 'claim', id: claimId(521) },
+      target: { entity_type: 'claim', id: claimId(520) },
+    });
+    expect(edge.status, edge.text).toBe(201);
+    expect(other.id).not.toBe(article.id);
+    const path = `/api/v1/sections/${section.id}`;
+    const request = { body_source: 'Own words only.', change_class: 'editorial' };
+    const before = await counts();
+
+    const refused = await me.patch(path, request, match(section.revision));
+    expect(problemOf(refused, 409, 'state_conflict').errors?.[0]).toMatchObject({
+      code: 'dependents_require_confirmation',
+      details: {
+        claim_ids: [claimId(520)],
+        dependents: [{ entity_type: 'claim', kind: 'relationship', count: 1 }],
+      },
+    });
+    expect(await counts()).toEqual(before);
+
+    const dry = await me.patch(`${path}?dry_run=true`, request, match(section.revision));
+    expect(dry.status, dry.text).toBe(200);
+    expect(dry.json<any>().dependents).toEqual([
+      { entity_type: 'claim', kind: 'relationship', count: 1 },
+    ]);
+    const ok = await me.patch(path, request, {
+      ...match(section.revision),
+      ...tokenHeader(dry.json<any>().confirmation_token),
+    });
+    expect(ok.status, ok.text).toBe(200);
+    // the relationship is kept and now reads as unavailable at that end
+    const kept = await harness.handle.db
+      .selectFrom('relationship')
+      .select('trashed_at')
+      .where('id', '=', edge.json<any>().id)
+      .executeTakeFirstOrThrow();
+    expect(kept.trashed_at).toBeNull();
   });
 
   it('a token whose dependents changed without a new revision is void', async () => {

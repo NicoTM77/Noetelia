@@ -36,6 +36,18 @@ export const AUDIT_ACTIONS = [
   'article.updated',
   'section.updated',
   'revision.reverted',
+  // Organization (D-048, D-052): folders, tags and relationships are audit-logged, not
+  // revision-snapshotted; identifiers and the names of the changed members only.
+  'folder.created',
+  'folder.updated',
+  'tag.created',
+  'tag.updated',
+  'relationship.created',
+  // Media (MEDIA_STORAGE.md §9): identifiers and scalar metadata only, never the content hash.
+  'media.uploaded',
+  'media.upload.rejected',
+  'media.sweep.run',
+  'media.integrity.failed',
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -182,11 +182,35 @@ export async function recordProvenanceBatch(
     const attached = previousCitations.filter(
       (citation) => citation.claim_id !== null && removed.includes(citation.claim_id),
     ).length;
-    if (attached > 0) {
+    // Live relationships (`disputes`, `supports`) that name a removed claim are dependents too
+    // (API_SPECIFICATION.md §14.3 "Claim removal"; D-018). They are kept and read as unavailable.
+    const linked = await trx
+      .selectFrom('relationship')
+      .select(['source_id', 'target_id'])
+      .where('trashed_at', 'is', null)
+      .where((eb) =>
+        eb.or([
+          eb.and([eb('source_type', '=', 'claim'), eb('source_id', 'in', removed)]),
+          eb.and([eb('target_type', '=', 'claim'), eb('target_id', 'in', removed)]),
+        ]),
+      )
+      .execute();
+    if (attached > 0 || linked.length > 0) {
       const claimIds = removed
-        .filter((id) => previousCitations.some((citation) => citation.claim_id === id))
+        .filter(
+          (id) =>
+            previousCitations.some((citation) => citation.claim_id === id) ||
+            linked.some((edge) => edge.source_id === id || edge.target_id === id),
+        )
         .sort();
-      const dependents = [{ entity_type: 'claim', kind: 'citation', count: attached }] as const;
+      const dependents = [
+        ...(attached > 0
+          ? [{ entity_type: 'claim', kind: 'citation', count: attached } as const]
+          : []),
+        ...(linked.length > 0
+          ? [{ entity_type: 'claim', kind: 'relationship', count: linked.length } as const]
+          : []),
+      ];
       options.onRemoval?.({ claimIds, dependents });
       if (!options.confirmClaimRemoval) {
         throw new ApiError('state_conflict', {

@@ -14,11 +14,11 @@ for the derived list, which is included here deliberately.
 Pinned input: SecLists commit `d768eca266c5332ba677e03db1a7f4b41e4e1eb4` (2026-12-08), directory
 `Passwords/Common-Credentials/`:
 
-| File                                         | SHA-256                                                            |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| `Pwdb_top-1000000.txt`                       | `e9a88f67aafe65496682dc374559ee714e978bee50314767494c3e37a18c9fc8` |
-| `xato-net-10-million-passwords-1000000.txt`  | `424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51` |
-| `100k-most-used-passwords-NCSC.txt`          | `c2e5696882c603b76bb67a47ee970897e5a76fc4c3f5547abe3d0ca340c576e0` |
+| File                                        | SHA-256                                                            |
+| ------------------------------------------- | ------------------------------------------------------------------ |
+| `Pwdb_top-1000000.txt`                      | `e9a88f67aafe65496682dc374559ee714e978bee50314767494c3e37a18c9fc8` |
+| `xato-net-10-million-passwords-1000000.txt` | `424a3e03a17df0a2bc2b3ca749d81b04e79d59cb7aeec8876a5a3f308d0caf51` |
+| `100k-most-used-passwords-NCSC.txt`         | `c2e5696882c603b76bb67a47ee970897e5a76fc4c3f5547abe3d0ca340c576e0` |
 
 ## What the generated file contains
 

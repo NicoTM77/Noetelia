@@ -27,6 +27,7 @@ import {
 import type { PreparedDocument } from './service.ts';
 import { saveSourceChange } from './source-save.ts';
 import { restoredStructure } from './structure.ts';
+import { replaceTags, unusableTagItems } from './tags.ts';
 import { checkCsl } from './source-input.ts';
 import {
   canonicalSource,
@@ -75,19 +76,25 @@ const affectedOf = (changes: readonly ArticleRevisionChange[]) =>
     previous_revision: change.previousRevision ?? '',
   }));
 
-/** Tags arrive with card v0.2-8: until then no tag exists, so every ID is unknown. */
-function tagIssues(tagIds: readonly string[] | undefined): ValidationItem[] {
-  return (tagIds ?? []).map((_, index) => ({
-    location: 'body' as const,
-    path: `/tag_ids/${String(index)}`,
-    code: 'invalid_reference',
-    message: 'The tag does not exist.',
-  }));
-}
-
-function tagsUnavailable(tagIds: readonly string[] | undefined): void {
-  const errors = tagIssues(tagIds);
-  if (errors.length > 0) throw new ApiError('invalid_request', { errors });
+/**
+ * Runs a writer and reports `extra` validation items together with the writer's own (§8.6: every
+ * problem at once); with no writer problem the extra items alone refuse the write.
+ */
+async function withExtraItems<T>(
+  extra: readonly ValidationItem[],
+  write: () => Promise<T>,
+): Promise<T> {
+  let result: T;
+  try {
+    result = await write();
+  } catch (error) {
+    if (extra.length > 0 && error instanceof ApiError && error.code === 'invalid_request') {
+      throw new ApiError('invalid_request', { errors: [...(error.errors ?? []), ...extra] });
+    }
+    throw error;
+  }
+  if (extra.length > 0) throw new ApiError('invalid_request', { errors: [...extra] });
+  return result;
 }
 
 function alreadyCurrent(): ApiError {
@@ -257,9 +264,9 @@ export async function updateSource(
   gate.precheck(superseded);
   // The merged CSL and the media reference are validated by the writer under the source lock;
   // an unknown tag is reported together with what it finds (§8.6: every problem at once).
-  const tagErrors = tagIssues(input.tagIds);
-  try {
-    await saveSourceChange(trx, { now: deps.clock(), principalId }, sourceId, {
+  const tagErrors = await unusableTagItems(trx, input.tagIds ?? []);
+  await withExtraItems(tagErrors, () =>
+    saveSourceChange(trx, { now: deps.clock(), principalId }, sourceId, {
       ...(input.type === undefined ? {} : { type: input.type }),
       ...(input.csl === undefined ? {} : { cslPatch: input.csl }),
       ...(input.notes === undefined ? {} : { notes: input.notes }),
@@ -268,14 +275,11 @@ export async function updateSource(
         : { privateCopyMediaId: input.privateCopyMediaId }),
       meta: metaOf(input.declaration),
       expectedRevision,
-    });
-  } catch (error) {
-    if (tagErrors.length > 0 && error instanceof ApiError && error.code === 'invalid_request') {
-      throw new ApiError('invalid_request', { errors: [...(error.errors ?? []), ...tagErrors] });
-    }
-    throw error;
+    }),
+  );
+  if (input.tagIds !== undefined) {
+    await replaceTags(trx, deps.clock(), principalId, 'source', sourceId, input.tagIds);
   }
-  if (tagErrors.length > 0) throw new ApiError('invalid_request', { errors: tagErrors });
   const dry = gate.settle(superseded, undefined, []);
   if (dry !== undefined) return { kind: 'dry_run', result: dry };
   const source = await getSource(trx, sourceId);
@@ -322,7 +326,7 @@ export async function updateArticle(
     .executeTakeFirst();
   if (current === undefined) throw new ApiError('not_found');
   assertCurrent(articleId, current.revision, expectedRevision);
-  tagsUnavailable(input.tagIds);
+  const tagErrors = await unusableTagItems(trx, input.tagIds ?? []);
 
   const declaration = input.declaration;
   const superseded = declaration?.changeClass === 'superseded';
@@ -467,16 +471,23 @@ export async function updateArticle(
       ? {}
       : { crossListingFolderIds: input.crossListingFolderIds }),
   };
-  const written = await saveArticleChange(trx, { now: deps.clock(), principalId }, articleId, {
-    expectedRevision,
-    metadata,
-    ...(tldr === undefined ? {} : { tldr }),
-    ...(plans === undefined ? {} : { sections: plans }),
-    meta:
-      declaration === undefined ? { changeClass: 'editorial', reason: null } : metaOf(declaration),
-    confirmClaimRemoval: confirmed,
-    onRemoval: removal.record,
-  });
+  const written = await withExtraItems(tagErrors, () =>
+    saveArticleChange(trx, { now: deps.clock(), principalId }, articleId, {
+      expectedRevision,
+      metadata,
+      ...(tldr === undefined ? {} : { tldr }),
+      ...(plans === undefined ? {} : { sections: plans }),
+      meta:
+        declaration === undefined
+          ? { changeClass: 'editorial', reason: null }
+          : metaOf(declaration),
+      confirmClaimRemoval: confirmed,
+      onRemoval: removal.record,
+    }),
+  );
+  if (input.tagIds !== undefined) {
+    await replaceTags(trx, deps.clock(), principalId, 'article', articleId, input.tagIds);
+  }
   const dry = gate.settle(superseded, removal.value, warnings);
   if (dry !== undefined) return { kind: 'dry_run', result: dry };
 

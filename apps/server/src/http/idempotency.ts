@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { sql, type Transaction } from 'kysely';
+import { sql, type Kysely, type Transaction } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.ts';
 import { ApiError, type ValidationItem } from './problem.ts';
@@ -115,6 +115,39 @@ export interface IdempotencyScope {
 }
 
 type Trx = Transaction<DatabaseSchema>;
+
+/**
+ * The recorded outcome of an earlier request with this key, without executing anything: the
+ * early lookup of an operation whose work is expensive (a media upload is received and hashed
+ * first, so its fingerprint is known before it is processed). `undefined` when the key is free or
+ * its record has expired; the same fingerprint replays, another one is `409 idempotency_key_reused`.
+ * `runIdempotent` repeats the check under the key's lock, so this is an optimisation, not the guard.
+ */
+export async function lookupRecorded(
+  db: Kysely<DatabaseSchema> | Trx,
+  scope: IdempotencyScope,
+  now: Date,
+): Promise<RecordedResponse | undefined> {
+  const existing = await db
+    .selectFrom('idempotency_record')
+    .selectAll()
+    .where('principal_id', '=', scope.principalId)
+    .where('operation', '=', scope.operation)
+    .where('key', '=', scope.key)
+    .executeTakeFirst();
+  if (
+    existing === undefined ||
+    now.getTime() - existing.completed_at.getTime() >= IDEMPOTENCY_RETENTION_SECONDS * 1000
+  ) {
+    return undefined;
+  }
+  if (existing.fingerprint !== scope.fingerprint) throw new ApiError('idempotency_key_reused');
+  return {
+    status: existing.status,
+    body: existing.response,
+    headers: existing.response_headers,
+  };
+}
 
 /**
  * Runs `execute` inside `trx` under the idempotency protocol and records its `2xx` outcome. Call

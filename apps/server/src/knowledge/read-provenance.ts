@@ -5,6 +5,7 @@ import { sql, type Kysely } from 'kysely';
 import type { DatabaseSchema } from '../db/database.ts';
 import { canonicalJson } from '../http/idempotency.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import { tagRefsOf, type TagRef } from './tags.ts';
 
 /**
  * Read models of sources, claims and citations: the representations `SourceSummary`, `Source`,
@@ -45,7 +46,7 @@ const SUMMARY_COLUMNS = [
   'updated_at',
 ] as const;
 
-export function sourceSummary(row: SourceRow) {
+export function sourceSummary(row: SourceRow, tags: readonly TagRef[]) {
   return {
     id: row.id,
     revision: row.revision,
@@ -55,8 +56,7 @@ export function sourceSummary(row: SourceRow) {
     year: row.year,
     url: row.url,
     language: row.language,
-    // Tags arrive with card v0.2-8.
-    tags: [] as { id: string; name: string }[],
+    tags: [...tags],
     created_at: iso(row.created_at),
     updated_at: iso(row.updated_at),
   };
@@ -93,8 +93,9 @@ export async function getSource(db: Db, id: string) {
     .executeTakeFirst();
   if (row === undefined) return undefined;
   const [citations, claims] = (await usageOf(db, [id])).get(id) ?? [0, 0];
+  const tags = (await tagRefsOf(db, 'source', [id])).get(id) ?? [];
   return {
-    ...sourceSummary(row),
+    ...sourceSummary(row, tags),
     csl: row.csl,
     notes: row.notes,
     private_copy_media_id: row.private_copy_media_id,
@@ -117,7 +118,12 @@ export async function sourceSummaries(db: Db, ids: readonly string[]) {
     .where('id', 'in', wanted)
     .orderBy('id')
     .execute();
-  return rows.map(sourceSummary);
+  const tags = await tagRefsOf(
+    db,
+    'source',
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => sourceSummary(row, tags.get(row.id) ?? []));
 }
 
 /** Title and trash state of linked sources (`Included.link_targets`, UN-READ-05). */
@@ -195,8 +201,13 @@ export async function listSources(db: Db, options: SourceListOptions) {
     );
   }
   if (options.types.length > 0) query = query.where('s.type', 'in', [...options.types]);
-  // Tags arrive with card v0.2-8: until then no tag exists, so a tag filter matches nothing.
-  if (options.tagIds.length > 0) query = query.where(sql<boolean>`false`);
+  // Every tag must be carried (AND); an unknown or trashed tag matches nothing (UN-EDIT-09).
+  for (const tagId of options.tagIds) {
+    query = query.where(
+      sql<boolean>`exists (select 1 from source_tag st join tag t on t.id = st.tag_id
+        where st.source_id = s.id and st.tag_id = ${tagId}::uuid and t.trashed_at is null)`,
+    );
+  }
   if (after !== undefined) {
     const [key, id] = after;
     if (typeof key !== 'string' || typeof id !== 'string') {
@@ -218,8 +229,13 @@ export async function listSources(db: Db, options: SourceListOptions) {
   const rows = await query.limit(options.limit + 1).execute();
   const page = rows.slice(0, options.limit);
   const last = page[page.length - 1];
+  const tags = await tagRefsOf(
+    db,
+    'source',
+    page.map((row) => row.id),
+  );
   return {
-    items: page.map((row) => sourceSummary(row)),
+    items: page.map((row) => sourceSummary(row, tags.get(row.id) ?? [])),
     next_cursor:
       rows.length > options.limit && last !== undefined
         ? encodeCursor(options.key, binding, [last.sort_key, last.id])
@@ -316,15 +332,32 @@ export interface ClaimRepresentation {
   updated_at: string;
 }
 
-function claimRepresentation(row: ClaimRow, citations: CitationOut[]): ClaimRepresentation {
+/** The claims that are the target of a live `disputes` relationship (card v0.2-8, D-018). */
+async function disputedByRelationship(db: Db, ids: readonly string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const rows = await db
+    .selectFrom('relationship')
+    .select('target_id')
+    .where('type', '=', 'disputes')
+    .where('trashed_at', 'is', null)
+    .where('target_id', 'in', [...ids])
+    .execute();
+  return new Set(rows.map((row) => row.target_id));
+}
+
+function claimRepresentation(
+  row: ClaimRow,
+  citations: CitationOut[],
+  disputedByEdge: boolean,
+): ClaimRepresentation {
   const body = {
     id: row.id,
     article_id: row.article_id,
     section_id: row.section_id,
     text: row.text,
     citations,
-    // A `contradicts` citation disputes the claim (D-015); `disputes` relationships join in card v0.2-8.
-    disputed: citations.some((citation) => citation.stance === 'contradicts'),
+    // A `contradicts` citation (D-015) or a `disputes` relationship (D-018) disputes the claim.
+    disputed: disputedByEdge || citations.some((citation) => citation.stance === 'contradicts'),
     created_at: iso(row.created_at),
     updated_at: iso(row.updated_at),
   };
@@ -344,7 +377,8 @@ export async function getClaim(db: Db, id: string): Promise<ClaimRepresentation 
     .executeTakeFirst();
   if (row === undefined) return undefined;
   const citations = await citationsOfClaims(db, [id]);
-  return claimRepresentation(row, citations.get(id) ?? []);
+  const disputed = await disputedByRelationship(db, [id]);
+  return claimRepresentation(row, citations.get(id) ?? [], disputed.has(id));
 }
 
 export interface ClaimListOptions {
@@ -454,9 +488,15 @@ export async function listClaims(db: Db, options: ClaimListOptions) {
     db,
     page.map((row) => row.id),
   );
+  const disputed = await disputedByRelationship(
+    db,
+    page.map((row) => row.id),
+  );
   const last = page[page.length - 1];
   return {
-    items: page.map((row) => claimRepresentation(row, citations.get(row.id) ?? [])),
+    items: page.map((row) =>
+      claimRepresentation(row, citations.get(row.id) ?? [], disputed.has(row.id)),
+    ),
     next_cursor:
       rows.length > options.limit && last !== undefined
         ? encodeCursor(options.key, binding, [last.article_id, last.path, last.ordinal, last.id])
