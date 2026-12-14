@@ -87,6 +87,8 @@ export interface FixtureOptions {
   runner?: ProcessRunner;
   hooks?: UploadHooks;
   freeSpace?: () => Promise<number>;
+  /** Registers the media recovery job on the queue (off by default in tests). */
+  mediaRecovery?: boolean;
 }
 
 export async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
@@ -97,7 +99,11 @@ export async function fixture(options: FixtureOptions = {}): Promise<Fixture> {
     ...(options.hooks === undefined ? {} : { hooks: options.hooks }),
     ...(options.freeSpace === undefined ? {} : { freeSpace: options.freeSpace }),
   };
-  const harness = await startHarness({ bearer: registry.resolver, media });
+  const harness = await startHarness({
+    bearer: registry.resolver,
+    media,
+    ...(options.mediaRecovery === undefined ? {} : { mediaRecovery: options.mediaRecovery }),
+  });
   const owner = await provisionOwner(harness);
   const validators = createOpenApiValidators(loadOpenApi());
   const client = async (

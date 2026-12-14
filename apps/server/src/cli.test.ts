@@ -40,6 +40,38 @@ describe('noetelia CLI (D-036)', () => {
     expect(err.join('')).toContain('Usage:');
   });
 
+  it.each([
+    [['media']],
+    [['media', 'collect']],
+    [['media', 'gc', '--force']],
+    [['media', 'gc', '--dry-run', 'extra']],
+    [['media', 'gc', 'now']],
+    [['media', 'gc', '--dry-run=true']],
+  ])('rejects %j as a usage error without touching the database', async (args) => {
+    const { io, err } = capture();
+    expect(await runCli(args, { env: {}, io })).toBe(2);
+    expect(err.join('')).toContain('Usage:');
+  });
+
+  it('lists the collection command in the usage, with its dry run', () => {
+    expect(USAGE).toContain('noetelia media gc [--dry-run]');
+  });
+
+  it('reports a missing database configuration of the media command without secrets', async () => {
+    const { io, err } = capture();
+    expect(await runCli(['media', 'gc', '--dry-run'], { env: { DATABASE_HOST: 'db' }, io })).toBe(1);
+    expect(err.join('')).toContain('Database not configured');
+    const second = capture();
+    expect(
+      await runCli(['media', 'gc'], {
+        env: { DATABASE_URL: 'postgres://u:super-secret@h/d', MEDIA_GC_GRACE_SECONDS: '60' },
+        io: second.io,
+      }),
+    ).toBe(1);
+    expect(second.err.join('')).toContain('Invalid MEDIA_GC_GRACE_SECONDS');
+    expect(second.err.join('')).not.toContain('super-secret');
+  });
+
   it('reports a missing PUBLIC_ORIGIN or database configuration without secrets', async () => {
     const { io, err } = capture();
     expect(

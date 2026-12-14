@@ -10,6 +10,7 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises';
+import type { Dirent } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -224,4 +225,70 @@ export async function freeBytes(root: string): Promise<number> {
 /** Names of a directory (used by tests and the recovery sweeps). */
 export async function listDirectory(path: string): Promise<string[]> {
   return guarded('readdir', () => readdir(path));
+}
+
+const ID_SOURCE = ID.source.slice(1, -1);
+const INCOMING_NAME = new RegExp(`^(${ID_SOURCE})\\.(?:part|out|r[1-9][0-9]{0,4})$`, 'u');
+const OBJECT_NAME = new RegExp(
+  `^([0-9a-f]{64})-(${ID_SOURCE})(?:\\.r[1-9][0-9]{0,4})?$`,
+  'u',
+);
+
+/**
+ * The copy ID named by a file of the volume, or `undefined` for a name that does not follow the
+ * naming pattern of §3.1 (`directory` is `incoming`, or the `objects/` sub-directory). Only a
+ * name that matches is ever considered for removal by the orphan-file sweep.
+ */
+export function copyIdOfFile(directory: 'incoming' | string, name: string): string | undefined {
+  if (directory === 'incoming') return INCOMING_NAME.exec(name)?.[1];
+  const match = OBJECT_NAME.exec(name);
+  if (match === null || match[1]?.slice(0, 2) !== directory) return undefined;
+  return match[2];
+}
+
+/** One regular file of the volume that follows the naming pattern. */
+export interface VolumeFile {
+  readonly path: string;
+  readonly id: string;
+  readonly size: number;
+  readonly modifiedMs: number;
+}
+
+/**
+ * Walks `incoming/` and `objects/<xx>/` and yields every regular file whose name follows the
+ * pattern of §3.1, with its copy ID. Anything else (a foreign file, a directory, a symbolic link)
+ * is skipped, never reported. A directory that does not exist yields nothing.
+ */
+export async function* walkVolume(root: string): AsyncGenerator<VolumeFile> {
+  const listing = async (directory: string): Promise<Dirent[]> => {
+    try {
+      return await readdir(directory, { withFileTypes: true });
+    } catch (error) {
+      if (codeOf(error) === 'ENOENT' || codeOf(error) === 'ENOTDIR') return [];
+      throw new StorageError('readdir', codeOf(error));
+    }
+  };
+  const directories: { path: string; label: string }[] = [
+    { path: join(root, 'incoming'), label: 'incoming' },
+  ];
+  for (const entry of await listing(join(root, 'objects'))) {
+    if (entry.isDirectory() && /^[0-9a-f]{2}$/u.test(entry.name)) {
+      directories.push({ path: join(root, 'objects', entry.name), label: entry.name });
+    }
+  }
+  for (const { path, label } of directories) {
+    for (const entry of await listing(path)) {
+      if (!entry.isFile()) continue;
+      const id = copyIdOfFile(label, entry.name);
+      if (id === undefined) continue;
+      const file = join(path, entry.name);
+      try {
+        const info = await stat(file);
+        if (info.isFile()) yield { path: file, id, size: info.size, modifiedMs: info.mtimeMs };
+      } catch (error) {
+        // Removed since the listing (an upload moved it, a cleaner unlinked it): nothing to report.
+        if (codeOf(error) !== 'ENOENT') throw new StorageError('stat', codeOf(error));
+      }
+    }
+  }
 }

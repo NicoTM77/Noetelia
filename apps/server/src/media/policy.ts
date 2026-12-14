@@ -47,11 +47,20 @@ export interface MediaConcurrency {
   readonly processingSlots: number;
 }
 
+/** Collection (docs/MEDIA_STORAGE.md §6.2): the minimum age before a copy may be collected. */
+export interface MediaCollection {
+  /** `gc_grace_seconds`: minimum age of an unreferenced or withdrawn copy (seven days). */
+  readonly graceSeconds: number;
+  /** `gc_grace_min_seconds`: the lowest value an operator may configure (24 hours). */
+  readonly graceMinSeconds: number;
+}
+
 export interface MediaPolicy {
   readonly types: readonly MediaTypePolicy[];
   readonly uploadByteCeiling: number;
   readonly renditionWidths: readonly number[];
   readonly timings: MediaTimings;
+  readonly collection: MediaCollection;
   readonly concurrency: MediaConcurrency;
   readonly freeSpaceReserveBytes: number;
 }
@@ -143,6 +152,11 @@ export const DEFAULT_TIMINGS: MediaTimings = {
   claimLeaseSeconds: 600,
 };
 
+export const DEFAULT_COLLECTION: MediaCollection = {
+  graceSeconds: 604_800,
+  graceMinSeconds: 86_400,
+};
+
 export const DEFAULT_CONCURRENCY: MediaConcurrency = {
   maxInFlightPerPrincipal: 2,
   maxInFlightTotal: 4,
@@ -157,6 +171,7 @@ export function defaultMediaPolicy(): MediaPolicy {
     uploadByteCeiling: UPLOAD_BYTE_CEILING,
     renditionWidths: RENDITION_WIDTHS,
     timings: DEFAULT_TIMINGS,
+    collection: DEFAULT_COLLECTION,
     concurrency: DEFAULT_CONCURRENCY,
     freeSpaceReserveBytes: FREE_SPACE_RESERVE_BYTES,
   };
@@ -210,4 +225,27 @@ export function withUploadLimits(policy: MediaPolicy, raw: string | undefined): 
       return bytes === undefined ? entry : { ...entry, maxUploadBytes: bytes };
     }),
   };
+}
+
+/**
+ * Applies `MEDIA_GC_GRACE_SECONDS`: the minimum age of a copy before collection may remove it. An
+ * integer from `graceMinSeconds` (24 hours, so a replayed upload never names a collected copy)
+ * up to ten years.
+ */
+export const MAX_GC_GRACE_SECONDS = 10 * 365 * 86_400;
+
+export function withGcGrace(policy: MediaPolicy, raw: string | undefined): MediaPolicy {
+  if (raw === undefined || raw.trim() === '') return policy;
+  const text = raw.trim();
+  const seconds = Number(text);
+  if (
+    !/^\d{1,10}$/u.test(text) ||
+    seconds < policy.collection.graceMinSeconds ||
+    seconds > MAX_GC_GRACE_SECONDS
+  ) {
+    throw new Error(
+      `Invalid MEDIA_GC_GRACE_SECONDS: ${text} (an integer from ${String(policy.collection.graceMinSeconds)} to ${String(MAX_GC_GRACE_SECONDS)})`,
+    );
+  }
+  return { ...policy, collection: { ...policy.collection, graceSeconds: seconds } };
 }

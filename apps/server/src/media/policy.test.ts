@@ -7,6 +7,8 @@ import {
   acceptedTypes,
   defaultMediaPolicy,
   lookupType,
+  MAX_GC_GRACE_SECONDS,
+  withGcGrace,
   withUploadLimits,
   type DecodedBounds,
 } from './policy.ts';
@@ -32,6 +34,7 @@ const spec = JSON.parse(
   types: SpecType[];
   renditions: { widths: number[] };
   timings: Record<string, number>;
+  collection: { minimum_age_seconds: number };
   concurrency: Record<string, number>;
   storage: { free_space_reserve_bytes: number };
   response_headers: {
@@ -86,6 +89,12 @@ describe('the policy equals spec/openapi/media-policy.json', () => {
       sweepMarginSeconds: spec.timings['sweep_margin_seconds'],
       claimLeaseSeconds: spec.timings['claim_lease_seconds'],
     });
+    expect(policy.collection).toEqual({
+      graceSeconds: spec.timings['gc_grace_seconds'],
+      graceMinSeconds: spec.timings['gc_grace_min_seconds'],
+    });
+    // The two numbers of the collection block are the same decision (O-1).
+    expect(policy.collection.graceSeconds).toBe(spec.collection.minimum_age_seconds);
     expect(policy.concurrency).toEqual({
       maxInFlightPerPrincipal: spec.concurrency['max_in_flight_uploads_per_principal'],
       maxInFlightTotal: spec.concurrency['max_in_flight_uploads_total'],
@@ -143,6 +152,23 @@ describe('the declared type', () => {
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
     expect(matchesDeclared(sniff(png), 'png')).toBe(true);
     expect(matchesDeclared(sniff(png), 'jpeg')).toBe(false);
+  });
+});
+
+describe('MEDIA_GC_GRACE_SECONDS', () => {
+  it('sets only the grace period, within [24 hours, ten years]', () => {
+    const changed = withGcGrace(defaultMediaPolicy(), '172800');
+    expect(changed.collection).toEqual({ graceSeconds: 172_800, graceMinSeconds: 86_400 });
+    expect(changed.types).toEqual(defaultMediaPolicy().types);
+    expect(withGcGrace(defaultMediaPolicy(), undefined)).toEqual(defaultMediaPolicy());
+    expect(withGcGrace(defaultMediaPolicy(), ' ')).toEqual(defaultMediaPolicy());
+    expect(withGcGrace(defaultMediaPolicy(), '86400').collection.graceSeconds).toBe(86_400);
+    expect(withGcGrace(defaultMediaPolicy(), String(MAX_GC_GRACE_SECONDS)).collection.graceSeconds).toBe(
+      MAX_GC_GRACE_SECONDS,
+    );
+    for (const bad of ['86399', '0', '-1', '1e6', '12.5', 'abc', String(MAX_GC_GRACE_SECONDS + 1)]) {
+      expect(() => withGcGrace(defaultMediaPolicy(), bad), bad).toThrow(/Invalid MEDIA_GC_GRACE_SECONDS/u);
+    }
   });
 });
 

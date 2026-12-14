@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
+  copyIdOfFile,
   fileSize,
   mediaFiles,
   moveInto,
@@ -12,6 +13,7 @@ import {
   prepareVolume,
   removeFile,
   StorageError,
+  walkVolume,
   writeNew,
 } from './store.ts';
 
@@ -137,5 +139,75 @@ describe('operations', () => {
   it('creates the volume directories once', async () => {
     await prepareVolume(root);
     expect((await readdir(root)).sort()).toEqual(['incoming', 'objects']);
+  });
+});
+
+describe('the files the orphan sweep may consider', () => {
+  it('names the copy of a file only when the name follows the pattern of the volume', () => {
+    expect(copyIdOfFile('incoming', `${ID}.part`)).toBe(ID);
+    expect(copyIdOfFile('incoming', `${ID}.out`)).toBe(ID);
+    expect(copyIdOfFile('incoming', `${ID}.r320`)).toBe(ID);
+    expect(copyIdOfFile('ab', `${HASH}-${ID}`)).toBe(ID);
+    expect(copyIdOfFile('ab', `${HASH}-${ID}.r2560`)).toBe(ID);
+    for (const [directory, name] of [
+      ['incoming', `${ID}.part.bak`],
+      ['incoming', `${ID}.r0`],
+      ['incoming', `${ID}.r123456`],
+      ['incoming', `${ID}.R320`],
+      ['incoming', `${ID.toUpperCase()}.part`],
+      ['incoming', `x${ID}.part`],
+      ['incoming', `${ID}.part\n`],
+      ['incoming', 'README'],
+      ['incoming', `${HASH}-${ID}`],
+      ['ab', `${ID}.part`],
+      ['ab', `${HASH}-${ID}.part`],
+      ['ab', `${HASH}-${ID}.r320.bak`],
+      ['cd', `${HASH}-${ID}`],
+      ['ab', `${HASH.toUpperCase()}-${ID}`],
+      ['ab', `${HASH.slice(1)}-${ID}`],
+      ['ab', `${HASH}-${ID.replace('-7a00-', '-4a00-')}`],
+    ] as const) {
+      expect(copyIdOfFile(directory, name), `${directory}/${name}`).toBeUndefined();
+    }
+  });
+
+  it('walks only regular files that match, with their copy, size and age', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'noetelia-walk-'));
+    try {
+      await prepareVolume(dir);
+      const other = '0193a5c4-7e40-7a00-8000-000000000002';
+      await writeFile(join(dir, 'incoming', `${ID}.part`), '12345');
+      await mkdir(join(dir, 'objects', 'ab'), { recursive: true });
+      await writeFile(join(dir, 'objects', 'ab', `${HASH}-${other}`), '123');
+      await writeFile(join(dir, 'objects', 'ab', 'README'), 'foreign');
+      await writeFile(join(dir, 'incoming', 'notes.txt'), 'foreign');
+      await mkdir(join(dir, 'incoming', `${other}.out`));
+      await symlink('/etc/hostname', join(dir, 'incoming', `${other}.r320`));
+      await mkdir(join(dir, 'objects', 'not-a-prefix'));
+      await writeFile(join(dir, 'objects', 'not-a-prefix', `${HASH}-${ID}`), 'x');
+
+      const found = [];
+      for await (const file of walkVolume(dir)) found.push(file);
+      expect(
+        found.map((file) => [file.path.slice(dir.length + 1), file.id, file.size]).sort(),
+      ).toEqual([
+        [`incoming/${ID}.part`, ID, 5],
+        [`objects/ab/${HASH}-${other}`, other, 3],
+      ]);
+      expect(found.every((file) => Math.abs(file.modifiedMs - Date.now()) < 60_000)).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('yields nothing for a volume that has no directories yet', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'noetelia-walk-'));
+    try {
+      const found = [];
+      for await (const file of walkVolume(dir)) found.push(file);
+      expect(found).toEqual([]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });
