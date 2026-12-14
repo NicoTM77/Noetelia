@@ -1,9 +1,16 @@
 import { pathToFileURL } from 'node:url';
 
-import { loadCliConfig, type CliConfig, type Env } from './config.ts';
+import {
+  loadCliConfig,
+  loadMediaCliConfig,
+  type CliConfig,
+  type Env,
+  type MediaCliConfig,
+} from './config.ts';
 import { createDatabase, waitForDatabase, type DatabaseHandle } from './db/database.ts';
 import { getMigrationStatus } from './db/migrate.ts';
 import { createLogger } from './logger.ts';
+import { MEDIA_GC_USAGE, parseMediaGcArgs, runMediaGc } from './media/gc-command.ts';
 import { issueLoginLink, LOGIN_LINK_TTL_SECONDS, USERNAME_PATTERN } from './auth/service.ts';
 
 /**
@@ -11,6 +18,8 @@ import { issueLoginLink, LOGIN_LINK_TTL_SECONDS, USERNAME_PATTERN } from './auth
  *
  *     noetelia auth setup [--username NAME]   first-run setup: creates the owner, prints a login link
  *     noetelia auth recover                   forgotten password: prints a new login link
+ *     noetelia media gc [--dry-run]           collects media copies that are old enough and
+ *                                             unreferenced (docs/MEDIA_STORAGE.md §6.2)
  *
  * The link is single-use, valid for 15 minutes, and shown only on stdout of this command; the
  * database keeps a digest of it. There is no public first-visitor setup and no e-mail reset.
@@ -21,10 +30,16 @@ import { issueLoginLink, LOGIN_LINK_TTL_SECONDS, USERNAME_PATTERN } from './auth
 export const USAGE = `Usage:
   noetelia auth setup [--username NAME]   Create the owner account and print a one-time login link
   noetelia auth recover                   Print a one-time login link to set a new owner password
+${MEDIA_GC_USAGE}
 
 The link is valid for ${String(LOGIN_LINK_TTL_SECONDS / 60)} minutes and can be used once.
-Configuration comes from the environment of the application container (DATABASE_*, PUBLIC_ORIGIN).
+With --dry-run, "media gc" reports the eligible copies and the bytes they occupy and changes nothing.
+Configuration comes from the environment of the application container (DATABASE_*, PUBLIC_ORIGIN;
+MEDIA_DIR and MEDIA_GC_GRACE_SECONDS for media).
 `;
+
+type CliSettings =
+  ({ readonly kind: 'auth' } & CliConfig) | ({ readonly kind: 'media' } & MediaCliConfig);
 
 export interface CliIo {
   out(text: string): void;
@@ -42,13 +57,20 @@ export function loginLinkUrl(publicOrigin: string, token: string): string {
   return `${publicOrigin}/auth/link#token=${token}`;
 }
 
-interface ParsedArgs {
-  readonly command: 'setup' | 'recover';
-  readonly username: string | undefined;
-}
+type ParsedArgs =
+  | {
+      readonly kind: 'auth';
+      readonly command: 'setup' | 'recover';
+      readonly username: string | undefined;
+    }
+  | { readonly kind: 'media-gc'; readonly dryRun: boolean };
 
 function parseArgs(args: readonly string[]): ParsedArgs | string {
   const [group, command, ...rest] = args;
+  if (group === 'media' && command === 'gc') {
+    const parsed = parseMediaGcArgs(rest);
+    return typeof parsed === 'string' ? parsed : { kind: 'media-gc', dryRun: parsed.dryRun };
+  }
   if (group !== 'auth' || (command !== 'setup' && command !== 'recover')) {
     return 'Unknown command.';
   }
@@ -67,7 +89,7 @@ function parseArgs(args: readonly string[]): ParsedArgs | string {
   if (username !== undefined && !USERNAME_PATTERN.test(username)) {
     return 'Invalid username: use 1-64 characters of a-z, 0-9, ".", "_" and "-", starting with a letter or digit.';
   }
-  return { command, username };
+  return { kind: 'auth', command, username };
 }
 
 /** Runs the CLI; resolves to the process exit status (0 success, 1 failure, 2 usage error). */
@@ -83,11 +105,14 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
     return 2;
   }
 
-  let config: CliConfig;
+  let config: CliSettings;
   try {
-    config = loadCliConfig(deps.env);
-  } catch (error) {
     // Configuration errors never contain secret values (config.ts).
+    config =
+      parsed.kind === 'auth'
+        ? { kind: 'auth', ...loadCliConfig(deps.env) }
+        : { kind: 'media', ...loadMediaCliConfig(deps.env) };
+  } catch (error) {
     io.err(
       `Configuration error: ${error instanceof Error ? error.message : 'invalid configuration'}\n`,
     );
@@ -109,10 +134,26 @@ export async function runCli(args: readonly string[], deps: CliDeps): Promise<nu
       );
       return 1;
     }
+    const clock = deps.clock ?? (() => new Date());
+
+    if (parsed.kind === 'media-gc') {
+      if (config.kind !== 'media') return 1;
+      const report = await runMediaGc({
+        db: database.db,
+        dir: config.media.dir,
+        policy: config.media.policy,
+        now: clock,
+        dryRun: parsed.dryRun,
+      });
+      if (report.out !== '') io.out(report.out);
+      if (report.err !== '') io.err(report.err);
+      return report.status;
+    }
+    if (config.kind !== 'auth') return 1;
 
     const result = await issueLoginLink(
       database.db,
-      deps.clock ?? (() => new Date()),
+      clock,
       parsed.command === 'setup' ? 'setup' : 'recovery',
       parsed.command === 'setup' ? parsed.username : undefined,
     );

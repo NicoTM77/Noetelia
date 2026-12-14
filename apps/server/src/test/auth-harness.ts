@@ -78,6 +78,8 @@ export interface HarnessOptions {
   readonly videoHosts?: readonly string[];
   /** Media policy and seams (processing runner, hooks, free space). */
   readonly media?: StartOptions['media'];
+  /** Registers the media recovery job (off by default in tests). */
+  readonly mediaRecovery?: boolean;
 }
 
 export async function startHarness(options: HarnessOptions = {}): Promise<Harness> {
@@ -102,6 +104,7 @@ export async function startHarness(options: HarnessOptions = {}): Promise<Harnes
       ...(options.bearer === undefined ? {} : { bearer: options.bearer }),
       ...(options.videoHosts === undefined ? {} : { videoHosts: options.videoHosts }),
       ...(options.media === undefined ? {} : { media: options.media }),
+      mediaRecovery: options.mediaRecovery ?? false,
     });
   } catch (error) {
     await db.drop();
