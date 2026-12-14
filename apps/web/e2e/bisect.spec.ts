@@ -1,68 +1,54 @@
-// TEMPORARY: finds which axe rule crashes the Firefox content process on the article screen.
+// TEMPORARY: finds what crashes the Firefox content process on the article screen under axe.
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
 
 test.describe.configure({ timeout: 240000 });
+
+const removeAll = (selector: string) => (page: Page) =>
+  page.evaluate((s) => {
+    document.querySelectorAll(s).forEach((element) => {
+      element.remove();
+    });
+  }, selector);
+
 test('bisect axe on firefox', async ({ browser, browserName }) => {
   test.skip(browserName !== 'firefox', 'firefox only');
-  test.slow();
-  const rules = [
-    'color-contrast',
-    'aria-allowed-attr',
-    'aria-hidden-focus',
-    'aria-required-children',
-    'aria-roles',
-    'image-alt',
-    'link-name',
-    'list',
-    'listitem',
-    'heading-order',
-    'landmark-one-main',
-    'region',
-    'scrollable-region-focusable',
-    'target-size',
-    'nested-interactive',
-    'label',
-    'duplicate-id',
-    'page-has-heading-one',
-    'bypass',
-    'html-has-lang',
-    'document-title',
-    'role-img-alt',
-    'presentation-role-conflict',
-    'p-as-heading',
-    'definition-list',
-    'dlitem',
-    'empty-heading',
-    'focus-order-semantics',
-    'frame-title',
-    'landmark-unique',
-    'meta-viewport',
-    'tabindex',
-  ];
   const outcome: string[] = [];
-  const run = async (name: string, configure: (b: AxeBuilder) => AxeBuilder) => {
+  const run = async (
+    name: string,
+    prepare: (page: Page) => Promise<void>,
+    configure: (b: AxeBuilder) => AxeBuilder = (b) => b,
+  ) => {
     const context = await browser.newContext();
     const page = await context.newPage();
     await mockApi(page);
     await page.goto(`/articles/${IDS.article}`);
+    await expect(page.locator('[data-math="rendered"] .katex').first()).toBeVisible();
+    await expect(page.getByText('Image unavailable.')).toBeVisible();
     await page.waitForLoadState('networkidle');
+    await prepare(page);
     try {
-      const result = await configure(new AxeBuilder({ page }).exclude('.katex')).analyze();
-      outcome.push(`${name}: ok (${String(result.violations.length)} violations)`);
+      const result = await configure(new AxeBuilder({ page })).analyze();
+      outcome.push(`${name}: ok (${String(result.violations.length)})`);
     } catch (error) {
-      outcome.push(`${name}: CRASH ${String(error).slice(0, 60)}`);
+      outcome.push(`${name}: CRASH ${String(error).slice(0, 50)}`);
     }
     await context.close();
   };
-  await run('all', (b) => b);
-  for (const rule of rules) await run(rule, (b) => b.options({ runOnly: [rule] }));
-  await run('no-img', (b) => b.exclude('img'));
-  await run('no-pre', (b) => b.exclude('pre'));
-  await run('no-main', (b) => b.exclude('main'));
-  await run('no-aside', (b) => b.exclude('aside'));
-  await run('header-only', (b) => b.include('header'));
+  const none = async (): Promise<void> => undefined;
+  await run('plain', none);
+  await run('exclude-katex', none, (b) => b.exclude('.katex'));
+  await run('remove-katex', removeAll('.katex'));
+  await run('remove-math', removeAll('math'));
+  await run('remove-katex-html', removeAll('.katex-html'));
+  await run('remove-img', removeAll('img'));
+  await run('remove-pre', removeAll('pre'));
+  await run('remove-media-ph', removeAll('.media-ph'));
+  await run('only-color-contrast', none, (b) => b.options({ runOnly: ['color-contrast'] }));
+  await run('only-target-size', none, (b) => b.options({ runOnly: ['target-size'] }));
+  await run('without-color-contrast', none, (b) => b.disableRules(['color-contrast']));
+  await run('without-region', none, (b) => b.disableRules(['region']));
   expect(outcome.join('\n')).toBe('PRINT');
 });
