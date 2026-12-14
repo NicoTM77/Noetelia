@@ -4,12 +4,15 @@ import {
   PERMISSIONS_POLICY,
   SIGN_IN_PAGE_CSP,
   apiHeaders,
+  assertPublicOrigin,
   assetHeaders,
   bootstrapScriptHeaders,
   documentCsp,
   documentHeaders,
   generateNonce,
 } from './headers.ts';
+
+const PUBLIC_ORIGIN = 'https://noetelia.example.org';
 
 function directives(csp: string): Map<string, string> {
   return new Map(
@@ -51,6 +54,7 @@ describe('documentCsp', () => {
     const csp = directives(
       documentCsp({
         videoFrameOrigins: ['https://www.youtube-nocookie.com', 'https://player.vimeo.com'],
+        publicOrigin: PUBLIC_ORIGIN,
       }),
     );
     expect(csp.get('frame-src')).toBe('https://www.youtube-nocookie.com https://player.vimeo.com');
@@ -68,19 +72,27 @@ describe('documentCsp', () => {
     '*',
     'not an origin',
   ])('refuses the video frame origin %j', (origin) => {
-    expect(() => documentCsp({ videoFrameOrigins: [origin] })).toThrow(TypeError);
+    expect(() => documentCsp({ videoFrameOrigins: [origin], publicOrigin: PUBLIC_ORIGIN })).toThrow(
+      TypeError,
+    );
   });
 
   it('accepts a loopback http origin only when a test or development setup opts in', () => {
     const origins = ['http://localhost:4174'];
     expect(
-      directives(documentCsp({ videoFrameOrigins: origins, allowLoopbackHttp: true })).get(
-        'frame-src',
-      ),
+      directives(
+        documentCsp({
+          videoFrameOrigins: origins,
+          publicOrigin: PUBLIC_ORIGIN,
+          allowLoopbackHttp: true,
+        }),
+      ).get('frame-src'),
     ).toBe('http://localhost:4174');
     // production default: no loopback http, even for a loopback host
     for (const origin of ['http://localhost:4174', 'http://127.0.0.1', 'http://[::1]:80']) {
-      expect(() => documentCsp({ videoFrameOrigins: [origin] })).toThrow(TypeError);
+      expect(() =>
+        documentCsp({ videoFrameOrigins: [origin], publicOrigin: PUBLIC_ORIGIN }),
+      ).toThrow(TypeError);
     }
   });
 
@@ -103,6 +115,80 @@ describe('documentCsp', () => {
     ).toBe('https://player.vimeo.com');
   });
 
+  // Regression tests of the production frame-origin gate (v0.2-1 review, D-084, SECURITY.md
+  // §4.3.7 item 7): "publicOrigin not supplied" must never mean "own origin allowed".
+  it('fails closed: video provider origins without a publicOrigin are refused', () => {
+    for (const publicOrigin of [undefined, '']) {
+      expect(() =>
+        documentCsp({
+          videoFrameOrigins: ['https://player.vimeo.com'],
+          ...(publicOrigin === undefined ? {} : { publicOrigin }),
+        }),
+      ).toThrow(/publicOrigin is required/);
+      expect(() =>
+        documentHeaders({
+          videoFrameOrigins: ['https://player.vimeo.com'],
+          ...(publicOrigin === undefined ? {} : { publicOrigin }),
+        }),
+      ).toThrow(TypeError);
+    }
+  });
+
+  it('fails closed on an unparsable publicOrigin', () => {
+    for (const publicOrigin of ['not a url', 'noetelia.example.org', '//noetelia.example.org']) {
+      expect(() =>
+        documentCsp({ videoFrameOrigins: ['https://player.vimeo.com'], publicOrigin }),
+      ).toThrow(TypeError);
+    }
+  });
+
+  it('refuses the own origin however it is spelled, never silently allows it', () => {
+    for (const origin of [
+      'https://noetelia.example.org',
+      'https://noetelia.example.org:443',
+      'https://NOETELIA.example.org',
+    ]) {
+      expect(() =>
+        documentCsp({ videoFrameOrigins: [origin], publicOrigin: 'https://noetelia.example.org' }),
+      ).toThrow(TypeError);
+    }
+    // a public origin given with a trailing path or slash is still compared as an origin
+    expect(() =>
+      documentCsp({
+        videoFrameOrigins: ['https://noetelia.example.org'],
+        publicOrigin: 'https://noetelia.example.org/',
+      }),
+    ).toThrow(TypeError);
+  });
+
+  it('assertPublicOrigin accepts only a bare https origin, or a loopback http one', () => {
+    expect(assertPublicOrigin('https://noetelia.example.org')).toBe('https://noetelia.example.org');
+    expect(assertPublicOrigin('https://Noetelia.example.org:443/')).toBe(
+      'https://noetelia.example.org',
+    );
+    expect(assertPublicOrigin('http://localhost:4173')).toBe('http://localhost:4173');
+    for (const bad of [
+      undefined,
+      '',
+      'not a url',
+      'noetelia.example.org',
+      'http://noetelia.example.org',
+      'https://noetelia.example.org/path',
+      'https://noetelia.example.org?x=1',
+      'https://user:pw@noetelia.example.org',
+      'javascript:alert(1)',
+    ]) {
+      expect(() => assertPublicOrigin(bad), String(bad)).toThrow(TypeError);
+    }
+  });
+
+  it('does not require publicOrigin when no provider is configured', () => {
+    expect(directives(documentCsp({ styleNonce: generateNonce() })).get('frame-src')).toBe(
+      "'none'",
+    );
+    expect(directives(documentCsp({ videoFrameOrigins: [] })).get('frame-src')).toBe("'none'");
+  });
+
   it.each(['', 'short', "abc'; script-src *", 'AAAAAAAAAAAAAAAAAAAAAA=== '])(
     'refuses the nonce %j',
     (nonce) => {
@@ -114,6 +200,7 @@ describe('documentCsp', () => {
     const csp = documentCsp({
       styleNonce: generateNonce(),
       videoFrameOrigins: ['https://www.youtube-nocookie.com'],
+      publicOrigin: PUBLIC_ORIGIN,
     });
     for (const forbidden of [
       "'unsafe-inline'",

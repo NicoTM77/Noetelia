@@ -3,7 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Noetelia</title>
+    <!-- Blocking, same-origin, no inline code: applies an explicit Light or Dark choice before the
+         first paint (docs/SECURITY.md §4.3.5). It must stay before the style sheet. -->
+    <script src="/theme-init.js"></script>
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
     <div id="root"></div>

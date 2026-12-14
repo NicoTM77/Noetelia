@@ -7,6 +7,7 @@ import {
   contrastRatio,
   evaluatePairings,
   loadTokens,
+  WEB_CSS_PATH,
   renderCss,
 } from './ui-tokens.js';
 
@@ -129,4 +130,9 @@ test('the generated stylesheet is current and follows OS dark mode only unless L
   assert.match(css, /:root\[data-theme='dark'\] \{/);
   assert.equal((css.match(/--nt-bg-canvas:/g) ?? []).length, 3);
   assert.doesNotMatch(css, /!important/);
+});
+
+test('the application ships the same generated token sheet as the prototype (no drift, card v0.2-11)', () => {
+  assert.equal(readFileSync(WEB_CSS_PATH, 'utf8'), renderCss(tokens));
+  assert.equal(readFileSync(WEB_CSS_PATH, 'utf8'), readFileSync(CSS_PATH, 'utf8'));
 });

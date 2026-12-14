@@ -1,0 +1,209 @@
+// TanStack Query bindings of the read operations. Nothing is retried automatically (UN-X-04,
+// UN-X-09): a failed read shows its banner with one user-initiated "Try again". While a list
+// refetches, `placeholderData` keeps the previous content on screen so the UI never blanks.
+import {
+  QueryClient,
+  keepPreviousData,
+  useInfiniteQuery,
+  useQuery,
+  type InfiniteData,
+} from '@tanstack/react-query';
+
+import { getJson, request, setCsrfToken, type QueryValue } from './api.ts';
+import type {
+  Article,
+  ArticleSummary,
+  ChangeItem,
+  Folder,
+  Page,
+  Revision,
+  RevisionSummary,
+  SearchPage,
+  SessionState,
+  Tag,
+  TrashItem,
+} from './types.ts';
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, refetchOnWindowFocus: false, staleTime: 15_000 },
+      mutations: { retry: false },
+    },
+  });
+}
+
+export const keys = {
+  session: ['session'] as const,
+  folders: ['folders'] as const,
+  tags: ['tags'] as const,
+  articles: (filters: object) => ['articles', filters] as const,
+  article: (id: string) => ['article', id] as const,
+  articleDocument: (id: string) => ['article', id, 'document'] as const,
+  search: (filters: object) => ['search', filters] as const,
+  revisions: (articleId: string) => ['revisions', articleId] as const,
+  revision: (id: string) => ['revision', id] as const,
+  changes: (filters: object) => ['changes', filters] as const,
+  trash: ['trash'] as const,
+};
+
+/** Reads every page of a small, bounded collection (folders, tags). */
+async function readAll<T>(path: string, query: Record<string, QueryValue>): Promise<T[]> {
+  const items: T[] = [];
+  let cursor: string | undefined;
+  for (let guard = 0; guard < 20; guard += 1) {
+    const page = await getJson<Page<T>>(path, { query: { ...query, limit: 200, cursor } });
+    items.push(...page.items);
+    if (page.next_cursor === null) break;
+    cursor = page.next_cursor;
+  }
+  return items;
+}
+
+export const sessionOptions = {
+  queryKey: keys.session,
+  staleTime: Infinity,
+  queryFn: async (): Promise<SessionState> => {
+    const state = await getJson<SessionState>('/auth/session');
+    setCsrfToken(state.csrf_token);
+    return state;
+  },
+};
+
+export function useSession() {
+  return useQuery(sessionOptions);
+}
+
+/** Whether Purge may be offered: only an interactive owner session with the `admin` scope. */
+export function canPurge(session: SessionState | undefined): boolean {
+  const principal = session?.principal;
+  if (principal === undefined) return false;
+  return principal.type === 'session' && principal.scopes.includes('admin');
+}
+
+export function useFolders() {
+  return useQuery({ queryKey: keys.folders, queryFn: () => readAll<Folder>('/folders', {}) });
+}
+
+export function useTags() {
+  return useQuery({ queryKey: keys.tags, queryFn: () => readAll<Tag>('/tags', { sort: 'name' }) });
+}
+
+function infinite<T>(
+  key: readonly unknown[],
+  path: string,
+  query: Record<string, QueryValue>,
+  enabled = true,
+) {
+  return {
+    queryKey: key,
+    enabled,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+      getJson<Page<T> & { suggestions?: SearchPage['suggestions'] }>(path, {
+        query: { ...query, limit: 50, cursor: pageParam },
+      }),
+    getNextPageParam: (last: Page<T>) => last.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+  };
+}
+
+export interface ArticleFilters {
+  folder?: string | undefined;
+  descendants: boolean;
+  tags: readonly string[];
+  sort: '-updated_at' | 'title';
+}
+
+export function useArticleList(filters: ArticleFilters) {
+  return useInfiniteQuery(
+    infinite<ArticleSummary>(keys.articles(filters), '/articles', {
+      folder_id: filters.folder,
+      descendants: filters.folder === undefined ? undefined : filters.descendants,
+      tag_id: filters.tags,
+      sort: filters.sort,
+    }),
+  );
+}
+
+export function useArticle(id: string) {
+  return useQuery({
+    queryKey: keys.article(id),
+    queryFn: () => request<Article>(`/articles/${id}`),
+  });
+}
+
+export function useArticleDocument(id: string) {
+  return useQuery({
+    queryKey: keys.articleDocument(id),
+    gcTime: 0,
+    staleTime: 0,
+    queryFn: () => request<Article>(`/articles/${id}`, { query: { include: ['document'] } }),
+  });
+}
+
+export interface SearchFilters {
+  q: string;
+  folder?: string | undefined;
+  type?: string | undefined;
+}
+
+export function useSearch(filters: SearchFilters) {
+  return useInfiniteQuery(
+    infinite<SearchPage['items'][number]>(
+      keys.search(filters),
+      '/search',
+      {
+        q: filters.q,
+        folder_id: filters.folder,
+        entity_type: filters.type === undefined ? undefined : [filters.type],
+      },
+      filters.q.trim() !== '',
+    ),
+  );
+}
+
+export interface RevisionFilters {
+  changeClass?: string | undefined;
+}
+
+export function useRevisions(articleId: string) {
+  return useInfiniteQuery(
+    infinite<RevisionSummary>(keys.revisions(articleId), '/revisions', {
+      entity_type: 'article',
+      entity_id: articleId,
+    }),
+  );
+}
+
+export function useRevision(id: string | undefined) {
+  return useQuery({
+    queryKey: keys.revision(id ?? ''),
+    enabled: id !== undefined,
+    queryFn: () => getJson<Revision>(`/revisions/${id ?? ''}`),
+  });
+}
+
+export interface ChangeFilters {
+  principal?: 'session' | 'agent' | undefined;
+  changeClass?: string | undefined;
+  from?: string | undefined;
+}
+
+export function useChanges(filters: ChangeFilters) {
+  return useInfiniteQuery(
+    infinite<ChangeItem>(keys.changes(filters), '/changes', {
+      principal_type: filters.principal,
+      change_class: filters.changeClass === undefined ? undefined : [filters.changeClass],
+      from: filters.from,
+    }),
+  );
+}
+
+export function useTrash() {
+  return useInfiniteQuery(infinite<TrashItem>(keys.trash, '/trash', {}));
+}
+
+export function flatten<T>(data: InfiniteData<Page<T>> | undefined): T[] {
+  return data?.pages.flatMap((page) => page.items) ?? [];
+}

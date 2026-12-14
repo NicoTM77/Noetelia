@@ -2,9 +2,10 @@
 // check of the real foreground/background pairings, structure check and generated CSS.
 //
 //   node scripts/ui-tokens.js check   verify structure, contrast and that the CSS is current
-//   node scripts/ui-tokens.js write   regenerate docs/design/knowledge-ui/prototype/tokens.css
+//   node scripts/ui-tokens.js write   regenerate the CSS of the prototype and of apps/web
 //
-// No dependencies. tokens.json is the source of truth; card 11 consumes the same file.
+// No dependencies. tokens.json is the source of truth; the prototype and the application
+// (apps/web/src/styles/tokens.css, card v0.2-11) consume the same file and CI fails on drift.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +14,11 @@ export const TOKENS_PATH = fileURLToPath(
 );
 export const CSS_PATH = fileURLToPath(
   new URL('../docs/design/knowledge-ui/prototype/tokens.css', import.meta.url),
+);
+
+/** The generated style sheet the application ships (same content as the prototype's). */
+export const WEB_CSS_PATH = fileURLToPath(
+  new URL('../apps/web/src/styles/tokens.css', import.meta.url),
 );
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -120,8 +126,10 @@ export function renderCss(tokens) {
 function main(command) {
   const tokens = loadTokens();
   if (command === 'write') {
-    writeFileSync(CSS_PATH, renderCss(tokens));
-    console.log(`wrote ${CSS_PATH}`);
+    for (const path of [CSS_PATH, WEB_CSS_PATH]) {
+      writeFileSync(path, renderCss(tokens));
+      console.log(`wrote ${path}`);
+    }
     return 0;
   }
   if (command !== 'check') {
@@ -142,13 +150,17 @@ function main(command) {
     );
   }
   const failed = results.filter((r) => !r.pass).length;
-  let current;
-  try {
-    current = readFileSync(CSS_PATH, 'utf8') === renderCss(tokens);
-  } catch {
-    current = false;
+  let current = true;
+  for (const path of [CSS_PATH, WEB_CSS_PATH]) {
+    let same;
+    try {
+      same = readFileSync(path, 'utf8') === renderCss(tokens);
+    } catch {
+      same = false;
+    }
+    if (!same) console.error(`${path} is not current: run "write"`);
+    current &&= same;
   }
-  if (!current) console.error('prototype/tokens.css is not current: run "write"');
   console.log(`${results.length} pairings checked, ${failed} failing`);
   return failed > 0 || !current ? 1 : 0;
 }
