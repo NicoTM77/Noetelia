@@ -54,6 +54,10 @@ export async function expectNoAxeViolations(page: Page, scope?: string): Promise
     'wcag22aa',
   ]);
   if (scope !== undefined) builder = builder.include(scope);
+  // axe-core crashes the Firefox content process ("Page crashed", Firefox 159 in CI) on the KaTeX
+  // output (hundreds of absolutely positioned spans plus a MathML twin); the cause is not isolated.
+  // The formula is excluded here and checked on its own in flows.spec.ts (contrast, MathML twin).
+  builder = builder.exclude('.katex');
   const { violations } = await builder.analyze();
   const summary = violations.map(
     (v) => `${v.id} (${v.impact ?? '?'}): ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`,

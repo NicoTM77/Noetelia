@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
-import { expectNoAxeViolations, watchPage } from './helpers.ts';
+import { applyTheme, contrastOf, expectNoAxeViolations, watchPage } from './helpers.ts';
 
 test.describe('reading', () => {
   test('an article renders its formula, citation, sources and an unavailable image as a state', async ({
@@ -212,4 +212,23 @@ test.describe('Library and Search', () => {
     await page.getByRole('link', { name: 'Trash' }).first().click();
     await expect(page.getByRole('heading', { level: 1, name: 'Trash' })).toBeFocused();
   });
+});
+
+test.describe('formula (excluded from axe, checked here)', () => {
+  for (const theme of ['light', 'dark'] as const) {
+    test(`${theme}: the rendered formula is legible and has an accessible MathML twin`, async ({
+      page,
+    }) => {
+      await applyTheme(page, theme);
+      await mockApi(page);
+      await page.goto(`/articles/${IDS.article}`);
+      const formula = page.locator('[data-math="rendered"] .katex').first();
+      await expect(formula).toBeVisible();
+      const result = await contrastOf(page, '.katex-html');
+      expect(result.ratio, `${result.fg} on ${result.bg}`).toBeGreaterThanOrEqual(4.5);
+      // the visual tree is hidden from assistive technology; the MathML tree carries the formula
+      await expect(formula.locator('.katex-html')).toHaveAttribute('aria-hidden', 'true');
+      await expect(formula.locator('math')).toHaveCount(1);
+    });
+  }
 });
