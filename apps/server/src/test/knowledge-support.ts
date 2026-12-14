@@ -36,7 +36,7 @@ export async function insertFolder(
       ...(options.id === undefined ? {} : { id: options.id }),
       parent_id: options.parentId ?? null,
       name: options.name,
-      revision: 'f1',
+      name_key: options.name.toLowerCase(),
       created_at: NOW,
       updated_at: NOW,
       trashed_at: options.trashed === true ? NOW : null,
@@ -135,5 +135,18 @@ export function asOwner(harness: Harness, session: SessionState) {
       headers: Record<string, string> = {},
     ): Promise<HttpResult> =>
       harness.http('POST', path, { headers: browserHeaders(session, headers), body }),
+    /** A merge patch (RFC 7396): `If-Match` and the other headers are the caller's. */
+    patch: (
+      path: string,
+      body: unknown,
+      headers: Record<string, string> = {},
+    ): Promise<HttpResult> =>
+      harness.http('PATCH', path, {
+        headers: browserHeaders(session, {
+          'content-type': 'application/merge-patch+json',
+          ...headers,
+        }),
+        body,
+      }),
   };
 }

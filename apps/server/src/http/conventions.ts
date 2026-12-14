@@ -111,17 +111,21 @@ export function registerHttpConventions(app: App): void {
     }
   });
 
-  // Only `application/json` (UTF-8) request bodies exist in this contract; everything else is 415.
+  // Only UTF-8 JSON request bodies exist in this contract: `application/json`, and
+  // `application/merge-patch+json` on `PATCH` (§8.5, RFC 7396) and nowhere else; each method
+  // accepts exactly its own media type, everything else is 415.
   app.removeAllContentTypeParsers();
-  app.addContentTypeParser(
-    'application/json',
-    { parseAs: 'buffer' },
+  const jsonParser =
+    (patch: boolean) =>
     (
       request: FastifyRequest,
       body: Buffer,
       done: (error: Error | null, value?: unknown) => void,
     ) => {
-      if (!charsetIsUtf8(request.headers['content-type'])) {
+      if (
+        !charsetIsUtf8(request.headers['content-type']) ||
+        (request.method === 'PATCH') !== patch
+      ) {
         done(new ApiError('unsupported_media_type'));
         return;
       }
@@ -130,8 +134,9 @@ export function registerHttpConventions(app: App): void {
       } catch (error) {
         done(error as Error);
       }
-    },
-  );
+    };
+  app.addContentTypeParser('application/json', { parseAs: 'buffer' }, jsonParser(false));
+  app.addContentTypeParser('application/merge-patch+json', { parseAs: 'buffer' }, jsonParser(true));
 
   app.addHook('onSend', async (_request, reply) => {
     void reply.header('x-content-type-options', 'nosniff');

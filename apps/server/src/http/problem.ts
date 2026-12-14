@@ -39,6 +39,12 @@ export const ERRORS = {
     retryable: false,
     title: 'The request media type is not supported.',
   },
+  precondition_required: {
+    status: 428,
+    category: 'validation',
+    retryable: false,
+    title: 'A precondition header is required.',
+  },
   not_found: {
     status: 404,
     category: 'not_found',
@@ -50,6 +56,12 @@ export const ERRORS = {
     category: 'not_found',
     retryable: false,
     title: 'No such route.',
+  },
+  stale_revision: {
+    status: 412,
+    category: 'conflict',
+    retryable: false,
+    title: 'The resource was modified since the supplied revision.',
   },
   state_conflict: {
     status: 409,

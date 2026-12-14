@@ -41,6 +41,22 @@ const READ_ANY: Operation = {
   idempotency: 'none',
 };
 
+/** Creating organization entities (no revisioned content): session and agent, key-supported. */
+const ORGANIZE_NEW: Operation = {
+  scopes: ['knowledge:write', 'knowledge:read'],
+  principals: ['session', 'agent'],
+  precondition: 'none',
+  idempotency: 'key-supported',
+};
+
+/** Changing folders and tags: audit-logged, not revision-snapshotted (D-052); conditional. */
+const ORGANIZE_CHANGE: Operation = {
+  scopes: ['knowledge:write', 'knowledge:read'],
+  principals: ['session', 'agent'],
+  precondition: 'if-match',
+  idempotency: 'none',
+};
+
 export const OPERATIONS = {
   'article.list': READ_ANY,
   'article.get': READ_ANY,
@@ -71,6 +87,18 @@ export const OPERATIONS = {
     precondition: 'none',
     idempotency: 'key-supported',
   },
+  // Folders, tags and relationships (card v0.2-8); their deletes are trash operations (v0.2-9).
+  'folder.list': READ_ANY,
+  'folder.get': READ_ANY,
+  'folder.create': ORGANIZE_NEW,
+  'folder.update': ORGANIZE_CHANGE,
+  'tag.list': READ_ANY,
+  'tag.get': READ_ANY,
+  'tag.create': ORGANIZE_NEW,
+  'tag.update': ORGANIZE_CHANGE,
+  'relationship.list': READ_ANY,
+  'relationship.get': READ_ANY,
+  'relationship.create': ORGANIZE_NEW,
   // Raw-bytes operations (API_SPECIFICATION.md §8.5.1). A device may read media but never write.
   'media.upload': {
     scopes: ['knowledge:write', 'knowledge:read'],
