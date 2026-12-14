@@ -51,6 +51,8 @@ export interface Suite {
   readonly validators: OpenApiValidators;
   conforms(schema: string, value: unknown): void;
   problemOf(response: HttpResult, status: number, code: string): Problem;
+  /** A further agent or device principal with exactly these scopes (a fake token). */
+  client(kind: 'agent' | 'device', scopes: readonly Scope[]): Promise<Client>;
   /** A request as a bearer client sends it (merge patches carry their own content type). */
   as(
     client: Client,
@@ -110,6 +112,11 @@ export async function startSuite(): Promise<Suite> {
         expect(body.code).toBe(code);
         conforms('Problem', body);
         return body;
+      },
+      async client(kind, scopes) {
+        const added = await insertClient(harness, kind, scopes);
+        registry.add(added);
+        return added;
       },
       as: (client, method, path, body, headers = {}) =>
         harness.http(method, path, {

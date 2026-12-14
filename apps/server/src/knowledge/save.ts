@@ -398,11 +398,15 @@ export async function unusableFolderItems(
   crossListing: readonly string[],
 ): Promise<ValidationItem[]> {
   const wanted = [...new Set([home, ...crossListing])];
+  // Shared lock: a folder cannot be trashed between this check and the article that is homed in
+  // or listed under it (`folder.delete` takes the row `FOR UPDATE` and then counts its articles).
   const rows = await trx
     .selectFrom('folder')
     .select('id')
     .where('id', 'in', wanted)
     .where('trashed_at', 'is', null)
+    .orderBy('id')
+    .forShare()
     .execute();
   const usable = new Set(rows.map((row) => row.id));
   const items: ValidationItem[] = [];
@@ -573,7 +577,7 @@ export async function saveNewArticle(
   return { article, sectionRevisions };
 }
 
-interface LockedArticle {
+export interface LockedArticle {
   readonly id: string;
   readonly title: string;
   readonly description: string;
@@ -585,7 +589,10 @@ interface LockedArticle {
 }
 
 /** Locks live articles in ID order (a move between two articles takes both) and loads them. */
-async function lockArticles(trx: Trx, ids: readonly string[]): Promise<Map<string, LockedArticle>> {
+export async function lockArticles(
+  trx: Trx,
+  ids: readonly string[],
+): Promise<Map<string, LockedArticle>> {
   const wanted = [...new Set(ids)].sort();
   const rows = await trx
     .selectFrom('article')
@@ -629,7 +636,11 @@ async function articleStateOf(trx: Trx, article: LockedArticle): Promise<Article
 }
 
 /** Sibling IDs under one parent in order (live sections only). */
-async function siblingIds(trx: Trx, articleId: string, parentId: string | null): Promise<string[]> {
+export async function siblingIds(
+  trx: Trx,
+  articleId: string,
+  parentId: string | null,
+): Promise<string[]> {
   const rows = await trx
     .selectFrom('section')
     .select('id')
@@ -643,7 +654,7 @@ async function siblingIds(trx: Trx, articleId: string, parentId: string | null):
 }
 
 /** Rewrites the dense positions of a sibling list; only rows whose position changes are touched. */
-async function renumber(trx: Trx, ordered: readonly string[]): Promise<void> {
+export async function renumber(trx: Trx, ordered: readonly string[]): Promise<void> {
   for (const [position, id] of ordered.entries()) {
     await trx
       .updateTable('section')
@@ -793,6 +804,29 @@ export async function saveNewSection(
     metadata: { change_class: input.meta.changeClass },
   });
   return { sectionId: input.id, revisionId, affected: [change] };
+}
+
+/**
+ * Writes the article revision of a change to the set of live sections of an article that no
+ * section edit caused: a section went to the trash or came back (card v0.2-9; §14.3 "Article
+ * revisions"). The manifest changed, so the token of the article does; the section rows
+ * themselves were written by the caller, who holds the article `FOR UPDATE` (`lockArticles`).
+ */
+export async function recordSectionSetChange(
+  trx: Trx,
+  ctx: WriteContext,
+  articleId: string,
+): Promise<ArticleRevisionChange> {
+  const article = (await lockArticles(trx, [articleId])).get(articleId);
+  if (article === undefined) throw new ApiError('not_found');
+  return writeArticleRevision(
+    trx,
+    ctx,
+    await articleStateOf(trx, article),
+    { changeClass: 'editorial', reason: null },
+    ['sections'],
+    article.revision,
+  );
 }
 
 export interface SectionChange {

@@ -321,6 +321,32 @@ export interface IdempotencyRecordTable {
   completed_at: Date;
 }
 
+export type TrashEntityType = 'article' | 'section' | 'source' | 'folder' | 'tag' | 'relationship';
+
+/** `0008_trash`: who deleted an entity, when and why (card v0.2-9). */
+export interface TrashEntryTable {
+  entity_id: string;
+  entity_type: TrashEntityType;
+  generation: Generated<string>;
+  deleted_at: Date;
+  deleted_by: string;
+  reason: string | null;
+}
+
+/** What was soft-deleted together with a trash entry: subsections and relationships. */
+export interface TrashMemberTable {
+  root_id: string;
+  member_type: 'section' | 'relationship';
+  member_id: string;
+}
+
+/** The ID-only record a purge leaves for sync clients (D-053). */
+export interface ContentTombstoneTable {
+  entity_type: TrashEntityType | 'claim';
+  entity_id: string;
+  purged_at: Date;
+}
+
 export interface DatabaseSchema {
   system_metadata: SystemMetadataTable;
   app_user: AppUserTable;
@@ -346,6 +372,9 @@ export interface DatabaseSchema {
   source_tag: SourceTagTable;
   relationship: RelationshipTable;
   idempotency_record: IdempotencyRecordTable;
+  trash_entry: TrashEntryTable;
+  trash_member: TrashMemberTable;
+  content_tombstone: ContentTombstoneTable;
 }
 
 export type Db = Kysely<DatabaseSchema>;

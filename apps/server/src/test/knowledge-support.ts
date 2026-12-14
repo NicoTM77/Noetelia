@@ -135,6 +135,9 @@ export function asOwner(harness: Harness, session: SessionState) {
       headers: Record<string, string> = {},
     ): Promise<HttpResult> =>
       harness.http('POST', path, { headers: browserHeaders(session, headers), body }),
+    /** A request without a body (`DELETE`): `If-Match` and the other headers are the caller's. */
+    delete: (path: string, headers: Record<string, string> = {}): Promise<HttpResult> =>
+      harness.http('DELETE', path, { headers: browserHeaders(session, headers) }),
     /** A merge patch (RFC 7396): `If-Match` and the other headers are the caller's. */
     patch: (
       path: string,
