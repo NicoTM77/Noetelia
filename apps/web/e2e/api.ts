@@ -84,8 +84,12 @@ export interface MockApi {
     source: string;
     trash: TrashItem[];
     uploadFailures: ('timeout' | 'expired')[];
+    /** Every request answers `401 unauthenticated` until `signIn()` (a lost session). */
+    sessionLost: boolean;
   };
   count(method: string, path: RegExp | string): number;
+  /** The user signed in again (elsewhere): the session is back, with a new CSRF token. */
+  signIn(): void;
 }
 
 function problem(status: number, code: string, extra: Record<string, unknown> = {}) {
@@ -272,6 +276,11 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
         },
       ],
       uploadFailures: [],
+      sessionLost: false,
+    },
+    signIn: () => {
+      api.state.sessionLost = false;
+      session.csrf_token = 'csrf-e2e-2';
     },
     count: (method, path) =>
       api.calls.filter(
@@ -302,6 +311,7 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
       body: request.postData(),
     });
     const send = (response: Parameters<Route['fulfill']>[0]) => route.fulfill(response);
+    if (api.state.sessionLost) return send(problem(401, 'unauthenticated'));
 
     if (method === 'GET') {
       if (path === '/auth/session') return send(ok(session));
@@ -450,7 +460,7 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
     if (method === 'POST' && path === '/media') {
       const failure = api.state.uploadFailures.shift();
       if (failure === 'timeout') return send(problem(408, 'upload_timeout', { retryable: true }));
-      if (failure === 'expired') return send(problem(410, 'upload_expired', { retryable: true }));
+      if (failure === 'expired') return send(problem(409, 'upload_expired', { retryable: true }));
       return send({
         status: 201,
         contentType: 'application/json',

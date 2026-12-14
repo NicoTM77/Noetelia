@@ -10,6 +10,7 @@
 import { useRef, useState } from 'react';
 
 import { Modal, ModalBody } from '../components/Modal.tsx';
+import { SignInLink } from '../components/SignInLink.tsx';
 import { Banner, Field } from '../components/ui.tsx';
 import { useResetOnChange } from '../lib/hooks.ts';
 import { ApiError, request, type ProblemItem } from '../lib/api.ts';
@@ -226,7 +227,16 @@ export function SaveDialog({
       }
     >
       <ModalBody>
-        {failure !== null && <Banner tone="danger" role="alert" title={failure} />}
+        {failure !== null && (
+          <Banner
+            tone="danger"
+            role="alert"
+            title={failure}
+            actions={failure === S.errors.unauthenticated ? <SignInLink primary /> : undefined}
+          >
+            {failure === S.errors.unauthenticated && <p>{S.session.body}</p>}
+          </Banner>
+        )}
         {review !== null ? (
           <>
             {review.notice !== undefined && (

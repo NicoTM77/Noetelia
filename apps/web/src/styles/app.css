@@ -795,6 +795,11 @@ mark {
   color: var(--nt-success-fg);
 }
 
+.shell-notice {
+  inline-size: min(100% - 2 * var(--nt-space-4), 72rem);
+  margin: var(--nt-space-3) auto 0;
+}
+
 .banner .btn {
   color: var(--nt-text-primary);
 }

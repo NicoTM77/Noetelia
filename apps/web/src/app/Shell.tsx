@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Link, Outlet, parseSearch, useLocation, useNavigate } from './nav.tsx';
+import { SessionNotice } from './SessionNotice.tsx';
 
 import { Appearance } from '../components/Appearance.tsx';
 import { Modal, ModalBody } from '../components/Modal.tsx';
@@ -188,6 +189,8 @@ export function Shell() {
           </Link>
         </div>
       </header>
+
+      <SessionNotice />
 
       <main id="main" tabIndex={-1}>
         <Outlet />

@@ -31,6 +31,16 @@ export const S = {
   title: (screen: string) => `${screen} – Noetelia`,
   routeAnnouncement: (screen: string) => screen,
 
+  session: {
+    title: 'Your session ended. Sign in again.',
+    body: 'Your unsaved text is still here. Sign in in a new tab, come back, and choose “I signed in”. Then save again.',
+    signIn: 'Sign in',
+    newTab: '(opens in a new tab)',
+    signedIn: 'I signed in',
+    stillOut: 'Couldn’t confirm that you are signed in. Sign in in the other tab, then try again.',
+    back: 'Signed in again. You can save now.',
+  },
+
   errors: {
     loadFailed: (what: string) => `Couldn’t load ${what}.`,
     generic: 'Something went wrong on the server.',

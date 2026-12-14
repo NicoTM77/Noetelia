@@ -9,6 +9,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { Modal, ModalBody } from '../components/Modal.tsx';
+import { SignInLink } from '../components/SignInLink.tsx';
 import { Banner, Field, useAnnounce } from '../components/ui.tsx';
 import {
   ApiError,
@@ -19,6 +20,8 @@ import {
 } from '../lib/api.ts';
 import { byteLabel } from '../lib/format.ts';
 import { useResetOnChange } from '../lib/hooks.ts';
+import { refreshSession } from '../lib/queries.ts';
+import { registerUnsavedWork } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
 import { uuidv7 } from '../lib/uuid.ts';
 
@@ -49,7 +52,8 @@ export function classifyUpload(error: unknown): { failure: UploadFailure; retrya
     case 'unsupported_media_type':
       return { failure: { kind: 'unsupported' }, retryable: false };
     case 'unauthenticated':
-      return { failure: { kind: 'session' }, retryable: false };
+      // retryable once the user has signed in again (the retry fetches a fresh CSRF token first)
+      return { failure: { kind: 'session' }, retryable: true };
     default:
       return { failure: { kind: 'other' }, retryable: error.retryable && error.status === 503 };
   }
@@ -119,6 +123,16 @@ export function UploadDialog({
   const handles = useRef(new Map<string, UploadHandle>());
   const retryButtons = useRef(new Map<string, HTMLButtonElement>());
   const hintId = useId();
+  // Uploaded files that are not inserted yet (with the alt text typed for them) are unsaved work:
+  // a lost session must not navigate away from them (src/lib/session.ts).
+  const itemsRef = useRef(items);
+  useEffect(() => {
+    itemsRef.current = items;
+  }, [items]);
+  useEffect(
+    () => registerUnsavedWork(() => itemsRef.current.some((item) => item.status !== 'failed')),
+    [],
+  );
 
   useResetOnChange(open, (isOpen) => {
     if (!isOpen) setItems([]);
@@ -189,6 +203,15 @@ export function UploadDialog({
   const retry = (item: Item): void => {
     const next: Item = { ...item, status: 'uploading', progress: 0 };
     patch(item.id, { status: 'uploading', progress: 0 });
+    if (item.failure?.kind === 'session') {
+      // The user signed in again, probably in another tab: fetch the new CSRF token first.
+      void refreshSession()
+        .catch(() => undefined)
+        .then(() => {
+          start(next, true);
+        });
+      return;
+    }
     start(next, true);
   };
 
@@ -262,7 +285,12 @@ export function UploadDialog({
                 )}
                 {item.status === 'failed' && item.failure !== undefined && (
                   <>
-                    <Banner tone="danger" role="alert" title={failureCopy(item.failure).title}>
+                    <Banner
+                      tone="danger"
+                      role="alert"
+                      title={failureCopy(item.failure).title}
+                      actions={item.failure.kind === 'session' ? <SignInLink /> : undefined}
+                    >
                       {failureCopy(item.failure).body !== undefined && (
                         <p>{failureCopy(item.failure).body}</p>
                       )}

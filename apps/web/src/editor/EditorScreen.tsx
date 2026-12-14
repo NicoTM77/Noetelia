@@ -13,6 +13,7 @@ import { useEffectiveTheme, usePageTitle } from '../lib/hooks.ts';
 import { alignSectionIds, type KnownHeading } from '../lib/headings.ts';
 import { keys, useArticleDocument } from '../lib/queries.ts';
 import { getSetting, setSetting, useSetting } from '../lib/settings.ts';
+import { registerUnsavedWork } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
 import type { Article } from '../lib/types.ts';
 import { uuidv7 } from '../lib/uuid.ts';
@@ -189,6 +190,8 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
+  // A lost session must not navigate away while the text is unsaved (src/lib/session.ts).
+  useEffect(() => registerUnsavedWork(() => dirtyRef.current), []);
   const selectionRef = useRef('');
 
   // Live diagnostics and preview, off the typing path.

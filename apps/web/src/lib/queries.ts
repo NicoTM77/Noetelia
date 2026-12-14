@@ -60,14 +60,17 @@ async function readAll<T>(path: string, query: Record<string, QueryValue>): Prom
   return items;
 }
 
+/** Reads the session and its CSRF token; used again after the user signed in anew. */
+export async function refreshSession(): Promise<SessionState> {
+  const state = await getJson<SessionState>('/auth/session');
+  setCsrfToken(state.csrf_token);
+  return state;
+}
+
 export const sessionOptions = {
   queryKey: keys.session,
   staleTime: Infinity,
-  queryFn: async (): Promise<SessionState> => {
-    const state = await getJson<SessionState>('/auth/session');
-    setCsrfToken(state.csrf_token);
-    return state;
-  },
+  queryFn: refreshSession,
 };
 
 export function useSession() {
