@@ -235,33 +235,72 @@ export interface UploadHandle {
   abort(): void;
 }
 
-/** Client-side limit of a single upload attempt without any progress (the server has its own). */
+/**
+ * Client-side bound of the body transfer: no upload progress for this long counts as a lost
+ * connection. The timer is reset by every progress event, so it never limits how long a healthy
+ * transfer of a large file takes. The server has its own idle timeout (30 s).
+ */
 export const UPLOAD_IDLE_TIMEOUT_MS = 60_000;
+
+/**
+ * Overall bound of one attempt, including the server's processing after the body arrived. It is
+ * above the server's request deadline (1200 s, MEDIA_STORAGE.md §2: `upload_request_deadline_seconds`), so that the
+ * server's `408 upload_timeout` decides first and this one only ends a connection that went silent.
+ */
+export const UPLOAD_OVERALL_TIMEOUT_MS = 1_260_000;
+
+export interface UploadOptions {
+  readonly idempotencyKey: string;
+  readonly onProgress?: (fraction: number) => void;
+  /** Tests only: the idle bound of the body transfer. */
+  readonly idleTimeoutMs?: number;
+  /** Tests only: the overall bound of the attempt. */
+  readonly overallTimeoutMs?: number;
+}
 
 /**
  * `media.upload`: the raw file is the request body (not JSON). `XMLHttpRequest` is used for the
  * determinate progress that `fetch` cannot report; it is a same-origin request (connect-src).
- * A timeout or a lost connection is rejected as the retryable `network_error`; the same
- * `idempotencyKey` is reused by a retry, so a retry whose first attempt actually succeeded
- * replays that result instead of creating a second media record (API_SPECIFICATION.md §9).
+ *
+ * Two bounds, neither of which is a total transfer time: an idle timer that every progress event
+ * resets while the body is sent, and the overall bound above (which also covers the wait for the
+ * server's processing). A stall, a lost connection or the overall bound reject as the retryable
+ * `network_error`; the same `idempotencyKey` is reused by a retry, so a retry whose first attempt
+ * actually succeeded replays that result instead of creating a second media record
+ * (API_SPECIFICATION.md §9).
  */
-export function uploadMedia(
-  file: File,
-  options: { idempotencyKey: string; onProgress?: (fraction: number) => void; timeoutMs?: number },
-): UploadHandle {
+export function uploadMedia(file: File, options: UploadOptions): UploadHandle {
   const xhr = new XMLHttpRequest();
+  const idleMs = options.idleTimeoutMs ?? UPLOAD_IDLE_TIMEOUT_MS;
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let stalled = false;
+  const stopIdle = (): void => {
+    if (idleTimer !== undefined) clearTimeout(idleTimer);
+    idleTimer = undefined;
+  };
+  const armIdle = (): void => {
+    stopIdle();
+    idleTimer = setTimeout(() => {
+      stalled = true;
+      xhr.abort();
+    }, idleMs);
+  };
   const promise = new Promise<{ id: string; media_type: string }>((resolve, reject) => {
     xhr.open('POST', `${API_BASE}/media`);
-    xhr.timeout = options.timeoutMs ?? UPLOAD_IDLE_TIMEOUT_MS;
+    xhr.timeout = options.overallTimeoutMs ?? UPLOAD_OVERALL_TIMEOUT_MS;
     xhr.responseType = 'text';
     xhr.setRequestHeader('Accept', 'application/json');
     xhr.setRequestHeader('Content-Type', file.type);
     xhr.setRequestHeader('Idempotency-Key', options.idempotencyKey);
     if (csrfToken !== undefined) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
     xhr.upload.onprogress = (event) => {
+      armIdle();
       if (event.lengthComputable) options.onProgress?.(event.loaded / event.total);
     };
+    // The whole body is sent: from here the server decides how long it needs (up to its deadline).
+    xhr.upload.onload = stopIdle;
     xhr.onload = () => {
+      stopIdle();
       let parsed: unknown;
       try {
         parsed = JSON.parse(xhr.responseText);
@@ -284,13 +323,20 @@ export function uploadMedia(
       );
     };
     const lost = (): void => {
+      stopIdle();
       reject(new ApiError({ status: 0, code: NETWORK_ERROR, retryable: true }));
     };
     xhr.onerror = lost;
     xhr.ontimeout = lost;
     xhr.onabort = () => {
-      reject(new DOMException('Upload cancelled', 'AbortError'));
+      // A stall is a lost connection (retryable); only the user's own cancel is an abort.
+      if (stalled) lost();
+      else {
+        stopIdle();
+        reject(new DOMException('Upload cancelled', 'AbortError'));
+      }
     };
+    armIdle();
     xhr.send(file);
   });
   return {
