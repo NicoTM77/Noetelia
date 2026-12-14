@@ -9,6 +9,7 @@ import {
 } from '@noetelia/content';
 import type { Kysely, Transaction } from 'kysely';
 
+import { appendAudit } from '../audit/audit.ts';
 import type { DatabaseSchema } from '../db/database.ts';
 import { canonicalJson } from '../http/idempotency.ts';
 import { ApiError } from '../http/problem.ts';
@@ -108,6 +109,8 @@ function citationDigest(citation: {
 }
 
 export interface RecordOptions {
+  /** The acting principal: owner of the trash entries of the relationships a removal takes along. */
+  readonly principalId: string;
   /**
    * The caller holds the `X-Confirmation-Token` of a matching dry run for removing claims that
    * have dependents (API_SPECIFICATION.md §14.3 "Claim removal"; D-014).
@@ -136,6 +139,47 @@ export async function recordProvenance(
   options: RecordOptions,
 ): Promise<void> {
   await recordProvenanceBatch(trx, now, [{ sectionId, ast }], options);
+}
+
+/**
+ * A confirmed claim removal soft-deletes the relationships whose end was a removed claim, each as
+ * an entry of its own in the trash (API_SPECIFICATION.md §14.3 "Claim removal"; D-053): never left
+ * dangling, never silently kept. `trash.restore` brings one back once the claim exists again (the
+ * restore is blocked by `endpoint_trashed` while it does not).
+ */
+async function trashEdges(
+  trx: Trx,
+  now: Date,
+  principalId: string,
+  edgeIds: readonly string[],
+): Promise<void> {
+  if (edgeIds.length === 0) return;
+  await trx
+    .updateTable('relationship')
+    .set({ trashed_at: now })
+    .where('id', 'in', [...edgeIds])
+    .execute();
+  await trx
+    .insertInto('trash_entry')
+    .values(
+      edgeIds.map((id) => ({
+        entity_id: id,
+        entity_type: 'relationship' as const,
+        deleted_at: now,
+        deleted_by: principalId,
+        reason: null,
+      })),
+    )
+    .execute();
+  for (const id of edgeIds) {
+    await appendAudit(trx, now, {
+      action: 'relationship.trashed',
+      principalId,
+      entityType: 'relationship',
+      entityId: id,
+      metadata: { cause: 'claim_removal' },
+    });
+  }
 }
 
 /**
@@ -183,10 +227,11 @@ export async function recordProvenanceBatch(
       (citation) => citation.claim_id !== null && removed.includes(citation.claim_id),
     ).length;
     // Live relationships (`disputes`, `supports`) that name a removed claim are dependents too
-    // (API_SPECIFICATION.md §14.3 "Claim removal"; D-018). They are kept and read as unavailable.
+    // (API_SPECIFICATION.md §14.3 "Claim removal"; D-018). A confirmed removal takes them to the
+    // trash below; they are locked in ID order, the order of every writer of relationship rows.
     const linked = await trx
       .selectFrom('relationship')
-      .select(['source_id', 'target_id'])
+      .select(['id', 'source_id', 'target_id'])
       .where('trashed_at', 'is', null)
       .where((eb) =>
         eb.or([
@@ -194,6 +239,8 @@ export async function recordProvenanceBatch(
           eb.and([eb('target_type', '=', 'claim'), eb('target_id', 'in', removed)]),
         ]),
       )
+      .orderBy('id')
+      .forUpdate()
       .execute();
     if (attached > 0 || linked.length > 0) {
       const claimIds = removed
@@ -225,6 +272,12 @@ export async function recordProvenanceBatch(
           ],
         });
       }
+      await trashEdges(
+        trx,
+        now,
+        options.principalId,
+        linked.map((edge) => edge.id),
+      );
     }
   }
 

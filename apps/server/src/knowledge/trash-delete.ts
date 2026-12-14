@@ -389,13 +389,15 @@ async function trashFolder(trx: Trx, input: DeleteInput, id: string): Promise<De
   assertCurrent(id, current.revision, input.expected);
   input.gate.precheck(false);
 
-  // A folder is empty when nothing is homed in it or filed below it, in the trash or not: what is
-  // in the trash is restored into its folder, so that folder cannot go (or be purged) before it.
+  // A folder is empty when nothing is homed in it, cross-listed under it or filed below it, in the
+  // trash or not: what is in the trash is restored into its folder, so that folder cannot go (or
+  // be purged) before it, and a purge never drops the cross-listing of a live article.
   const counts = await sql<{
     children: number;
     trashed_children: number;
     articles: number;
     trashed_articles: number;
+    cross_listed: number;
   }>`
     select
       (select count(*) from folder c where c.parent_id = ${id}::uuid)::int as children,
@@ -403,12 +405,15 @@ async function trashFolder(trx: Trx, input: DeleteInput, id: string): Promise<De
         as trashed_children,
       (select count(*) from article a where a.home_folder_id = ${id}::uuid)::int as articles,
       (select count(*) from article a where a.home_folder_id = ${id}::uuid
-         and a.trashed_at is not null)::int as trashed_articles`.execute(trx);
+         and a.trashed_at is not null)::int as trashed_articles,
+      (select count(*) from article_cross_listing l where l.folder_id = ${id}::uuid)::int
+        as cross_listed`.execute(trx);
   const row = counts.rows[0];
-  if (row !== undefined && (row.children > 0 || row.articles > 0)) {
+  if (row !== undefined && (row.children > 0 || row.articles > 0 || row.cross_listed > 0)) {
     throw conflictItem('', 'folder_not_empty', 'The folder has child folders or articles.', {
       child_folders: row.children,
       articles: row.articles,
+      cross_listed_articles: row.cross_listed,
       trashed_child_folders: row.trashed_children,
       trashed_articles: row.trashed_articles,
     });

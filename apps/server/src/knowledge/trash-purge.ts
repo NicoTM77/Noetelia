@@ -423,7 +423,9 @@ export async function purgeEntity(
       claims: counts.claims,
       withdrawn_count: counts.media_withdrawn,
       retained_count: counts.media_retained,
-      had_reason: entry.reason !== null,
+      // D-076: the audit of a purge names the reason the owner gave when deleting; the entry
+      // that held it goes with the purge, so this is where it survives.
+      reason: entry.reason,
     },
   });
   return {

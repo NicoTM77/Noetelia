@@ -43,7 +43,7 @@ export const AUDIT_ACTIONS = [
   'tag.created',
   'tag.updated',
   'relationship.created',
-  // Trash (D-053, D-076): identifiers and counts only, never the reason text or any content.
+  // Trash (D-053, D-076): identifiers, counts and, on a purge, the owner's reason; never content.
   'article.trashed',
   'section.trashed',
   'source.trashed',

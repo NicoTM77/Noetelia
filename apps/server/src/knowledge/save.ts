@@ -315,6 +315,7 @@ async function insertSectionRevision(
   // The derived claim, citation and citation-source rows follow the new body (provenance-1.md §1).
   if (provenance.record) {
     await recordProvenanceBatch(trx, ctx.now, [{ sectionId, ast: state.body.ast }], {
+      principalId: ctx.principalId,
       confirmClaimRemoval: provenance.confirmClaimRemoval,
       ...(provenance.onRemoval === undefined ? {} : { onRemoval: provenance.onRemoval }),
     });
@@ -665,7 +666,7 @@ export async function renumber(trx: Trx, ordered: readonly string[]): Promise<vo
   }
 }
 
-async function depthOf(trx: Trx, sectionId: string): Promise<number> {
+export async function depthOf(trx: Trx, sectionId: string): Promise<number> {
   const rows = await sql<{ depth: number }>`
     with recursive chain (id, parent_section_id, depth) as (
       select id, parent_section_id, 1 from section where id = ${sectionId}
@@ -920,16 +921,19 @@ export async function saveSectionChange(
     return { sectionId, revisionId: locked.revision, affected: [], unchanged: true };
   }
 
-  // Subtree of the section (itself first): the unit that moves and the cycle guard.
-  const subtree = await sql<{ id: string; depth: number }>`
-    with recursive subtree (id, depth) as (
-      select id, 1 from section where id = ${sectionId}
+  // Subtree of the section (itself first): the unit that moves and the cycle guard. Subsections in
+  // the trash belong to it: they keep their parent, so they move with it (never left behind in
+  // another article) and count towards its height (a later restore can never exceed the depth cap).
+  const subtree = await sql<{ id: string; depth: number; trashed: boolean }>`
+    with recursive subtree (id, depth, trashed) as (
+      select id, 1, trashed_at is not null from section where id = ${sectionId}
       union all
-      select s.id, subtree.depth + 1 from section s join subtree on s.parent_section_id = subtree.id
-       where s.trashed_at is null
+      select s.id, subtree.depth + 1, s.trashed_at is not null
+        from section s join subtree on s.parent_section_id = subtree.id
     )
-    select id, depth::int as depth from subtree order by depth, id`.execute(trx);
+    select id, depth::int as depth, trashed from subtree order by depth, id`.execute(trx);
   const subtreeIds = subtree.rows.map((row) => row.id);
+  const liveSubtreeSize = subtree.rows.filter((row) => !row.trashed).length;
   const height = Math.max(...subtree.rows.map((row) => row.depth));
 
   if (moving && parentId !== null) {
@@ -974,7 +978,7 @@ export async function saveSectionChange(
       .where('article_id', '=', targetArticleId)
       .where('trashed_at', 'is', null)
       .executeTakeFirst();
-    if (Number(count?.count ?? 0) + subtreeIds.length > MAX_SECTIONS_PER_ARTICLE) {
+    if (Number(count?.count ?? 0) + liveSubtreeSize > MAX_SECTIONS_PER_ARTICLE) {
       throw domainRule(
         'state_conflict',
         '',
@@ -1424,6 +1428,7 @@ export async function saveArticleChange(
   }
 
   await recordProvenanceBatch(trx, ctx.now, rewritten, {
+    principalId: ctx.principalId,
     confirmClaimRemoval: change.confirmClaimRemoval === true,
     ...(change.onRemoval === undefined ? {} : { onRemoval: change.onRemoval }),
   });

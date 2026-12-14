@@ -1668,13 +1668,15 @@ describe('claim removal and moves through section writes (D-014, §14.3 "Claim r
       ...tokenHeader(dry.json<any>().confirmation_token),
     });
     expect(ok.status, ok.text).toBe(200);
-    // the relationship is kept and now reads as unavailable at that end
-    const kept = await harness.handle.db
-      .selectFrom('relationship')
-      .select('trashed_at')
-      .where('id', '=', edge.json<any>().id)
+    // the relationship went to the trash with the claim, as an entry of its own (§14.6.5)
+    const trashedEdge = await harness.handle.db
+      .selectFrom('relationship as r')
+      .innerJoin('trash_entry as e', 'e.entity_id', 'r.id')
+      .select(['r.trashed_at', 'e.entity_type'])
+      .where('r.id', '=', edge.json<any>().id)
       .executeTakeFirstOrThrow();
-    expect(kept.trashed_at).toBeNull();
+    expect(trashedEdge.trashed_at).not.toBeNull();
+    expect(trashedEdge.entity_type).toBe('relationship');
   });
 
   it('a token whose dependents changed without a new revision is void', async () => {

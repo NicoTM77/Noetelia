@@ -12,7 +12,14 @@ import {
   pathBetween,
   type RelationshipEnd,
 } from './relationships.ts';
-import { MAX_SECTIONS_PER_ARTICLE, recordSectionSetChange, renumber, siblingIds } from './save.ts';
+import {
+  depthOf,
+  MAX_SECTION_DEPTH,
+  MAX_SECTIONS_PER_ARTICLE,
+  recordSectionSetChange,
+  renumber,
+  siblingIds,
+} from './save.ts';
 import { getTag } from './tags.ts';
 import {
   blockersOf,
@@ -284,6 +291,21 @@ async function restoreArticle(trx: Trx, entry: TrashEntry): Promise<Restored> {
   };
 }
 
+/** The number of levels of the tree under `rootId` (the root alone is 1). */
+function heightOf(
+  rootId: string,
+  rows: readonly { id: string; parent_section_id: string | null }[],
+): number {
+  const children = new Map<string, string[]>();
+  for (const row of rows) {
+    if (row.parent_section_id === null) continue;
+    children.set(row.parent_section_id, [...(children.get(row.parent_section_id) ?? []), row.id]);
+  }
+  const levels = (id: string): number =>
+    1 + Math.max(0, ...(children.get(id) ?? []).map((child) => levels(child)));
+  return levels(rootId);
+}
+
 async function restoreSection(trx: Trx, entry: TrashEntry, input: RestoreInput): Promise<Restored> {
   const id = entry.entity_id;
   const row = await trx
@@ -309,6 +331,23 @@ async function restoreSection(trx: Trx, entry: TrashEntry, input: RestoreInput):
       '',
       'domain_rule',
       `An article has at most ${String(MAX_SECTIONS_PER_ARTICLE)} sections.`,
+    );
+  }
+  // The depth cap holds for what comes back (the document maps depth to heading levels). A move
+  // counts the subsections in the trash, so this can only fail when a structure restore of an
+  // article revision placed the parent deeper.
+  const parentDepth =
+    row.parent_section_id === null ? 0 : await depthOf(trx, row.parent_section_id);
+  const tree = await trx
+    .selectFrom('section')
+    .select(['id', 'parent_section_id'])
+    .where('id', 'in', subtree)
+    .execute();
+  if (parentDepth + heightOf(id, tree) > MAX_SECTION_DEPTH) {
+    throw conflictItem(
+      '',
+      'domain_rule',
+      `Sections nest at most ${String(MAX_SECTION_DEPTH)} levels: the section cannot return to its place.`,
     );
   }
   // Back to its place: the position it had, or the end of its siblings when there are fewer now.
@@ -446,6 +485,14 @@ export async function restoreEntity(
   if (entry === undefined) throw new ApiError('not_found');
   const token = await tokenOfEntry(trx, entry);
   if (token !== input.expected) throw staleRevision(entityId, token);
+  if (peek.entity_type === 'section' && (await articleOfSection(trx, entityId)) !== articleId) {
+    // A move of its parent finished while this restore waited for the article lock.
+    throw conflictItem(
+      '',
+      'domain_rule',
+      'The section moved to another article while it was being restored: read the trash again.',
+    );
+  }
   const blockers = await blockersOf(trx, entry);
   if (blockers.length > 0) throw blocked(blockers);
 

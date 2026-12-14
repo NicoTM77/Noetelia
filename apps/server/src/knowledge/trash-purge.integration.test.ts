@@ -166,10 +166,10 @@ describe('trash.purge of an article', () => {
     );
   });
 
-  it('writes one metadata-only audit entry: ids and counts, never title, reason, content or paths', async () => {
+  it('writes one metadata-only audit entry: ids, counts and the reason (D-076), never title, content or paths', async () => {
     const made = await article('Confidential Title', '# Secret heading\n\nSecret body text.');
     const response = await trashIt(s, `/api/v1/articles/${made.id}`, made.revision, {
-      reason: 'Contains%20secret%20phrase',
+      reason: 'Duplicate%20of%20the%20Q3%20note',
     });
     const token = response.json<any>().revision;
     const principal = (
@@ -199,11 +199,12 @@ describe('trash.purge of an article', () => {
         claims: 0,
         withdrawn_count: 0,
         retained_count: 0,
-        had_reason: true,
+        // the entry that held the reason goes with the purge: the audit is where it survives
+        reason: 'Duplicate of the Q3 note',
       },
     });
     const text = JSON.stringify(entries[0]);
-    for (const secret of ['Confidential Title', 'secret phrase', 'Secret heading', 'Secret body']) {
+    for (const secret of ['Confidential Title', 'Secret heading', 'Secret body']) {
       expect(text).not.toContain(secret);
     }
     // the earlier audit entries survive the purge and still name the (now purged) entity

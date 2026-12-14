@@ -693,10 +693,15 @@ describe('claim removal with relationship dependents (API_SPECIFICATION.md §14.
     expect((await s.me.get(`/api/v1/claims/${two.claim}`)).status).toBe(200);
     await removeClaim(true);
     expect((await s.me.get(`/api/v1/claims/${two.claim}`)).status).toBe(404);
-    // the edge stays, its end reads as unavailable
-    const kept = (await s.me.get(`/api/v1/relationships/${edge.id}`)).json<any>();
-    s.conforms('Relationship', kept);
-    expect(kept.target).toEqual({ entity_type: 'claim', id: two.claim, state: 'unavailable' });
+    // the edge went to the trash with the claim: never left dangling, restorable once the claim
+    // exists again (trash-integrity.integration.test.ts)
+    expect((await s.me.get(`/api/v1/relationships/${edge.id}`)).status).toBe(404);
+    const entry = await s.harness.handle.db
+      .selectFrom('trash_entry')
+      .select('entity_type')
+      .where('entity_id', '=', edge.id)
+      .executeTakeFirst();
+    expect(entry?.entity_type).toBe('relationship');
   });
 });
 
