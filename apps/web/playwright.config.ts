@@ -10,7 +10,9 @@ export default defineConfig({
   testDir: 'e2e',
   testMatch: '**/*.spec.ts',
   fullyParallel: true,
-  retries: 0,
+  // One retry in CI only, for the Firefox content-process crashes under axe (see e2e/helpers.ts):
+  // a test that passes on retry is reported as flaky in the run summary, never silently green.
+  retries: process.env['CI'] === undefined ? 0 : 1,
   timeout: 45_000,
   reporter: [['list'], ['json', { outputFile: 'test-results/report.json' }]],
   use: { baseURL: ORIGIN, colorScheme: 'light', locale: 'en-US', serviceWorkers: 'block' },
