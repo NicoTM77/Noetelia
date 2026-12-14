@@ -254,7 +254,7 @@ export interface ArticleListOptions {
 }
 
 /** Folder scope of a filter: the folder itself, or with its live descendants (FR-ORG-002). */
-function folderScope(folderId: string, descendants: boolean) {
+export function folderScope(folderId: string, descendants: boolean) {
   return descendants
     ? sql`(
         with recursive scope (id) as (
