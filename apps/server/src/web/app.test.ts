@@ -84,7 +84,31 @@ describe('the application document', () => {
     expect(nonceOf(String(second.headers['content-security-policy']))).not.toBe(nonce);
     // every placeholder of the document is replaced by that response's nonce
     expect(first.body).not.toContain(NONCE_PLACEHOLDER);
-    expect(first.body.match(new RegExp(`nonce="${nonce ?? ''}"`, 'gu'))).toHaveLength(2);
+    expect(first.body.split(`nonce="${nonce ?? ''}"`)).toHaveLength(3); // exactly two literal matches
+    await app.close();
+  });
+
+  it('puts a nonce with Base64 punctuation into the header and both attributes verbatim', async () => {
+    // 0xfb 0xef 0xbe encodes to "++++" and 0xff 0xff 0xff to "////": the nonce is valid Base64
+    // whose punctuation a pattern built from it would read as operators.
+    const bytes = [
+      0xfb, 0xef, 0xbe, 0xff, 0xff, 0xff, 0xfb, 0xef, 0xbe, 0x01, 0x02, 0x03, 0xfb, 0xef, 0xbe,
+      0xfe,
+    ];
+    const nonce = btoa(String.fromCharCode(...bytes));
+    expect(nonce).toContain('+');
+    expect(nonce).toContain('/');
+    // every 16-byte draw while the app answers returns these bytes; only the nonce is checked
+    const spy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((array) => {
+      (array as Uint8Array).set(bytes);
+      return array;
+    });
+    const app = appWith();
+    const response = await app.inject({ method: 'GET', url: '/library' });
+    spy.mockRestore();
+    expect(nonceOf(String(response.headers['content-security-policy']))).toBe(nonce);
+    expect(response.body.split(`nonce="${nonce}"`)).toHaveLength(3);
+    expect(response.body).not.toContain(NONCE_PLACEHOLDER);
     await app.close();
   });
 
