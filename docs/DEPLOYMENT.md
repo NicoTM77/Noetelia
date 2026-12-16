@@ -130,7 +130,32 @@ Restore is an owner-operated CLI workflow (D-067). **[Proposed]** Restore databa
 4. Start the application in recovery/verification mode; check DB integrity, schema/migrations, and referenced media.
 5. Resume service only after checks pass; record recovery time and backup timestamp.
 
-The exact CLI command syntax and consistency-check procedure must be supplied by implementation; no command is invented here. CI must include an automated restore test, and the 0.8 hardening milestone includes a backup/restore drill. **[Approved, D-065, D-067; NFR-BAK-001, PRC-TEST-002]** Continuous WAL archiving is not part of this design and requires a later ADR. **[Approved, D-067]**
+The exact CLI command syntax and consistency-check procedure must be supplied by implementation; no command is invented here. The built-in backup and restore CLI is not implemented in v0.2.0; §7.1 is the manual procedure that stands in for it. CI must include an automated restore test, and the 0.8 hardening milestone includes a backup/restore drill. **[Approved, D-065, D-067; NFR-BAK-001, PRC-TEST-002]** Continuous WAL archiving is not part of this design and requires a later ADR. **[Approved, D-067]**
+
+### 7.1 Operator backup and restore with the Compose volumes (v0.2.0)
+
+**[Implemented, v0.2-12; procedure verified by `scripts/upgrade-verify.sh`]** The built-in nightly backup and the `restore` CLI (D-067, D-073) are not part of v0.2.0. Until they exist, this manual procedure is the supported way to take a backup before an upgrade and to recover from it. It stops the application, so the database dump and the media volume describe one moment (the media copy and the dump are not atomic otherwise: an upload published between them would be missing from one of the two). Replace `noetelia` by your Compose project name where it prefixes volumes.
+
+```sh
+# backup (application stopped; db stays up)
+docker compose stop app
+docker compose exec -T db pg_dump -U noetelia -Fc --no-owner noetelia > db.dump
+docker run --rm --entrypoint tar -v noetelia_media:/m:ro -v "$PWD":/b postgres:18-alpine -C /m -cf /b/media.tar .
+sha256sum db.dump media.tar > SHA256SUMS
+docker compose start app
+
+# restore into a fresh deployment (new volumes; the database password of the new stack is its own)
+docker compose up -d --wait db && docker compose up --no-start app      # creates the volumes, starts nothing else
+docker compose exec -T db pg_restore -U noetelia -d noetelia --no-owner --exit-on-error < db.dump
+docker run --rm --entrypoint tar -v noetelia_media:/m -v "$PWD":/b:ro postgres:18-alpine -C /m -xf /b/media.tar
+docker compose up -d --wait                                              # app: migrations, then readiness
+```
+
+- **Restore the database and the media volume together, before the application starts.** A database restored without its media volume starts and is ready, but every media read answers `500 media_file_missing` (an audit entry is written once per file) and a verification of the content fails on the media bytes; nothing is served as if it were intact. Restoring the media volume after the application has started is not covered by the verification.
+- A dump of a newer release does not start on the previous release's image: the image refuses a database whose migration history it does not know (§8). Restore a backup with the release that made it, then upgrade.
+- The backup contains everything the owner sees, including media withdrawn by a purge that collection (`noetelia media gc`) has not removed yet, and any content purged after the backup was taken (D-085, O-6): restoring an old backup brings purged content back. Re-apply purges and run the collection after such a restore; the procedure for that is deferred to the backup card (BR-02 remainder).
+- The backup holds password digests, session digests and the audit log. Treat `db.dump` and `media.tar` like the live data and keep them on separate storage.
+- RPO and RTO of the built-in mechanism (D-067) are not claimed for this manual procedure; measure them for your volume.
 
 ## 8. Upgrade and rollback
 
@@ -139,6 +164,16 @@ The exact CLI command syntax and consistency-check procedure must be supplied by
 Use the versioned GHCR image matching the intended release. Before upgrading, verify the release notes and supported source version, make/verify a backup, then deploy. Migrations are forward-only; rollback of application binaries is supported only when that release is compatible with the migrated schema. If a migration is not backward-compatible, recovery means restoring the matching pre-upgrade database and media backup, not merely restarting the old image. **[Approved, D-042, D-057, D-067; NFR-UPG-001]**
 
 The accepted version source is the root `package.json`; app version, Git tag `vX.Y.Z`, image `X.Y.Z` and release record correspond. API and sync protocol have independent versioning. **[Approved, D-057]**
+
+### Upgrading from 0.1.0 to 0.2.0
+
+**[Implemented, v0.2-12; verified by `scripts/upgrade-verify.sh` and the CI job `Upgrade and recovery verification`]** 0.2.0 is the first release with a predecessor. The supported path is the in-place upgrade of a 0.1.0 deployment:
+
+1. Back up as in §7.1 and keep the backup until the upgraded instance is accepted.
+2. Set `NOETELIA_IMAGE` to the 0.2.0 image (and keep `compose.yaml`, which did not change between the two releases), then `docker compose pull app && docker compose up -d`. The application applies migrations `0004_knowledge` to `0009_search` in one transaction before it listens (`pg_trgm` is created by the search migration; the database user of the Compose deployment may create it). `/health/ready` is green when they are applied. In the verification the whole step took seconds on an empty-content database.
+3. Nothing of 0.1.0 is rewritten: users, principals, sessions, login links, the audit log and the instance ID keep their IDs and values; the owner signs in with the existing password and existing sessions stay valid. Content is created through the new web UI or REST API; 0.1.0 has no content to convert.
+
+**Reverse migration is not supported.** Migrations are forward-only (D-042). Starting the 0.1.0 image on a database that 0.2.0 has migrated is refused at start-up: it logs `corrupted migrations: previously executed migration 0004_knowledge is missing`, exits with status 1 before opening the HTTP listener and changes nothing in the database, so the 0.2.0 image can be started again on it. To return to 0.1.0, restore the pre-upgrade backup (database and media volume together, §7.1) into a fresh deployment and start the 0.1.0 image on it: everything created after the backup is lost by design. The restored database can be upgraded again with 0.2.0 (the supported forward fix).
 
 ### PostgreSQL major upgrade
 
