@@ -176,6 +176,7 @@ describe('UploadDialog failure and retry', () => {
     await user.click(screen.getByRole('button', { name: new RegExp(S.upload.insert) }));
     expect(onInsert).toHaveBeenCalledWith(
       `::image{media=${MEDIA_ID} alt="A cat \\"Mimi\\" on a sofa"}`,
+      expect.objectContaining({ id: MEDIA_ID }),
     );
   });
 
@@ -184,7 +185,11 @@ describe('UploadDialog failure and retry', () => {
     attempts[0]?.resolve();
     await user.click(await screen.findByLabelText(S.upload.decorative));
     await user.click(screen.getByRole('button', { name: new RegExp(S.upload.insert) }));
-    expect(onInsert).toHaveBeenCalledWith(`::image{media=${MEDIA_ID} decorative}`);
+    expect(onInsert).toHaveBeenCalledWith(
+      `::image{media=${MEDIA_ID} decorative}`,
+      // the editor's preview needs the descriptor at once (the saved article does not list it yet)
+      expect.objectContaining({ id: MEDIA_ID, kind: 'raster' }),
+    );
   });
 });
 

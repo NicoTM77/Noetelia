@@ -55,7 +55,9 @@ test.describe('401 while the editor has unsaved text', () => {
     const alert = saveDialog.getByRole('alert');
     await expect(alert).toContainText('Your session ended. Sign in again.');
     const link = saveDialog.getByRole('link', { name: /^Sign in/ });
-    await expect(link).toHaveAttribute('href', '/login');
+    // `reauth`: the sign-in tab opens beside unsaved work and must not open the application twice;
+    // `next`: the page that was open (the editor), as a safe in-app address
+    await expect(link).toHaveAttribute('href', /^\/login\?reauth=1&next=%2Farticles%2F/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', /noopener/);
 
@@ -134,7 +136,7 @@ test.describe('401 during an upload', () => {
     const alert = dialog.getByRole('alert');
     await expect(alert).toContainText('Your session ended. Sign in again, then retry.');
     const link = dialog.getByRole('link', { name: /^Sign in/ });
-    await expect(link).toHaveAttribute('href', '/login');
+    await expect(link).toHaveAttribute('href', /^\/login\?reauth=1&next=%2Farticles%2F/);
     await expect(link).toHaveAttribute('target', '_blank');
     await page.waitForTimeout(400);
     expect(page.url()).toContain(EDIT);

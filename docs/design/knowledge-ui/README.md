@@ -172,7 +172,9 @@ Reading column of 68ch: breadcrumb, `h1`, meta line (edited when and by whom, re
 actions (**Edit**, **History**, **Outline**, **Related and sources**), a **Summaries | Full detail**
 switch (`aria-pressed` buttons; client-side only; announces the new mode), TL;DR, sections with
 summary then detail, citations as numbered buttons that open the source, a **Sources** section with
-"n of m claims cited" (never a blended score), media with captions and attribution.
+"n of m prose paragraphs cite a source" (never a blended score; the count is of the paragraphs that
+can carry a citation, not of explicit claims, which are optional — `API_SPECIFICATION.md` §14.5
+UN-READ-07), media with captions and attribution.
 
 - Internal links show the target title. A link whose target is trashed or missing keeps its text,
   gets a wavy underline *and* a text suffix "(unavailable: moved to Trash)" (UN-READ-05).

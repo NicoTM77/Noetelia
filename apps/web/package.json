@@ -7,10 +7,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p e2e/tsconfig.json && tsc -p e2e-real/tsconfig.json",
     "test": "vitest run",
     "build": "tsc -p tsconfig.json && vite build",
-    "test:browsers": "playwright test"
+    "test:browsers": "playwright test",
+    "test:real": "pnpm --filter \"@noetelia/server^...\" run build && vite build && playwright test -c playwright.real.config.ts"
   },
   "dependencies": {
     "@codemirror/autocomplete": "6.20.4",

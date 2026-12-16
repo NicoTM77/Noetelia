@@ -139,9 +139,23 @@ jobs:
   browser-security:
     name: Browser security tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     permissions:
       contents: read
+    services:
+      # The real-deployment UI test below needs a database: the same digest-pinned PostgreSQL 18
+      # as the integration tests, private to the job and bound to the runner's loopback interface.
+      postgres:
+        image: postgres:18-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411
+        env:
+          POSTGRES_PASSWORD: ci-throwaway
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -162,6 +176,14 @@ jobs:
       # The same pinned Playwright version, so the browsers installed above are reused.
       - name: Knowledge UI browser tests in the three engines
         run: pnpm --filter @noetelia/web run test:browsers
+      # The first-run flow on a real, fresh, unseeded deployment (built server, PostgreSQL 18,
+      # media volume, production headers; no mocked API): sign in, first folder, first article,
+      # source created inside Insert citation, image visible in the preview before saving, saved
+      # article, Recent changes, Sources library, citation edit. Chromium only for now.
+      - name: Knowledge UI first-run flow on a real deployment (Chromium)
+        env:
+          TEST_DATABASE_URL: postgres://postgres:ci-throwaway@127.0.0.1:5432/postgres
+        run: pnpm --filter @noetelia/web run test:real
 
   compose-smoke:
     name: Compose smoke test

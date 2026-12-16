@@ -104,27 +104,108 @@
     }
   };
 
+  // --- where a sign-in leads ------------------------------------------------------------------
+  // The application sends a lost session here with `?next=<its own path>`. The value is data from
+  // the address bar, so only a path inside the application is followed: no scheme, host, backslash,
+  // control character, `..` or other page of this server (`/login`, `/auth/…`, `/api/…`).
+  const DEFAULT_DESTINATION = '/library';
+  const APP_AREAS = [
+    '/library',
+    '/articles',
+    '/sections',
+    '/sources',
+    '/search',
+    '/changes',
+    '/trash',
+    '/settings',
+  ];
+  // Control characters (and DEL) and the backslash, which some browsers read as a slash.
+  const isForbidden = (text) => {
+    for (const char of text) {
+      const code = char.codePointAt(0);
+      if (code <= 0x1f || code === 0x7f || char === '\\') return true;
+    }
+    return false;
+  };
+
+  /** `next` as a safe in-application destination, or `undefined` when there is none or it is unsafe. */
+  const requestedDestination = (search) => {
+    let raw;
+    for (const pair of search.replace(/^\?/u, '').split('&')) {
+      const at = pair.indexOf('=');
+      if (at > 0 && pair.slice(0, at) === 'next') {
+        try {
+          raw = decodeURIComponent(pair.slice(at + 1));
+        } catch {
+          return undefined;
+        }
+        break;
+      }
+    }
+    if (raw === undefined || raw.length > 2048 || isForbidden(raw)) return undefined;
+    const match = /^(\/[^?#]*)(\?[^#]*)?(#.*)?$/u.exec(raw);
+    if (match === null || match[1].startsWith('//')) return undefined;
+    const path = match[1];
+    if (path.split('/').some((segment) => segment === '.' || segment === '..')) return undefined;
+    if (!APP_AREAS.some((area) => path === area || path.startsWith(`${area}/`))) return undefined;
+    return raw;
+  };
+
+  const requestedFlag = (search, name) =>
+    search
+      .replace(/^\?/u, '')
+      .split('&')
+      .some((pair) => pair === `${name}=1`);
+
+  const COOKIE_NOT_KEPT =
+    'You signed in, but this browser did not keep the sign-in cookie, so Noetelia cannot continue. The cookie is marked Secure, and some browsers (Safari, for example) do not store such a cookie when the address is plain http, even for localhost. Open Noetelia over https (see the deployment guide) or use a browser that accepts it.';
+
   const initLogin = async () => {
     const form = byId('login-form');
     const panel = byId('signed-in');
     const logout = byId('logout');
+    const proceed = byId('continue');
     const password = byId('password');
+    const destination = requestedDestination(location.search);
+    // Sign-in from a tab that was opened next to unsaved work: that tab must not open the
+    // application a second time. It says so and leaves the way back to the user.
+    const alongside = requestedFlag(location.search, 'reauth');
     let csrfToken;
 
     const showSignedIn = (session) => {
       csrfToken = session.csrf_token;
       byId('signed-in-user').textContent = session.user.username;
+      byId('signed-in-reauth').hidden = !alongside;
       clearError();
       hideStatus();
       show(form, false);
       show(panel, true);
-      logout.focus();
+      proceed.focus();
     };
 
     const showForm = () => {
       csrfToken = undefined;
       show(panel, false);
       show(form, true);
+    };
+
+    proceed.addEventListener('click', () => {
+      location.assign(DEFAULT_DESTINATION);
+    });
+
+    /**
+     * A sign-in that the browser did not keep must not lead into the application: it would answer
+     * 401 and send the user straight back here. The session is read once before leaving.
+     */
+    const leaveSignedIn = async (session) => {
+      const check = await call('GET', '/auth/session');
+      if (check?.status !== 200) {
+        showForm();
+        showError(check === undefined ? failureMessage(check) : COOKIE_NOT_KEPT);
+        return;
+      }
+      if (alongside) showSignedIn(session);
+      else location.assign(destination ?? DEFAULT_DESTINATION);
     };
 
     form.addEventListener('submit', (event) => {
@@ -137,7 +218,7 @@
         });
         if (result?.status === 200) {
           password.value = '';
-          showSignedIn(result.body);
+          await leaveSignedIn(result.body);
         } else if (result?.status === 401) {
           password.value = '';
           showError('The username or password is not correct.');
@@ -163,7 +244,10 @@
 
     const session = await call('GET', '/auth/session');
     if (session?.status === 200) {
-      showSignedIn(session.body);
+      // Already signed in: an explicit destination is followed at once, otherwise the page offers
+      // the way on (and the way out).
+      if (destination !== undefined && !alongside) location.assign(destination);
+      else showSignedIn(session.body);
     } else {
       showForm();
       if (session !== undefined && session.status !== 401) showError(failureMessage(session));

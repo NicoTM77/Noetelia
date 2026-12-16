@@ -20,9 +20,12 @@ import type {
   RevisionSummary,
   SearchPage,
   SessionState,
+  Source,
+  SourceSummary,
   Tag,
   TrashItem,
 } from './types.ts';
+import { findUsage } from './usage.ts';
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -41,8 +44,12 @@ export const keys = {
   article: (id: string) => ['article', id] as const,
   articleDocument: (id: string) => ['article', id, 'document'] as const,
   search: (filters: object) => ['search', filters] as const,
-  revisions: (articleId: string) => ['revisions', articleId] as const,
+  revisions: (entityType: string, entityId: string) => ['revisions', entityType, entityId] as const,
   revision: (id: string) => ['revision', id] as const,
+  sources: (filters: object) => ['sources', filters] as const,
+  source: (id: string) => ['source', id] as const,
+  sourceUsage: (id: string, max: number) => ['source', id, 'usage', max] as const,
+  section: (id: string) => ['section', id] as const,
   changes: (filters: object) => ['changes', filters] as const,
   trash: ['trash'] as const,
 };
@@ -129,9 +136,11 @@ export function useArticleList(filters: ArticleFilters) {
   );
 }
 
+/** An empty `id` means "no such item here" (a screen that serves several kinds): nothing is read. */
 export function useArticle(id: string) {
   return useQuery({
     queryKey: keys.article(id),
+    enabled: id !== '',
     queryFn: () => request<Article>(`/articles/${id}`),
   });
 }
@@ -170,13 +179,46 @@ export interface RevisionFilters {
   changeClass?: string | undefined;
 }
 
-export function useRevisions(articleId: string) {
+export type RevisedEntity = 'article' | 'section' | 'source';
+
+export function useRevisions(entityId: string, entityType: RevisedEntity = 'article') {
   return useInfiniteQuery(
-    infinite<RevisionSummary>(keys.revisions(articleId), '/revisions', {
-      entity_type: 'article',
-      entity_id: articleId,
+    infinite<RevisionSummary>(keys.revisions(entityType, entityId), '/revisions', {
+      entity_type: entityType,
+      entity_id: entityId,
     }),
   );
+}
+
+export interface SourceFilters {
+  q?: string | undefined;
+  type?: string | undefined;
+}
+
+export function useSources(filters: SourceFilters) {
+  return useInfiniteQuery(
+    infinite<SourceSummary>(keys.sources(filters), '/sources', {
+      q: filters.q === undefined || filters.q.trim() === '' ? undefined : filters.q.trim(),
+      type: filters.type,
+    }),
+  );
+}
+
+export function useSource(id: string) {
+  return useQuery({
+    queryKey: keys.source(id),
+    enabled: id !== '',
+    queryFn: () => request<Source>(`/sources/${id}`),
+  });
+}
+
+/** Where the source is cited (`src/lib/usage.ts`): read on demand and cached while the page is open. */
+export function useSourceUsage(id: string, maxArticles: number) {
+  return useQuery({
+    queryKey: keys.sourceUsage(id, maxArticles),
+    staleTime: 60_000,
+    queryFn: ({ signal }) => findUsage(id, { maxArticles, signal }),
+  });
 }
 
 export function useRevision(id: string | undefined) {
@@ -191,6 +233,7 @@ export interface ChangeFilters {
   principal?: 'session' | 'agent' | undefined;
   changeClass?: string | undefined;
   from?: string | undefined;
+  entityType?: string | undefined;
 }
 
 export function useChanges(filters: ChangeFilters) {
@@ -198,6 +241,7 @@ export function useChanges(filters: ChangeFilters) {
     infinite<ChangeItem>(keys.changes(filters), '/changes', {
       principal_type: filters.principal,
       change_class: filters.changeClass === undefined ? undefined : [filters.changeClass],
+      entity_type: filters.entityType === undefined ? undefined : [filters.entityType],
       from: filters.from,
     }),
   );

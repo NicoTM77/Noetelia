@@ -7,6 +7,8 @@
 //   exactly once (UN-X-04); the user decides whether to reload.
 // - Writes of a cookie session carry `X-CSRF-Token`; updates carry `If-Match`.
 
+import type { MediaDescriptor } from './types.ts';
+
 export const API_BASE = '/api/v1';
 
 export interface ProblemItem {
@@ -230,8 +232,15 @@ export async function getJson<T>(
 
 // --- media upload ------------------------------------------------------------------------------
 
+/**
+ * What `media.upload` answers (`201`): the media record. Only the ID and the stored type are
+ * needed to write the directive; the rest (kind, size, dimensions, the renditions that exist) lets
+ * the editor's preview show the file before the article is saved.
+ */
+export type UploadedMedia = Pick<MediaDescriptor, 'id' | 'media_type'> & Partial<MediaDescriptor>;
+
 export interface UploadHandle {
-  readonly promise: Promise<{ id: string; media_type: string }>;
+  readonly promise: Promise<UploadedMedia>;
   abort(): void;
 }
 
@@ -292,7 +301,7 @@ export function uploadMedia(file: File, options: UploadOptions): UploadHandle {
       xhr.abort();
     }, idleMs);
   };
-  const promise = new Promise<{ id: string; media_type: string }>((resolve, reject) => {
+  const promise = new Promise<UploadedMedia>((resolve, reject) => {
     xhr.open('POST', `${API_BASE}/media`);
     xhr.timeout = options.overallTimeoutMs ?? UPLOAD_OVERALL_TIMEOUT_MS;
     xhr.responseType = 'text';
@@ -318,7 +327,7 @@ export function uploadMedia(file: File, options: UploadOptions): UploadHandle {
         parsed = undefined;
       }
       if (xhr.status >= 200 && xhr.status < 300 && typeof parsed === 'object' && parsed !== null) {
-        resolve(parsed as { id: string; media_type: string });
+        resolve(parsed as UploadedMedia);
         return;
       }
       const problem = asProblem(xhr.status, parsed);

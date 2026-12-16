@@ -5,11 +5,13 @@ import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 're
 import { Banner, Skeleton } from '../components/ui.tsx';
 import { S } from '../lib/strings.ts';
 import { ArticleScreen } from '../screens/Article.tsx';
-import { ChangesScreen, HistoryScreen } from '../screens/History.tsx';
+import { ChangesScreen } from '../screens/Changes.tsx';
+import { HistoryScreen } from '../screens/History.tsx';
 import { LibraryScreen, validateLibrarySearch } from '../screens/Library.tsx';
 import { NotFoundScreen, SectionResolver } from '../screens/Misc.tsx';
 import { SearchScreen, validateSearchParams } from '../screens/Search.tsx';
 import { SettingsScreen } from '../screens/Settings.tsx';
+import { SourceScreen, SourcesScreen, validateSourcesSearch } from '../screens/Sources.tsx';
 import { TrashScreen } from '../screens/Trash.tsx';
 
 import {
@@ -62,6 +64,12 @@ interface RouteDef {
   readonly render: (params: Record<string, string>, location: AppLocation) => ReactNode;
 }
 
+/** `?revision=<id>`: the revision that a history screen opens on. */
+function revisionParam(search: string): string | undefined {
+  const value = parseSearch(search)['revision'];
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
 const ROUTES: readonly RouteDef[] = [
   {
     pattern: '/library',
@@ -91,11 +99,50 @@ const ROUTES: readonly RouteDef[] = [
   },
   {
     pattern: '/articles/$articleId/history',
-    render: ({ articleId = '' }) => <HistoryScreen key={articleId} articleId={articleId} />,
+    render: ({ articleId = '' }, location) => (
+      <HistoryScreen
+        key={articleId}
+        entityType="article"
+        entityId={articleId}
+        revisionId={revisionParam(location.search)}
+      />
+    ),
   },
   {
     pattern: '/sections/$sectionId',
     render: ({ sectionId = '' }) => <SectionResolver sectionId={sectionId} />,
+  },
+  {
+    pattern: '/sections/$sectionId/history',
+    render: ({ sectionId = '' }, location) => (
+      <HistoryScreen
+        key={sectionId}
+        entityType="section"
+        entityId={sectionId}
+        revisionId={revisionParam(location.search)}
+      />
+    ),
+  },
+  {
+    pattern: '/sources',
+    render: (_params, location) => (
+      <SourcesScreen search={validateSourcesSearch(parseSearch(location.search))} />
+    ),
+  },
+  {
+    pattern: '/sources/$sourceId',
+    render: ({ sourceId = '' }) => <SourceScreen key={sourceId} sourceId={sourceId} />,
+  },
+  {
+    pattern: '/sources/$sourceId/history',
+    render: ({ sourceId = '' }, location) => (
+      <HistoryScreen
+        key={sourceId}
+        entityType="source"
+        entityId={sourceId}
+        revisionId={revisionParam(location.search)}
+      />
+    ),
   },
   {
     pattern: '/search',

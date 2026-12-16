@@ -2,7 +2,7 @@
 // tab so that the text of this page stays where it is (src/lib/session.ts).
 import { forwardRef } from 'react';
 
-import { SIGN_IN_PATH } from '../lib/session.ts';
+import { signInHref } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
 
 export const SignInLink = forwardRef<HTMLAnchorElement, { primary?: boolean }>(function SignInLink(
@@ -13,7 +13,7 @@ export const SignInLink = forwardRef<HTMLAnchorElement, { primary?: boolean }>(f
     <a
       ref={ref}
       className={primary ? 'btn btn--sm btn--primary' : 'btn btn--sm'}
-      href={SIGN_IN_PATH}
+      href={signInHref(window.location, { alongside: true })}
       target="_blank"
       rel="noopener"
     >

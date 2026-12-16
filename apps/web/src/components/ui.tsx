@@ -12,6 +12,7 @@ import {
 } from 'react';
 
 import { ApiError, NETWORK_ERROR } from '../lib/api.ts';
+import { signInHref } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
 
 // --- icons -------------------------------------------------------------------------------------
@@ -32,7 +33,11 @@ export type IconName =
   | 'panel'
   | 'upload'
   | 'restore'
-  | 'chevron';
+  | 'chevron'
+  | 'eye'
+  | 'book'
+  | 'list'
+  | 'external';
 
 const ICONS: Record<IconName, string> = {
   search: 'M16 16l4.5 4.5',
@@ -51,6 +56,11 @@ const ICONS: Record<IconName, string> = {
   upload: 'M12 16V5m0 0-4 4m4-4 4 4M5 15v3.5h14V15',
   restore: 'M5 12a7 7 0 1 1 2.2 5.1M5 6v5.5h5.5',
   chevron: 'm8 10 4 4 4-4',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z',
+  book: 'M5 4.5h10.5a2 2 0 0 1 2 2V19H7a2 2 0 0 1-2-2zM5 17a2 2 0 0 1 2-2h10.5M9 8h5',
+  list: 'M9 7h11M9 12h11M9 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01',
+  external:
+    'M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1H10',
 };
 
 export function Icon({ name }: { name: IconName }) {
@@ -60,6 +70,7 @@ export function Icon({ name }: { name: IconName }) {
       {name === 'tag' && <circle cx="8.5" cy="8.5" r="1.2" />}
       {name === 'info' && <circle cx="12" cy="12" r="8.5" />}
       {name === 'panel' && <rect x="3.5" y="4.5" width="17" height="15" rx="2" />}
+      {name === 'eye' && <circle cx="12" cy="12" r="2.8" />}
       <path d={ICONS[name]} />
     </svg>
   );
@@ -240,7 +251,7 @@ export function ErrorBanner({
       actions={
         <>
           {signIn && (
-            <a className="btn btn--sm" href="/login">
+            <a className="btn btn--sm" href={signInHref()}>
               {S.errors.signIn}
             </a>
           )}
