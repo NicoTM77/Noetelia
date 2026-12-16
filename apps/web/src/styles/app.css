@@ -1383,6 +1383,19 @@ dialog.drawer--start {
     display: block !important;
   }
 
+  /*
+   * The preview stays in view beside the text while the left column grows (problems, citations):
+   * it is pinned below the top bar, so it is never scrolled under it, and it scrolls inside itself.
+   * A scrollable region is keyboard-focusable in Firefox, which would otherwise land on it with its
+   * top edge under the sticky bar (WCAG 2.4.11).
+   */
+  .editor-grid .editor-preview {
+    align-self: start;
+    position: sticky;
+    inset-block-start: calc(var(--nt-layout-topbar) + var(--nt-space-3));
+    max-height: min(34rem, calc(100vh - var(--nt-layout-topbar) - var(--nt-space-6)));
+  }
+
   .editor-grid:not([data-outline='open']) .editor-outline {
     display: none !important;
   }
@@ -2561,4 +2574,10 @@ button.pane-link {
 fieldset legend {
   padding: 0;
   margin-block-end: var(--nt-space-2);
+}
+
+/* The row's action keeps its label on one line; the text beside it wraps instead. */
+.citations li > .btn {
+  flex: none;
+  white-space: nowrap;
 }
