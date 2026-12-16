@@ -89,6 +89,7 @@ teardown() { # project suffix
   dc down -v --remove-orphans >/dev/null 2>&1 || true
 }
 cleanup() {
+  rm -f "${HDR:-}"
   for p in "${PROJECTS[@]:-}"; do
     [ -n "$p" ] && docker compose -p "$p" down -v --remove-orphans >/dev/null 2>&1
   done
@@ -260,7 +261,7 @@ assert UP-4 "the instance ID is unchanged" test "$(query "select value from syst
 assert UP-5 "the v0.1.0 marker row is unchanged" test "$(query "select value from system_metadata where key = 'upgrade-verify-marker'")" = "v0.1.0"
 assert UP-6 "the old owner password signs in on the upgraded instance" test "$(status_of -X POST "$(BASE)/api/v1/auth/login" -H 'content-type: application/json' --data-binary "{\"username\":\"owner\",\"password\":\"$PASSWORD\"}")" = 200
 assert UP-7 "a session of the old release is still valid" test "$(status_of -H "cookie: $SESSION_COOKIE" "$(BASE)/api/v1/auth/session")" = 200
-assert UP-8 "the knowledge schema is there (article, search index, trash tables)" test "$(query "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('article','section','claim','source','media','revision','trash_entry')")" -ge 6
+assert UP-8 "the knowledge schema is there (article, search index, trash tables)" test "$(query "select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('article','section','claim','source','media','revision','trash_entry')")" = 7
 assert UP-9 "the extension of the search migration is installed" test "$(query "select count(*) from pg_extension where extname = 'pg_trgm'")" = 1
 
 step "4. integrated knowledge workflows on the upgraded instance"

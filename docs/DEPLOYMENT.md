@@ -144,12 +144,22 @@ docker run --rm --entrypoint tar -v noetelia_media:/m:ro -v "$PWD":/b postgres:1
 sha256sum db.dump media.tar > SHA256SUMS
 docker compose start app
 
-# restore into a fresh deployment (new volumes; the database password of the new stack is its own)
-docker compose up -d --wait db && docker compose up --no-start app      # creates the volumes, starts nothing else
-docker compose exec -T db pg_restore -U noetelia -d noetelia --no-owner --exit-on-error < db.dump
-docker run --rm --entrypoint tar -v noetelia_media:/m -v "$PWD":/b:ro postgres:18-alpine -C /m -xf /b/media.tar
-docker compose up -d --wait                                              # app: migrations, then readiness
 ```
+
+Restore needs **fresh volumes**: `pg_restore --exit-on-error` fails on a database that already holds the schema, and extracting the archive into a live media volume merges two states. The default project `noetelia` still owns the upgraded (or damaged) volumes on the same host, so restore under a second project name, which gets its own volumes, and keep the original untouched until the restored instance is accepted:
+
+```sh
+# verify the files first: sha256sum -c SHA256SUMS
+export NOETELIA_IMAGE=ghcr.io/nicotm77/noetelia:0.1.0   # the release that MADE the backup, not the newer one (see below)
+docker compose stop app                                  # frees the published port of the original project; volumes stay
+R="-p noetelia-restore"                                  # new project name = new volumes (noetelia-restore_media, ...)
+docker compose $R up -d --wait db && docker compose $R up --no-start app   # creates the volumes, starts nothing else
+docker compose $R exec -T db pg_restore -U noetelia -d noetelia --no-owner --exit-on-error < db.dump
+docker run --rm --entrypoint tar -v noetelia-restore_media:/m -v "$PWD":/b:ro postgres:18-alpine -C /m -xf /b/media.tar
+docker compose $R up -d --wait                           # app: migrations, then readiness
+```
+
+To keep the default project name instead, remove the original volumes first with `docker compose down -v` (**this destroys the upgraded database, media and the generated database password for good**; run it only after `sha256sum -c SHA256SUMS` succeeded and you have a second copy of the backup), then run the same commands without `-p`/`$R` and with `noetelia_media`.
 
 - **Restore the database and the media volume together, before the application starts.** A database restored without its media volume starts and is ready, but every media read answers `500 media_file_missing` (an audit entry is written once per file) and a verification of the content fails on the media bytes; nothing is served as if it were intact. Restoring the media volume after the application has started is not covered by the verification.
 - A dump of a newer release does not start on the previous release's image: the image refuses a database whose migration history it does not know (§8). Restore a backup with the release that made it, then upgrade.
@@ -173,7 +183,7 @@ The accepted version source is the root `package.json`; app version, Git tag `vX
 2. Set `NOETELIA_IMAGE` to the 0.2.0 image (and keep `compose.yaml`, which did not change between the two releases), then `docker compose pull app && docker compose up -d`. The application applies migrations `0004_knowledge` to `0009_search` in one transaction before it listens (`pg_trgm` is created by the search migration; the database user of the Compose deployment may create it). `/health/ready` is green when they are applied. In the verification the whole step took seconds on an empty-content database.
 3. Nothing of 0.1.0 is rewritten: users, principals, sessions, login links, the audit log and the instance ID keep their IDs and values; the owner signs in with the existing password and existing sessions stay valid. Content is created through the new web UI or REST API; 0.1.0 has no content to convert.
 
-**Reverse migration is not supported.** Migrations are forward-only (D-042). Starting the 0.1.0 image on a database that 0.2.0 has migrated is refused at start-up: it logs `corrupted migrations: previously executed migration 0004_knowledge is missing`, exits with status 1 before opening the HTTP listener and changes nothing in the database, so the 0.2.0 image can be started again on it. To return to 0.1.0, restore the pre-upgrade backup (database and media volume together, §7.1) into a fresh deployment and start the 0.1.0 image on it: everything created after the backup is lost by design. The restored database can be upgraded again with 0.2.0 (the supported forward fix).
+**Reverse migration is not supported.** Migrations are forward-only (D-042). Starting the 0.1.0 image on a database that 0.2.0 has migrated is refused at start-up: it logs `corrupted migrations: previously executed migration 0004_knowledge is missing`, exits with status 1 before opening the HTTP listener, and the migration history is unchanged afterwards (verified by comparing `kysely_migration` before and after), so the 0.2.0 image can be started again on it. To return to 0.1.0, restore the pre-upgrade backup (database and media volume together) into fresh volumes as in §7.1 (under a second Compose project name, or after a deliberate `down -v`), with `NOETELIA_IMAGE` set to the 0.1.0 image, and start it there: everything created after the backup is lost by design. The restored database can be upgraded again with 0.2.0 (the supported forward fix).
 
 ### PostgreSQL major upgrade
 

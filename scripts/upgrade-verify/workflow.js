@@ -469,15 +469,20 @@ async function runWorkflows() {
   );
   const tagged = await searchIds('photosynthesis', `&tag_id=${tag.id}`);
   check('search: the tag filter keeps tagged articles', tagged.ids.includes(article.id));
-  const excluded = await searchIds('photosynthesis -thylakoid');
+  // The exclusion is only proven if the same query without it DOES return the section (positive control).
+  // The "Light reactions" section holds "thylakoid" in its body and "light" in its title.
+  const isLightSection = (h) => h.entity_type === 'section' && h.id === light.id;
+  const withoutExclusion = await searchIds('light');
   check(
-    'search: an exclusion removes the section that holds the term',
-    !excluded.hits.some(
-      (h) =>
-        h.matched_field === 'body' &&
-        h.article?.id === article.id &&
-        /thylakoid/i.test(h.snippet?.text ?? ''),
-    ),
+    'search: the control query "light" returns the section "Light reactions" (200)',
+    withoutExclusion.status === 200 && withoutExclusion.hits.some(isLightSection),
+    `status ${withoutExclusion.status}: ${JSON.stringify(withoutExclusion.hits.map((h) => [h.entity_type, h.matched_field])).slice(0, 400)}`,
+  );
+  const excluded = await searchIds('light -thylakoid');
+  check(
+    'search: "light -thylakoid" answers 200 and no longer returns that section',
+    excluded.status === 200 && !excluded.hits.some(isLightSection),
+    `status ${excluded.status}: ${JSON.stringify(excluded.hits.map((h) => [h.entity_type, h.matched_field])).slice(0, 300)}`,
   );
 
   // 7. Trash and restore: gone from search and lists, back after the restore with its relationship.
@@ -497,9 +502,11 @@ async function runWorkflows() {
     },
   });
   const trashItem = must(deleted, 200, 'article.delete');
+  const trashedSearch = await searchIds('Thylakoids');
   check(
-    'search: a trashed article is no longer found',
-    !(await searchIds('Thylakoids')).ids.includes(secondArticle.id),
+    'search: a trashed article is no longer found (status 200)',
+    trashedSearch.status === 200 && !trashedSearch.ids.includes(secondArticle.id),
+    `status ${trashedSearch.status}`,
   );
   const restored = must(
     await post(`/api/v1/trash/${secondArticle.id}/restore`, undefined, {
@@ -729,8 +736,9 @@ async function verifyState(state) {
   );
   const trashedSearch = await searchIds('Parked section');
   check(
-    'retained: a trashed article stays out of search',
-    !trashedSearch.ids.includes(state.parkedArticleId),
+    'retained: a trashed article stays out of search (status 200)',
+    trashedSearch.status === 200 && !trashedSearch.ids.includes(state.parkedArticleId),
+    `status ${trashedSearch.status}`,
   );
   const restored = await post(`/api/v1/trash/${state.parkedArticleId}/restore`, undefined, {
     'if-match': `"${state.parkedTrashRevision}"`,
@@ -740,10 +748,15 @@ async function verifyState(state) {
     restored.status === 200,
     restored.text.slice(0, 300),
   );
+  const parkedFound = await searchIds('Parked section');
   check(
     'retained: the restored article is found by search',
-    (await searchIds('Parked section')).ids.length >= 0 &&
-      (await get(`/api/v1/articles/${state.parkedArticleId}`)).status === 200,
+    parkedFound.status === 200 && parkedFound.ids.includes(state.parkedArticleId),
+    `status ${parkedFound.status}: ${JSON.stringify(parkedFound.ids)}`,
+  );
+  check(
+    'retained: the restored article is readable',
+    (await get(`/api/v1/articles/${state.parkedArticleId}`)).status === 200,
   );
 }
 
