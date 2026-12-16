@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { isIP } from 'node:net';
 import { isAbsolute } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   defaultMediaPolicy,
@@ -69,6 +70,18 @@ export interface MediaConfig {
   readonly policy: MediaPolicy;
 }
 
+/** Where the built knowledge UI (`apps/web`) is served from (D-041, docs/DEPLOYMENT.md §4). */
+export interface WebConfig {
+  /** Absolute directory of the build; contains `index.html`. */
+  readonly dir: string;
+  /**
+   * `true` when `WEB_DIR` named the directory: it must then exist, or start-up fails. The image
+   * default (`/app/web`, next to `dist/`) is optional so that a source checkout still starts as an
+   * API-only server; the image build asserts that it is present.
+   */
+  readonly required: boolean;
+}
+
 export interface ServerConfig {
   readonly host: string;
   readonly port: number;
@@ -76,9 +89,23 @@ export interface ServerConfig {
   readonly database: DatabaseConfig;
   readonly auth: AuthConfig;
   readonly media: MediaConfig;
+  readonly web?: WebConfig;
 }
 
 const DEFAULT_MEDIA_DIR = '/data/media';
+
+/** `/app/web` for the compiled `/app/dist/config.js`; `apps/server/web` (absent) from source. */
+const DEFAULT_WEB_DIR = fileURLToPath(new URL('../web/', import.meta.url));
+
+/** `WEB_DIR`: absolute path of the built web UI, default `web/` next to the compiled `dist/`. */
+export function loadWebConfig(env: Env): WebConfig {
+  const dir = nonEmpty(env['WEB_DIR']);
+  if (dir === undefined) return { dir: DEFAULT_WEB_DIR, required: false };
+  if (!isAbsolute(dir) || dir.includes('\0')) {
+    throw new Error('Invalid WEB_DIR: an absolute path is required');
+  }
+  return { dir, required: true };
+}
 
 /**
  * `MEDIA_DIR` (absolute path, default `/data/media`) and `MEDIA_UPLOAD_LIMITS`, a comma-separated
@@ -402,5 +429,6 @@ export function loadConfig(env: Env = process.env, readFile?: ReadTextFile): Ser
     database: loadDatabaseConfig(env, readFile),
     auth: loadAuthConfig(env),
     media: loadMediaConfig(env),
+    web: loadWebConfig(env),
   };
 }

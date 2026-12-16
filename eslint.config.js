@@ -49,7 +49,11 @@ export default tseslint.config(
   // Served to browsers by the sign-in pages (D-083) and the evidence page (SECURITY.md §4.3);
   // these run in the page, not in Node.
   {
-    files: ['apps/server/src/auth/pages/*.js', 'packages/browser-security/e2e/app/public/*.js'],
+    files: [
+      'apps/server/src/auth/pages/*.js',
+      'packages/browser-security/e2e/app/public/*.js',
+      'apps/web/public/*.js',
+    ],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

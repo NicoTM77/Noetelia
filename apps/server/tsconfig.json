@@ -2,7 +2,10 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
-    "paths": { "@noetelia/content": ["../../packages/content/src/index.ts"] }
+    "paths": {
+      "@noetelia/content": ["../../packages/content/src/index.ts"],
+      "@noetelia/browser-security": ["../../packages/browser-security/src/headers.ts"]
+    }
   },
-  "include": ["src", "vitest.config.ts", "vitest.integration.config.ts"]
+  "include": ["src", "scripts/*.ts", "vitest.config.ts", "vitest.integration.config.ts"]
 }

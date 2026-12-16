@@ -43,7 +43,8 @@ export interface DocumentPolicyOptions {
   /**
    * The application's own origin (`PUBLIC_ORIGIN`). A provider origin equal to it is refused: the
    * frame's sandbox carries `allow-scripts allow-same-origin`, which for a same-origin document
-   * lets it remove its own sandbox.
+   * lets it remove its own sandbox. Required (fail closed) whenever `videoFrameOrigins` is not
+   * empty: the check cannot run without it, and a missing value is never treated as "allowed".
    */
   readonly publicOrigin?: string;
   /** Accept loopback `http` provider origins. Tests and local development only; default false. */
@@ -65,6 +66,38 @@ function assertNonce(nonce: string): void {
 }
 
 /**
+ * The application's own origin (`PUBLIC_ORIGIN`) as the production wiring must treat it: required,
+ * a bare `scheme://host[:port]` (no path, query, fragment or credentials), `https`, or `http` for
+ * a loopback host only (the same rule as the server's own `PUBLIC_ORIGIN` parser). Returns the
+ * normalised origin and throws a `TypeError` otherwise, so that a missing or malformed value stops
+ * the process or the response instead of silently skipping the own-origin refusal of
+ * `assertFrameOrigin` (SECURITY.md §4.3.7 item 7).
+ */
+export function assertPublicOrigin(
+  value: string | undefined,
+  missing = 'PUBLIC_ORIGIN is required',
+): string {
+  if (value === undefined || value === '') throw new TypeError(missing);
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new TypeError('PUBLIC_ORIGIN is not a URL');
+  }
+  const bare = url.pathname === '/' && url.search === '' && url.hash === '';
+  if (!bare || url.username !== '' || url.password !== '' || url.origin === 'null') {
+    throw new TypeError('PUBLIC_ORIGIN must be scheme://host[:port] without path or credentials');
+  }
+  if (
+    url.protocol !== 'https:' &&
+    !(url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
+  ) {
+    throw new TypeError('PUBLIC_ORIGIN must use https (http only for localhost)');
+  }
+  return url.origin;
+}
+
+/**
  * A `frame-src` source: a bare origin (scheme, host, optional port, no path, no wildcard).
  * `https` only; loopback hosts may use `http` only when the caller opts in (tests, development).
  * Never the application's own origin.
@@ -76,7 +109,13 @@ function assertFrameOrigin(origin: string, options: DocumentPolicyOptions): stri
   } catch {
     throw new TypeError(`video frame origin is not an origin: ${origin}`);
   }
-  if (options.publicOrigin !== undefined && url.origin === new URL(options.publicOrigin).origin) {
+  // Fail closed (D-084, card v0.2-11): without the application's own origin the own-origin refusal
+  // below cannot be evaluated, so "not supplied" must never mean "allowed".
+  const own = assertPublicOrigin(
+    options.publicOrigin,
+    'publicOrigin is required when video frame origins are configured',
+  );
+  if (url.origin === own) {
     throw new TypeError(`video frame origin must not be the application's own origin: ${origin}`);
   }
   const loopbackHttp =

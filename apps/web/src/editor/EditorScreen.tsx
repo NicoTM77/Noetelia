@@ -1,0 +1,840 @@
+// Editor with live preview (docs/design/knowledge-ui/README.md §4.3). This module is a lazy chunk:
+// CodeMirror, the parser and the diff code are not part of the initial bundle (D-078).
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+
+import { Link, useBlocker, useNavigate } from '../app/nav.tsx';
+import { useQueryClient } from '@tanstack/react-query';
+
+import { Modal, ModalBody } from '../components/Modal.tsx';
+import { Banner, ErrorBanner, Icon, Skeleton, useAnnounce } from '../components/ui.tsx';
+import { isApiError, request, type ApiError, type ProblemItem } from '../lib/api.ts';
+import { changedCount, diffLines, withContext } from '../lib/diff.ts';
+import { useEffectiveTheme, usePageTitle } from '../lib/hooks.ts';
+import { alignSectionIds, type KnownHeading } from '../lib/headings.ts';
+import { keys, useArticleDocument } from '../lib/queries.ts';
+import { getSetting, setSetting, useSetting } from '../lib/settings.ts';
+import { registerUnsavedWork } from '../lib/session.ts';
+import { S } from '../lib/strings.ts';
+import type { Article } from '../lib/types.ts';
+import { uuidv7 } from '../lib/uuid.ts';
+import { ArticleNotAvailable } from '../screens/Article.tsx';
+
+import { analyze, serverProblems, type Analysis, type EditorProblem } from './analysis.ts';
+import { createEditor, documentNonce, type EditorHandle } from './cm.ts';
+import { DiffView } from './DiffView.tsx';
+import { CitationPicker, LinkPicker, type PickerItem } from './Pickers.tsx';
+import { Preview, type PreviewData } from './Preview.tsx';
+import { SaveDialog } from './SaveDialog.tsx';
+import { UploadDialog } from './UploadDialog.tsx';
+
+type Tab = 'write' | 'preview' | 'outline';
+const TABS: readonly { id: Tab; label: string }[] = [
+  { id: 'write', label: S.editor.write },
+  { id: 'preview', label: S.editor.preview },
+  { id: 'outline', label: S.editor.outline },
+];
+
+// --- the CodeMirror host -----------------------------------------------------------------------
+
+function CodeMirrorHost({
+  initial,
+  handleRef,
+  onChange,
+  onSave,
+  onInsertLink,
+  onToggleTab,
+}: {
+  initial: string;
+  handleRef: { current: EditorHandle | null };
+  onChange: (text: string) => void;
+  onSave: () => void;
+  onInsertLink: () => void;
+  onToggleTab: () => void;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const dark = useEffectiveTheme() === 'dark';
+  const tabIndents = useSetting('tabIndents');
+  const callbacks = useRef({ onChange, onSave, onInsertLink, onToggleTab });
+  useEffect(() => {
+    callbacks.current = { onChange, onSave, onInsertLink, onToggleTab };
+  });
+  const first = useRef({ dark, tabIndents, initial });
+
+  useEffect(() => {
+    const parent = host.current;
+    if (parent === null) return;
+    const editor = createEditor({
+      parent,
+      nonce: documentNonce(),
+      doc: first.current.initial,
+      dark: first.current.dark,
+      tabIndents: first.current.tabIndents,
+      describedBy: 'source-help',
+      onChange: (text) => {
+        callbacks.current.onChange(text);
+      },
+      onSave: () => {
+        callbacks.current.onSave();
+      },
+      onInsertLink: () => {
+        callbacks.current.onInsertLink();
+      },
+      onToggleTabIndents: () => {
+        callbacks.current.onToggleTab();
+      },
+    });
+    handleRef.current = editor;
+    return () => {
+      handleRef.current = null;
+      editor.destroy();
+    };
+  }, [handleRef]);
+
+  useEffect(() => {
+    handleRef.current?.setDark(dark);
+  }, [dark, handleRef]);
+  useEffect(() => {
+    handleRef.current?.setTabIndents(tabIndents);
+  }, [tabIndents, handleRef]);
+
+  return <div className="cm-host" ref={host} />;
+}
+
+// --- screen ------------------------------------------------------------------------------------
+
+export function EditorScreen({ articleId }: { articleId: string }) {
+  const query = useArticleDocument(articleId);
+  const announce = useAnnounce();
+  usePageTitle(
+    query.data === undefined ? undefined : S.editor.pageTitle(query.data.data.title),
+    announce,
+  );
+
+  if (query.isPending) {
+    return (
+      <div className="page">
+        <Skeleton rows={4} label={S.loading} />
+      </div>
+    );
+  }
+  if (query.isError) {
+    if (isApiError(query.error) && query.error.code === 'not_found') return <ArticleNotAvailable />;
+    return (
+      <div className="page">
+        <ErrorBanner error={query.error} what="the editor" onRetry={() => void query.refetch()} />
+      </div>
+    );
+  }
+  const loaded = query.data;
+  return (
+    <EditorSession
+      key={`${loaded.data.id}:${loaded.revision ?? loaded.data.revision}`}
+      article={loaded.data}
+      revision={loaded.revision ?? loaded.data.revision}
+      reload={async () => {
+        const fresh = await query.refetch();
+        return fresh.data;
+      }}
+    />
+  );
+}
+
+function knownHeadings(article: Article): KnownHeading[] {
+  const document = article.document;
+  if (document === undefined) return [];
+  const titles = analyze(document.source).headings;
+  return document.headings.map((heading, index) => ({
+    sectionId: heading.section_id,
+    level: heading.level,
+    title: titles[index]?.title ?? '',
+  }));
+}
+
+interface SessionProps {
+  readonly article: Article;
+  readonly revision: string;
+  readonly reload: () => Promise<{ data: Article; revision: string | undefined } | undefined>;
+}
+
+function EditorSession({ article, revision: initialRevision, reload }: SessionProps) {
+  const announce = useAnnounce();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const articleId = article.id;
+  const handle = useRef<EditorHandle | null>(null);
+  const initialSource = article.document?.source ?? '';
+
+  const [baseline, setBaseline] = useState(initialSource);
+  const [source, setSource] = useState(initialSource);
+  const [revision, setRevision] = useState(initialRevision);
+  const [known, setKnown] = useState<KnownHeading[]>(() => knownHeadings(article));
+  const [saved, setSaved] = useState<number | null | undefined>(undefined);
+  const [tab, setTab] = useState<Tab>('write');
+  const [analysis, setAnalysis] = useState<Analysis>(() => analyze(initialSource));
+  const [lastGood, setLastGood] = useState<PreviewData | null>(analysis.preview);
+  const [server, setServer] = useState<EditorProblem[]>([]);
+  const [conflict, setConflict] = useState<{ error: ApiError; current: Article | null } | null>(
+    null,
+  );
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [discardOpen, setDiscardOpen] = useState(false);
+  const [reloadOpen, setReloadOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [citeOpen, setCiteOpen] = useState(false);
+  const tabIndents = useSetting('tabIndents');
+  const dirty = source !== baseline;
+  const leaving = useRef(false);
+  const dirtyRef = useRef(dirty);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+  }, [dirty]);
+  // A lost session must not navigate away while the text is unsaved (src/lib/session.ts).
+  useEffect(() => registerUnsavedWork(() => dirtyRef.current), []);
+  const selectionRef = useRef('');
+
+  // Live diagnostics and preview, off the typing path.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const next = analyze(source);
+      setAnalysis(next);
+      if (next.preview !== null) setLastGood(next.preview);
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [source]);
+
+  const problems = useMemo<EditorProblem[]>(
+    () => [...analysis.problems, ...server],
+    [analysis, server],
+  );
+  useEffect(() => {
+    handle.current?.setProblems(problems.filter((p) => p.to > p.from));
+  }, [problems]);
+
+  const blocker = useBlocker({
+    shouldBlockFn: () => dirtyRef.current && !leaving.current,
+    enableBeforeUnload: () => dirtyRef.current,
+  });
+
+  const onChange = useCallback((text: string) => {
+    setSource(text);
+    setServer([]);
+  }, []);
+
+  const rememberSelection = (): string => {
+    const view = handle.current?.view;
+    if (view === undefined) return '';
+    const { from, to } = view.state.selection.main;
+    selectionRef.current = from === to ? '' : view.state.sliceDoc(from, to);
+    return selectionRef.current;
+  };
+
+  const openSave = (): void => {
+    if (analysis.problems.length > 0) {
+      announce(`Fix ${S.editor.problems(analysis.problems.length)} before saving.`);
+      document.getElementById('problems-heading')?.focus();
+      return;
+    }
+    setSaveOpen(true);
+  };
+  const openLink = (): void => {
+    rememberSelection();
+    setLinkOpen(true);
+  };
+  const toggleTab = (): void => {
+    const next = !getSetting('tabIndents');
+    setSetting('tabIndents', next);
+    announce(next ? S.editor.tabIndentOn : S.editor.tabIndentOff);
+  };
+
+  // Ctrl/Cmd+S outside the editor field (inside it CodeMirror handles the key).
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent): void => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        openSave();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+    };
+  });
+
+  const sectionIds = useMemo(
+    () => alignSectionIds(known, analysis.headings),
+    [known, analysis.headings],
+  );
+
+  const insert = (text: string): void => {
+    handle.current?.insertAtCursor(text);
+  };
+
+  const pick = (item: PickerItem): void => {
+    insert(item.insert(selectionRef.current));
+    setLinkOpen(false);
+    setCiteOpen(false);
+  };
+
+  const hideInsertMenu = (): void => {
+    const menu = document.getElementById('insert-menu');
+    if (menu !== null && typeof menu.hidePopover === 'function') menu.hidePopover();
+  };
+
+  const status = !dirty
+    ? saved !== undefined
+      ? S.editor.saved(saved)
+      : S.editor.unchanged
+    : S.editor.unsaved;
+
+  // --- save results ---
+  const onSaved = (updated: Article, token: string | undefined): void => {
+    const newSource = source;
+    setBaseline(newSource);
+    setRevision(token ?? updated.revision);
+    setSaved(updated.save?.revision_number ?? null);
+    setServer([]);
+    setConflict(null);
+    const headings = updated.save?.headings;
+    const titles = analyze(newSource).headings;
+    if (headings !== undefined) {
+      setKnown(
+        headings.map((heading, index) => ({
+          sectionId: heading.section_id,
+          level: heading.level,
+          title: titles[index]?.title ?? '',
+        })),
+      );
+    }
+    announce(S.editor.saved(updated.save?.revision_number ?? null), { toast: true });
+    void client.invalidateQueries({ queryKey: keys.article(articleId), exact: true });
+    void client.invalidateQueries({ queryKey: ['articles'] });
+    void client.invalidateQueries({ queryKey: keys.revisions(articleId) });
+  };
+
+  const onStale = (error: ApiError): void => {
+    setConflict({ error, current: null });
+    // One read to name the current revision; the write itself is never retried.
+    void request<Article>(`/articles/${articleId}`, { query: { include: ['document'] } }).then(
+      ({ data }) => {
+        setConflict((existing) => (existing === null ? existing : { ...existing, current: data }));
+      },
+      () => undefined,
+    );
+  };
+
+  const onServerProblems = (items: readonly ProblemItem[]): void => {
+    const mapped = serverProblems(source, items);
+    setServer(mapped);
+    announce(`The server found ${S.editor.problems(mapped.length)}.`);
+    document.getElementById('problems-heading')?.focus();
+  };
+
+  const copyText = (): void => {
+    void navigator.clipboard.writeText(source).then(
+      () => {
+        announce(S.editor.conflictCopied);
+      },
+      () => {
+        handle.current?.view.dispatch({ selection: { anchor: 0, head: source.length } });
+        handle.current?.view.focus();
+      },
+    );
+  };
+
+  const discardAndReload = async (): Promise<void> => {
+    const fresh = await reload();
+    if (fresh === undefined) return;
+    leaving.current = true;
+    // The session is keyed by revision: loading the current version remounts it with new text.
+    void client.invalidateQueries({ queryKey: keys.articleDocument(articleId) });
+    setConflict(null);
+    setReloadOpen(false);
+    leaving.current = false;
+  };
+
+  const goTo = (problem: EditorProblem): void => {
+    if (problem.line === 0) return;
+    setTab('write');
+    requestAnimationFrame(() => {
+      handle.current?.focusAt(problem.from, problem.to);
+    });
+  };
+
+  const tabKey = (event: KeyboardEvent<HTMLElement>): void => {
+    const index = TABS.findIndex((t) => t.id === tab);
+    const last = TABS.length - 1;
+    const moves: Record<string, number> = {
+      ArrowRight: index === last ? 0 : index + 1,
+      ArrowLeft: index === 0 ? last : index - 1,
+      Home: 0,
+      End: last,
+    };
+    const next = moves[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    const target = TABS[next];
+    if (target !== undefined) {
+      setTab(target.id);
+      document.getElementById(`tab-${target.id}`)?.focus();
+    }
+  };
+
+  const serverSource = conflict?.current?.document?.source;
+  const diffToServer = useMemo(
+    () => (serverSource === undefined ? [] : withContext(diffLines(serverSource, source), 3)),
+    [serverSource, source],
+  );
+
+  return (
+    <div className="page">
+      <div className="page__head">
+        <h1 tabIndex={-1}>{S.editor.title}</h1>
+        <Link className="btn" to="/articles/$articleId" params={{ articleId }}>
+          {article.title}
+        </Link>
+      </div>
+      <div className="editor-bar" role="group" aria-label={S.editor.actions}>
+        <p className="status" role="status" data-testid="editor-status">
+          <Icon name="info" />
+          <span>{status}</span>
+        </p>
+        <button
+          className="btn"
+          type="button"
+          popoverTarget="insert-menu"
+          onClick={() => {
+            rememberSelection();
+          }}
+        >
+          <Icon name="plus" />
+          {S.editor.insert}
+          <Icon name="chevron" />
+        </button>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            setUploadOpen(true);
+          }}
+        >
+          <Icon name="upload" />
+          {S.editor.uploadMedia}
+        </button>
+        <button
+          className="btn"
+          type="button"
+          onClick={() => {
+            if (dirty) setDiscardOpen(true);
+            else void navigate({ to: '/articles/$articleId', params: { articleId } });
+          }}
+        >
+          {S.editor.discard}
+        </button>
+        <button
+          className="btn btn--primary"
+          type="button"
+          aria-keyshortcuts="Control+S Meta+S"
+          onClick={openSave}
+        >
+          {S.editor.save}
+        </button>
+        <div id="insert-menu" popover="auto" className="card">
+          <button
+            className="btn btn--quiet"
+            type="button"
+            onClick={() => {
+              hideInsertMenu();
+              openLink();
+            }}
+          >
+            {S.editor.insertLink}
+          </button>
+          <button
+            className="btn btn--quiet"
+            type="button"
+            onClick={() => {
+              hideInsertMenu();
+              rememberSelection();
+              setCiteOpen(true);
+            }}
+          >
+            {S.editor.insertCitation}
+          </button>
+          <button
+            className="btn btn--quiet"
+            type="button"
+            onClick={() => {
+              hideInsertMenu();
+              const selection = rememberSelection();
+              insert(`:claim[${selection === '' ? 'claim text' : selection}]{id=${uuidv7()}}`);
+            }}
+          >
+            {S.editor.insertClaim}
+          </button>
+          <button
+            className="btn btn--quiet"
+            type="button"
+            onClick={() => {
+              hideInsertMenu();
+              setUploadOpen(true);
+            }}
+          >
+            {S.editor.insertMedia}
+          </button>
+          <button
+            className="btn btn--quiet"
+            type="button"
+            onClick={() => {
+              hideInsertMenu();
+              insert('\n:::callout{kind=note}\nText\n:::\n');
+            }}
+          >
+            {S.editor.insertCallout}
+          </button>
+        </div>
+      </div>
+
+      {conflict !== null && (
+        <Banner
+          tone="warning"
+          role="alert"
+          id="conflict-banner"
+          title={S.editor.conflictTitle}
+          actions={
+            <>
+              <button
+                className="btn btn--sm"
+                type="button"
+                onClick={() => {
+                  setCompareOpen(true);
+                }}
+              >
+                {S.editor.conflictCompare(conflict.current?.latest_revision?.number ?? null)}
+              </button>
+              <button className="btn btn--sm" type="button" onClick={copyText}>
+                {S.editor.conflictCopy}
+              </button>
+              <button
+                className="btn btn--sm"
+                type="button"
+                onClick={() => {
+                  setReloadOpen(true);
+                }}
+              >
+                {S.editor.conflictDiscard}
+              </button>
+            </>
+          }
+        >
+          <p>{S.editor.conflictBody}</p>
+        </Banner>
+      )}
+
+      <div role="tablist" aria-label={S.editor.tabs} className="tabs" id="editor-tabs">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            role="tab"
+            id={`tab-${t.id}`}
+            aria-controls={`panel-${t.id}`}
+            aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1}
+            type="button"
+            onClick={() => {
+              setTab(t.id);
+            }}
+            onKeyDown={tabKey}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="editor-grid" id="editor-grid" data-outline="open">
+        <div
+          role="tabpanel"
+          id="panel-outline"
+          aria-labelledby="tab-outline"
+          className="editor-outline pane--editor"
+          hidden={tab !== 'outline'}
+        >
+          <aside id="editor-outline" aria-label={S.editor.outline} className="card">
+            <h2 className="visually-hidden">{S.editor.outline}</h2>
+            {analysis.headings.length === 0 ? (
+              <p className="meta">{S.article.noOutline}</p>
+            ) : (
+              <ul className="tree">
+                {analysis.headings.map((heading, index) => (
+                  <li key={`${String(index)}-${heading.title}`}>
+                    <button
+                      className="pane-link"
+                      type="button"
+                      data-depth={heading.level}
+                      onClick={() => {
+                        setTab('write');
+                        requestAnimationFrame(() => {
+                          const view = handle.current?.view;
+                          if (view === undefined) return;
+                          handle.current?.focusAt(
+                            view.state.doc.line(Math.min(heading.line, view.state.doc.lines)).from,
+                          );
+                        });
+                      }}
+                    >
+                      <span>{heading.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <p className="meta">{S.editor.outlineNote}</p>
+          </aside>
+        </div>
+
+        <div role="tabpanel" id="panel-write" aria-labelledby="tab-write" hidden={tab !== 'write'}>
+          <h2 className="visually-hidden">{S.editor.sourceHeading}</h2>
+          <CodeMirrorHost
+            initial={initialSource}
+            handleRef={handle}
+            onChange={onChange}
+            onSave={openSave}
+            onInsertLink={openLink}
+            onToggleTab={toggleTab}
+          />
+          <p className="meta" id="source-help">
+            {tabIndents ? S.editor.helpIndent : S.editor.help}
+          </p>
+          <section className="problems" aria-labelledby="problems-heading">
+            <h3 id="problems-heading" tabIndex={-1} role="status">
+              <Icon name="alert" />
+              {problems.length === 0
+                ? S.editor.noProblems
+                : S.editor.problems(problems.length) + (analysis.truncated ? '+' : '')}
+            </h3>
+            {problems.length > 0 && (
+              <ul>
+                {problems.map((problem, index) => (
+                  <li key={`${problem.origin}-${String(index)}-${problem.code}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        goTo(problem);
+                      }}
+                    >
+                      <code>
+                        {problem.line === 0
+                          ? problem.origin === 'server'
+                            ? S.editor.serverProblem
+                            : '—'
+                          : S.editor.line(problem.line)}
+                      </code>
+                      <span>
+                        <strong>{problem.message}</strong>
+                        {problem.rule !== undefined && (
+                          <span className="meta"> {problem.rule}</span>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div
+          role="tabpanel"
+          id="panel-preview"
+          aria-labelledby="tab-preview"
+          className="editor-preview"
+          hidden={tab !== 'preview'}
+        >
+          <h2 className="visually-hidden">{S.editor.previewHeading}</h2>
+          {lastGood !== null ? (
+            <>
+              {analysis.problems.length > 0 && (
+                <p className="meta">
+                  {S.editor.previewHint} The preview shows the last version without problems.
+                </p>
+              )}
+              <Preview data={lastGood} included={article.included} language={article.language} />
+            </>
+          ) : (
+            <p className="meta">{S.editor.noProblems}</p>
+          )}
+        </div>
+      </div>
+
+      <SaveDialog
+        open={saveOpen}
+        onClose={() => {
+          setSaveOpen(false);
+        }}
+        payload={{ articleId, revision, source, sectionIds, baseline }}
+        callbacks={{ onSaved, onStale, onProblems: onServerProblems }}
+      />
+      <UploadDialog
+        open={uploadOpen}
+        onClose={() => {
+          setUploadOpen(false);
+        }}
+        onInsert={(directive) => {
+          insert(`\n${directive}\n`);
+        }}
+      />
+      <LinkPicker
+        open={linkOpen}
+        onClose={() => {
+          setLinkOpen(false);
+          handle.current?.view.focus();
+        }}
+        onPick={pick}
+      />
+      <CitationPicker
+        open={citeOpen}
+        onClose={() => {
+          setCiteOpen(false);
+          handle.current?.view.focus();
+        }}
+        onPick={pick}
+      />
+
+      <Modal
+        open={compareOpen}
+        onClose={() => {
+          setCompareOpen(false);
+        }}
+        title={S.editor.conflictCompareTitle}
+        showClose
+      >
+        <ModalBody>
+          <p>{S.editor.newerVersionLoaded}</p>
+          {conflict?.current === null || conflict === null ? (
+            <p className="meta">{S.loading}</p>
+          ) : (
+            <>
+              <p className="meta">{S.history.diffHelp}</p>
+              {changedCount(diffToServer) === 0 ? (
+                <p>{S.history.noDifference}</p>
+              ) : (
+                <DiffView lines={diffToServer} label={S.history.changesLabel} />
+              )}
+            </>
+          )}
+        </ModalBody>
+      </Modal>
+
+      <Modal
+        open={reloadOpen}
+        onClose={() => {
+          setReloadOpen(false);
+        }}
+        role="alertdialog"
+        title={S.editor.conflictDiscard}
+        footer={
+          <>
+            <button
+              className="btn"
+              type="button"
+              data-autofocus
+              onClick={() => {
+                setReloadOpen(false);
+              }}
+            >
+              {S.editor.keepEditing}
+            </button>
+            <button
+              className="btn btn--danger"
+              type="button"
+              onClick={() => void discardAndReload()}
+            >
+              {S.editor.conflictDiscard}
+            </button>
+          </>
+        }
+      >
+        <ModalBody>
+          <p>Your unsaved text will be replaced by the current version.</p>
+        </ModalBody>
+      </Modal>
+
+      <Modal
+        open={discardOpen}
+        onClose={() => {
+          setDiscardOpen(false);
+        }}
+        role="alertdialog"
+        title={S.editor.discard}
+        footer={
+          <>
+            <button
+              className="btn"
+              type="button"
+              data-autofocus
+              onClick={() => {
+                setDiscardOpen(false);
+              }}
+            >
+              {S.editor.keepEditing}
+            </button>
+            <button
+              className="btn btn--danger"
+              type="button"
+              onClick={() => {
+                leaving.current = true;
+                setDiscardOpen(false);
+                void navigate({ to: '/articles/$articleId', params: { articleId } });
+              }}
+            >
+              {S.editor.discard}
+            </button>
+          </>
+        }
+      >
+        <ModalBody>
+          <p>Your changes since the last save will be lost.</p>
+        </ModalBody>
+      </Modal>
+
+      <Modal
+        open={blocker.status === 'blocked'}
+        onClose={() => {
+          if (blocker.status === 'blocked') blocker.reset();
+        }}
+        role="alertdialog"
+        title={S.editor.leaveTitle}
+        footer={
+          <>
+            <button
+              className="btn"
+              type="button"
+              data-autofocus
+              onClick={() => {
+                if (blocker.status === 'blocked') blocker.reset();
+              }}
+            >
+              {S.editor.keepEditing}
+            </button>
+            <button
+              className="btn btn--danger"
+              type="button"
+              onClick={() => {
+                if (blocker.status === 'blocked') blocker.proceed();
+              }}
+            >
+              {S.editor.leave}
+            </button>
+          </>
+        }
+      >
+        <ModalBody>
+          <p>{S.editor.leaveBody}</p>
+        </ModalBody>
+      </Modal>
+    </div>
+  );
+}

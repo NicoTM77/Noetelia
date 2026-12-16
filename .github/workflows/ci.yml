@@ -155,6 +155,13 @@ jobs:
         run: pnpm --filter @noetelia/browser-security exec playwright install --with-deps chromium firefox webkit
       - name: Enforced-CSP browser tests in the three engines
         run: pnpm --filter @noetelia/browser-security run test:browsers
+      # The real knowledge UI (apps/web), built and served with the production header profile:
+      # editor interaction under the enforced CSP, axe (WCAG 2.2 AA), contrast of the rendered
+      # editor colours, keyboard and focus, reflow at 320 px, theme bootstrap, purge, 412 and
+      # upload-retry flows, and the fail-closed PUBLIC_ORIGIN gate (docs/SECURITY.md §4.3.7).
+      # The same pinned Playwright version, so the browsers installed above are reused.
+      - name: Knowledge UI browser tests in the three engines
+        run: pnpm --filter @noetelia/web run test:browsers
 
   compose-smoke:
     name: Compose smoke test
