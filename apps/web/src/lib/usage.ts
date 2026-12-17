@@ -36,7 +36,6 @@ export interface UsageResult {
   /** Distinct citations found in the bodies that were read. */
   readonly citationsFound: number;
   readonly articlesRead: number;
-  readonly articlesTotal: number;
   /** Every article was read: the list is complete. */
   readonly complete: boolean;
 }
@@ -126,7 +125,6 @@ export async function findUsage(
     articles: found.sort((a, b) => a.title.localeCompare(b.title)),
     citationsFound,
     articlesRead: read,
-    articlesTotal: total > maxArticles ? total : read,
     complete: total <= maxArticles && read === total,
   };
 }

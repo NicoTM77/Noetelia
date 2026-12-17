@@ -93,9 +93,20 @@ test('a first-time owner goes from sign-in to a cited, illustrated, saved articl
     await expect(page.locator('.problems h3')).toContainText('No problems found');
   });
 
-  await test.step('write text', async () => {
+  await test.step('a blank article starts in a valid structure and says where to write', async () => {
+    // The editor opens with the title as the first heading: ordinary prose typed under it is a
+    // section's text, where a citation may go (the review of round 1 typed prose into a blank
+    // editor and hit NMD-E020 with no way forward).
+    await expect(page.locator('.cm-content')).toContainText('# Photosynthesis');
+    await expect(page.getByTestId('intro-seed-hint')).toBeVisible();
+    await expect(page.locator('.problems')).toHaveAttribute('data-state', 'ok');
+  });
+
+  await test.step('write plain prose, with no knowledge of the document model', async () => {
     await page.locator('.cm-content').click();
-    await page.keyboard.type('# Photosynthesis\n\nPlants turn light into sugar.\n\n');
+    await page.keyboard.press('Control+End');
+    await page.keyboard.type('Plants turn light into sugar.\n\n');
+    await expect(page.getByTestId('intro-seed-hint')).toBeHidden();
   });
 
   await test.step('create a source inside Insert citation and cite it', async () => {
@@ -293,8 +304,8 @@ test('Recent changes groups by manifest proof: one save groups its sections, clo
   await dialog.getByRole('button', { name: 'Create article' }).click();
   await expect(page).toHaveURL(/\/articles\/[^/]+\/edit$/);
 
-  // Save 1 creates two sections at once.
-  await typeAtEnd('# Grouping\n\n## First part\n\nAlpha.\n\n## Second part\n\nBeta.\n');
+  // Save 1 creates two sections at once, under the heading the editor started with.
+  await typeAtEnd('## First part\n\nAlpha.\n\n## Second part\n\nBeta.\n');
   await save();
   // Saves 2 and 3, one right after the other, each editing a different section.
   await typeAtEnd(' More beta.');
@@ -338,6 +349,69 @@ test('Recent changes groups by manifest proof: one save groups its sections, clo
   for (const title of ['Grouping', 'First part', 'Second part']) {
     expect(feed[2]?.sections).toContain(title);
   }
+
+  // A section's "View changes" opens that section's own history. It once blanked the whole app
+  // (TypeError, cold cache: the feed and the history cached different shapes under one key).
+  const crashes: string[] = [];
+  page.on('pageerror', (error) => crashes.push(error.message));
+  await entries
+    .first()
+    .getByTestId('change-grouped-section')
+    .first()
+    .getByRole('link', { name: /View changes of First part/u })
+    .click();
+  await expect(page).toHaveURL(/\/sections\/[^/]+\/history\?revision=/);
+  await expect(page.getByRole('heading', { name: 'History: First part' })).toBeVisible();
+  await expect(page.locator('.diff').first()).toBeVisible();
+  // the filters show their selected value in full, not an ellipsis
+  for (const id of ['h-class', 'h-by']) {
+    const fits = await page
+      .locator(`#${id}`)
+      .evaluate((select) => select.scrollWidth <= select.clientWidth);
+    expect(fits, `#${id} shows its value`).toBe(true);
+  }
+  // and the way back keeps the Library context
+  await page.goBack();
+  await expect(page.getByTestId('nav-recent-changes')).toHaveAttribute('aria-current', 'page');
+  expect(crashes).toEqual([]);
+});
+
+test('text before the first heading is guided, not left as an error without a way forward', async ({
+  page,
+}) => {
+  await signIn(page);
+  await page.getByTestId('new-article').click();
+  const dialog = page.getByRole('dialog', { name: 'New article' });
+  await dialog.getByLabel('Title').fill('Guidance');
+  await dialog.getByRole('button', { name: 'Create article' }).click();
+  await expect(page).toHaveURL(/\/articles\/[^/]+\/edit$/);
+
+  // The author clears the editor and writes a plain paragraph: it is now the summary (TL;DR).
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.type('Plants turn light into sugar.');
+  await page.getByRole('button', { name: /^Insert/u }).click();
+  await page.getByTestId('insert-citation').click();
+
+  // Citing it there cannot be saved, so the editor says why and offers the way forward.
+  const guard = page.getByRole('dialog', { name: 'Put this text under a heading first' });
+  await expect(guard).toContainText('no citations, claims, callouts or images');
+  await guard.getByTestId('intro-add-heading').click();
+  await expect(page.getByRole('dialog', { name: 'Insert citation' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.cm-content')).toContainText('# Guidance');
+  await expect(page.locator('.problems')).toHaveAttribute('data-state', 'ok');
+
+  // A directive that is typed by hand into the summary explains itself too.
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.type(
+    'Summary with a claim :claim[Water is wet.]{id=01a28100-95fd-7952-bcdc-811e76178ffe}\n\n',
+  );
+  await expect(page.locator('.problems')).toContainText(
+    'not allowed in the summary before the first heading',
+  );
 });
 
 test('a lost session returns to the page that was open after signing in again', async ({
@@ -363,6 +437,9 @@ test('the sign-in page never follows a destination outside the application', asy
     '//example.org/',
     '/api/v1/auth/session',
     '/\\evil',
+    // the browser reads %2e%2e as ".." once signed in: it must not reach the API
+    '/library/%2e%2e/api/v1/auth/session',
+    '/library/%252e%252e/api/v1/auth/session',
   ]) {
     await page.context().clearCookies();
     await page.goto(`/login?next=${encodeURIComponent(next)}`);

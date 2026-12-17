@@ -1500,6 +1500,7 @@ dialog.drawer--start {
 .history {
   display: grid;
   gap: var(--nt-space-4);
+  margin-block-start: var(--nt-space-4);
 }
 
 @media (min-width: 64rem) {
@@ -1566,6 +1567,17 @@ dialog.drawer--start {
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: end;
   }
+}
+
+/* The history filters sit in the narrow revision column: stacked, each select has the whole column
+   and shows its selected value ("Any change class") instead of an ellipsis. */
+.filters--history {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--nt-space-3);
+}
+
+.filters--history select {
+  width: 100%;
 }
 
 .snippet {

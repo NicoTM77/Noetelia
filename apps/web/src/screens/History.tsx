@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 
 import { composeDocument } from '@noetelia/content';
 import { Link, useNavigate } from '../app/nav.tsx';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { DiffView } from '../editor/DiffView.tsx';
 import { Modal, ModalBody } from '../components/Modal.tsx';
@@ -23,15 +23,17 @@ import { ApiError, request } from '../lib/api.ts';
 import { changedCount, diffLines, withContext } from '../lib/diff.ts';
 import { principalName, relativeTime } from '../lib/format.ts';
 import { usePageTitle, useResetOnChange } from '../lib/hooks.ts';
-import { flatten, keys, useArticle, useRevision, useRevisions, useSource } from '../lib/queries.ts';
+import {
+  flatten,
+  keys,
+  useArticle,
+  useRevision,
+  useRevisions,
+  useSection,
+  useSource,
+} from '../lib/queries.ts';
 import { S } from '../lib/strings.ts';
-import type {
-  ChangeClass,
-  DryRunResult,
-  Revision,
-  RevisionSummary,
-  Section,
-} from '../lib/types.ts';
+import type { ChangeClass, DryRunResult, Revision, RevisionSummary } from '../lib/types.ts';
 
 /** Composes the whole-article document source of an article snapshot (shared composer, P-1). */
 export function snapshotSource(revision: Revision | undefined): string | undefined {
@@ -338,11 +340,7 @@ const ENTITY_WORD: Record<HistoryEntity, string> = {
 /** The thing whose history is shown: its name, where it opens, and the token a revert needs. */
 function useHistorySubject(entityType: HistoryEntity, entityId: string) {
   const article = useArticle(entityType === 'article' ? entityId : '');
-  const section = useQuery({
-    queryKey: keys.section(entityId),
-    enabled: entityType === 'section',
-    queryFn: () => request<Section>(`/sections/${entityId}`),
-  });
+  const section = useSection(entityType === 'section' ? entityId : '');
   const source = useSource(entityType === 'source' ? entityId : '');
   const active = entityType === 'article' ? article : entityType === 'section' ? section : source;
   const data = active.data?.data;

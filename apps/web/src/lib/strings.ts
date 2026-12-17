@@ -194,8 +194,9 @@ export const S = {
     usageNone: 'No article cites this source yet.',
     usageArticle: (title: string) => title,
     usageSection: (n: number) => plural(n, 'citation', 'citations'),
-    usageProgress: (read: number, total: number) =>
-      `Read ${String(read)} of ${plural(total, 'article', 'articles')}.`,
+    // The API gives no total (§7), so the text never claims one: it says what was read and that more exist.
+    usageProgress: (read: number) =>
+      `Checked the first ${plural(read, 'article', 'articles')} by title. The library has more.`,
     usageComplete: (n: number) =>
       n === 1
         ? 'The only article was checked.'
@@ -286,6 +287,17 @@ export const S = {
     insertClaim: 'Claim…',
     insertMedia: 'Image or media…',
     insertCallout: 'Callout…',
+    introTitle: 'Put this text under a heading first',
+    introBody:
+      'Text before the first heading is the article’s short summary (TL;DR). It can hold plain text and links, but no citations, claims, callouts or images. Those belong inside a section.',
+    introHow: (title: string) =>
+      `Add the heading “${title}” at the top and your text becomes its first section. Rename the heading any time.`,
+    introProblem:
+      'Citations, claims, callouts and images are not allowed in the summary before the first heading. Put this text under a heading (a line that starts with “# ”).',
+    introAdd: 'Add heading and continue',
+    introKeepWriting: 'Not now',
+    introSeedHint:
+      'Start writing under the heading. Use # for the article title, ## for sections. A citation, claim, callout or image goes inside a section, not in the summary above the first heading.',
     insertLinkHint: 'Link to another article or section',
     insertCitationHint: 'Cite a source for this text',
     insertClaimHint: 'Mark an explicit factual statement',

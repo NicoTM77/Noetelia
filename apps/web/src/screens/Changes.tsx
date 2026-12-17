@@ -12,7 +12,7 @@ import { useQueries, useQueryClient } from '@tanstack/react-query';
 
 import { Link, useNavigate } from '../app/nav.tsx';
 import { Empty, ErrorBanner, Skeleton, useAnnounce } from '../components/ui.tsx';
-import { getJson } from '../lib/api.ts';
+import { getJson, request } from '../lib/api.ts';
 import { principalName, relativeTime } from '../lib/format.ts';
 import {
   foldFeed,
@@ -22,16 +22,9 @@ import {
   type FeedEntry,
 } from '../lib/grouping.ts';
 import { usePageTitle } from '../lib/hooks.ts';
-import { flatten, keys, useChanges, useFolders } from '../lib/queries.ts';
+import { flatten, keys, sectionOptions, useChanges, useFolders } from '../lib/queries.ts';
 import { S } from '../lib/strings.ts';
-import type {
-  Article,
-  ChangeItem,
-  Page,
-  RevisionSummary,
-  Revision,
-  Section,
-} from '../lib/types.ts';
+import type { Article, ChangeItem, Page, RevisionSummary, Revision } from '../lib/types.ts';
 
 import { LibraryFrame } from './LibraryFrame.tsx';
 import { NewFolderDialog } from './NewFolderDialog.tsx';
@@ -105,17 +98,13 @@ function useSaveProof(items: readonly ChangeItem[]): ReadonlyMap<string, Readonl
 function useParentArticles(sections: readonly ChangeItem[]): ReadonlyMap<string, Article> {
   const ids = useMemo(() => [...new Set(sections.map((s) => s.entity.id))], [sections]);
   const sectionQueries = useQueries({
-    queries: ids.map((id) => ({
-      queryKey: keys.section(id),
-      staleTime: 60_000,
-      queryFn: () => getJson<Section>(`/sections/${id}`),
-    })),
+    queries: ids.map((id) => ({ ...sectionOptions(id), staleTime: 60_000 })),
   });
   const articleIds = useMemo(
     () => [
       ...new Set(
         sectionQueries
-          .map((q) => q.data?.article_id)
+          .map((q) => q.data?.data.article_id)
           .filter((id): id is string => id !== undefined),
       ),
     ],
@@ -125,18 +114,18 @@ function useParentArticles(sections: readonly ChangeItem[]): ReadonlyMap<string,
     queries: articleIds.map((id) => ({
       queryKey: keys.article(id),
       staleTime: 60_000,
-      queryFn: () => getJson<Article>(`/articles/${id}`).then((data) => ({ data })),
+      queryFn: () => request<Article>(`/articles/${id}`),
     })),
   });
   return useMemo(() => {
     const byArticle = new Map<string, Article>();
     articleQueries.forEach((q) => {
-      const article = (q.data as { data: Article } | undefined)?.data;
+      const article = q.data?.data;
       if (article !== undefined) byArticle.set(article.id, article);
     });
     const bySection = new Map<string, Article>();
     sectionQueries.forEach((q) => {
-      const section = q.data;
+      const section = q.data?.data;
       const article = section === undefined ? undefined : byArticle.get(section.article_id);
       if (section !== undefined && article !== undefined) bySection.set(section.id, article);
     });

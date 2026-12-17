@@ -250,6 +250,44 @@ export function hasPrecedingText(source: string, offset: number): boolean {
   });
 }
 
+const HEADING_LINE = /^ {0,3}#{1,6}(?:[ \t]|$)/u;
+const FENCE_LINE = /^ {0,3}(`{3,}|~{3,})/u;
+const MATH_LINE = /^ {0,3}\$\$[ \t]*$/u;
+
+/**
+ * True when the offset is in the introduction: the text before the first heading (the TL;DR) or a
+ * document without any heading. The summary profile allows no directive there, so a citation, a
+ * claim, a callout or an image placed in it is `directive_context` (NMD-E020). Fenced code and
+ * `$$` math lines do not count as headings, the same rule the document parser applies.
+ */
+export function inIntroduction(source: string, offset: number): boolean {
+  let position = 0;
+  let fence: { char: string; length: number } | null = null;
+  let math = false;
+  for (const line of source.split('\n')) {
+    if (fence !== null) {
+      const close = FENCE_LINE.exec(line);
+      if (
+        close?.[1] !== undefined &&
+        /^ {0,3}[`~]+[ \t]*$/u.test(line) &&
+        close[1].startsWith(fence.char) &&
+        close[1].length >= fence.length
+      ) {
+        fence = null;
+      }
+    } else if (math) {
+      if (MATH_LINE.test(line)) math = false;
+    } else {
+      const open = FENCE_LINE.exec(line);
+      if (open?.[1] !== undefined) fence = { char: open[1].charAt(0), length: open[1].length };
+      else if (MATH_LINE.test(line)) math = true;
+      else if (HEADING_LINE.test(line)) return offset < position;
+    }
+    position += line.length + 1;
+  }
+  return true;
+}
+
 /** The citation whose directive contains the offset, if any. */
 export function citationAt(source: string, offset: number): CitationDirective | undefined {
   return findCitations(source).find((c) => offset >= c.from && offset <= c.to);

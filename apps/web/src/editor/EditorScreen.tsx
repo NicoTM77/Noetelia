@@ -35,6 +35,7 @@ import {
   formatAttributes,
   formatCitation,
   hasPrecedingText,
+  inIntroduction,
   locatorSummary,
   type CitationDirective,
 } from './citations.ts';
@@ -181,7 +182,13 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const client = useQueryClient();
   const articleId = article.id;
   const handle = useRef<EditorHandle | null>(null);
-  const initialSource = article.document?.source ?? '';
+  // A new article has no text. It opens with its title as the first heading, so that the first
+  // paragraph is a section's text: a citation, claim, callout or image is allowed there, while the
+  // text before the first heading is only the plain-text summary. Nothing is saved until the
+  // author changes something (the seed is the unsaved-changes baseline).
+  const savedSource = article.document?.source ?? '';
+  const seeded = savedSource.trim() === '';
+  const initialSource = seeded ? `# ${article.title}\n\n` : savedSource;
 
   const [baseline, setBaseline] = useState(initialSource);
   const [source, setSource] = useState(initialSource);
@@ -218,6 +225,12 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
+  // The cursor starts after the seeded heading (no focus is taken from the page heading).
+  useEffect(() => {
+    const view = handle.current?.view;
+    if (seeded && view !== undefined)
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+  }, [seeded]);
   // A lost session must not navigate away while the text is unsaved (src/lib/session.ts).
   useEffect(() => registerUnsavedWork(() => dirtyRef.current), []);
   const selectionRef = useRef('');
@@ -332,6 +345,37 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   );
   const deferredSource = useDeferredValue(source);
   const citations = useMemo(() => findCitations(deferredSource), [deferredSource]);
+
+  // Directives (citation, claim, callout, image) are not allowed in the summary before the first
+  // heading (`directive_context`). Instead of inserting something that cannot be saved, offer to
+  // put the text under a heading and then carry on with the chosen action.
+  const [introGuard, setIntroGuard] = useState<(() => void) | null>(null);
+  const guardIntro = (proceed: () => void): void => {
+    const view = handle.current?.view;
+    if (
+      view !== undefined &&
+      inIntroduction(view.state.doc.toString(), view.state.selection.main.from)
+    ) {
+      setIntroGuard(() => proceed);
+      return;
+    }
+    proceed();
+  };
+  const addHeadingAndContinue = (): void => {
+    const view = handle.current?.view;
+    const proceed = introGuard;
+    setIntroGuard(null);
+    if (view === undefined) return;
+    const { from, to } = view.state.selection.main;
+    const heading = `# ${article.title}\n\n`;
+    view.dispatch({
+      changes: { from: 0, insert: heading },
+      selection: { anchor: from + heading.length, head: to + heading.length },
+    });
+    view.focus();
+    // The selection text was remembered before the guard; it is unchanged by the heading.
+    proceed?.();
+  };
 
   const openCitation = (): void => {
     rememberSelection();
@@ -546,7 +590,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           className="btn"
           type="button"
           onClick={() => {
-            setUploadOpen(true);
+            guardIntro(() => {
+              setUploadOpen(true);
+            });
           }}
         >
           <Icon name="upload" />
@@ -600,7 +646,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             data-testid="insert-citation"
             onClick={() => {
               hideInsertMenu();
-              openCitation();
+              guardIntro(openCitation);
             }}
           >
             <span className="menu__label">{S.editor.insertCitation}</span>
@@ -612,7 +658,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onClick={() => {
               hideInsertMenu();
               rememberSelection();
-              setClaimOpen(true);
+              guardIntro(() => {
+                setClaimOpen(true);
+              });
             }}
           >
             <span className="menu__label">{S.editor.insertClaim}</span>
@@ -623,7 +671,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             type="button"
             onClick={() => {
               hideInsertMenu();
-              setUploadOpen(true);
+              guardIntro(() => {
+                setUploadOpen(true);
+              });
             }}
           >
             <span className="menu__label">{S.editor.insertMedia}</span>
@@ -635,7 +685,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onClick={() => {
               hideInsertMenu();
               rememberSelection();
-              setCalloutOpen(true);
+              guardIntro(() => {
+                setCalloutOpen(true);
+              });
             }}
           >
             <span className="menu__label">{S.editor.insertCallout}</span>
@@ -751,6 +803,11 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onInsertLink={openLink}
             onToggleTab={toggleTab}
           />
+          {seeded && source === initialSource ? (
+            <p className="hint" data-testid="intro-seed-hint">
+              {S.editor.introSeedHint}
+            </p>
+          ) : null}
           <p className="meta" id="source-help">
             {tabIndents ? S.editor.helpIndent : S.editor.help}
           </p>
@@ -901,6 +958,42 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         }}
         onPick={pick}
       />
+      <Modal
+        open={introGuard !== null}
+        onClose={() => {
+          setIntroGuard(null);
+          handle.current?.view.focus();
+        }}
+        title={S.editor.introTitle}
+        testId="dlg-intro"
+        footer={
+          <>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                setIntroGuard(null);
+                handle.current?.view.focus();
+              }}
+            >
+              {S.editor.introKeepWriting}
+            </button>
+            <button
+              className="btn btn--primary"
+              type="button"
+              data-testid="intro-add-heading"
+              onClick={addHeadingAndContinue}
+            >
+              {S.editor.introAdd}
+            </button>
+          </>
+        }
+      >
+        <ModalBody>
+          <p>{S.editor.introBody}</p>
+          <p className="hint">{S.editor.introHow(article.title)}</p>
+        </ModalBody>
+      </Modal>
       <CitationDialog
         open={citeOpen}
         onClose={closeCitation}

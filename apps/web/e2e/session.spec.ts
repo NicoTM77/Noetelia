@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
-import { applyTheme, expectNoAxeViolations, watchPage } from './helpers.ts';
+import { applyTheme, cursorInSection, expectNoAxeViolations, watchPage } from './helpers.ts';
 
 const EDIT = `/articles/${IDS.article}/edit`;
 const PNG = Buffer.from(
@@ -126,6 +126,7 @@ test.describe('401 during an upload', () => {
     page,
   }) => {
     const { api, dialogs } = await openEditor(page);
+    await cursorInSection(page);
     await page.getByRole('button', { name: 'Upload media' }).click();
     const dialog = page.getByRole('dialog', { name: 'Upload media' });
     api.state.sessionLost = true;
@@ -174,6 +175,7 @@ test.describe('401 with nothing to lose', () => {
     );
     const { api } = await openEditor(page);
     api.state.sessionLost = true;
+    await cursorInSection(page);
     await page.getByRole('button', { name: 'Upload media' }).click();
     // nothing typed, nothing uploaded: opening a dialog loses nothing, so a read ends the session
     await page.reload();

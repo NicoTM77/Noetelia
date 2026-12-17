@@ -11,6 +11,7 @@ import {
   formatCitation,
   formatLocator,
   hasPrecedingText,
+  inIntroduction,
   locatorSummary,
   parseLocator,
   type CitationValues,
@@ -164,6 +165,29 @@ describe('what the shared parser accepts', () => {
   it('a bare citation with nothing before it is the error the dialog prevents', () => {
     const text = `# T\n\nFirst.\n\n${formatCitation(values(), null)}\n`;
     expect(analyze(text).problems.map((p) => p.code)).toContain('citation_missing_anchor');
+  });
+});
+
+describe('inIntroduction', () => {
+  it('is true in a document without a heading and before the first heading', () => {
+    expect(inIntroduction('', 0)).toBe(true);
+    expect(inIntroduction('Plants.', 7)).toBe(true);
+    const text = 'Intro text.\n\n# Title\n\nBody.';
+    expect(inIntroduction(text, 5)).toBe(true);
+  });
+
+  it('is false from the first heading line on', () => {
+    const text = 'Intro.\n\n# Title\n\nBody.';
+    expect(inIntroduction(text, text.indexOf('# Title'))).toBe(false);
+    expect(inIntroduction(text, text.length)).toBe(false);
+    expect(inIntroduction('# Title\n\n', 9)).toBe(false);
+    expect(inIntroduction('#\n', 2)).toBe(false);
+  });
+
+  it('ignores hash lines in fenced code, math and plain text', () => {
+    expect(inIntroduction('```\n# not a heading\n```\nText', 28)).toBe(true);
+    expect(inIntroduction('$$\n# x\n$$\nText', 12)).toBe(true);
+    expect(inIntroduction('#hashtag text', 13)).toBe(true);
   });
 });
 

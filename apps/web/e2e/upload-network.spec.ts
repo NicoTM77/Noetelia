@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
+import { cursorInSection } from './helpers.ts';
 
 const EDIT = `/articles/${IDS.article}/edit`;
 const IDLE_BOUND_S = 60;
@@ -23,6 +24,7 @@ test('an answer that comes after the idle bound is a success, not a timeout', as
   await page.goto(EDIT);
   await expect(page.getByTestId('source-editor')).toBeVisible();
 
+  await cursorInSection(page);
   await page.getByRole('button', { name: 'Upload media' }).click();
   const dialog = page.getByRole('dialog', { name: 'Upload media' });
   const started = Date.now();

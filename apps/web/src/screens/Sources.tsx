@@ -376,7 +376,7 @@ function UsageList({ source }: { source: Source }) {
           <p className="meta">
             {usage.data.complete
               ? S.sources.usageComplete(usage.data.articlesRead)
-              : S.sources.usageProgress(usage.data.articlesRead, usage.data.articlesTotal)}
+              : S.sources.usageProgress(usage.data.articlesRead)}
             {source.citation_count > usage.data.citationsFound && !usage.data.complete
               ? ` ${S.sources.usageGap(usage.data.citationsFound, source.citation_count)}`
               : ''}

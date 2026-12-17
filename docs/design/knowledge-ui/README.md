@@ -198,6 +198,14 @@ changes", "Saved as revision 15", "Checking…") is a polite live region. Action
 (Internal link…, Citation…, Claim, Image or media…, Callout), **Upload media**, **Discard changes**,
 **Save…**.
 
+**Blank article and the summary.** A new article opens with its title as the first heading
+(`# Title`, the unsaved-changes baseline, so nothing is saved until the author changes something),
+so the first paragraph is a section's text and may carry a citation. Text before the first heading is
+the plain-text summary (TL;DR): no directive is allowed there (`NMD-E020`). Insert → Citation, Claim,
+Callout and Image or upload from such a position open "Put this text under a heading first" instead
+of inserting something that cannot be saved; **Add heading and continue** inserts `# <title>` at the
+top and carries on. A directive typed there by hand shows the same explanation in the problem list.
+
 **Source editor (CodeMirror 6, lazy-loaded).** Soft wrap, line numbers aligned to logical lines,
 active-line highlight, visible selection, search with match highlighting, lint underlines from parser
 errors. Colours come only from `editor.*` and `syn.*` tokens (§7.4).

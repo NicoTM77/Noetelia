@@ -19,6 +19,7 @@ import type {
   Revision,
   RevisionSummary,
   SearchPage,
+  Section,
   SessionState,
   Source,
   SourceSummary,
@@ -143,6 +144,23 @@ export function useArticle(id: string) {
     enabled: id !== '',
     queryFn: () => request<Article>(`/articles/${id}`),
   });
+}
+
+/**
+ * One shape per cache key: `['section', id]` always holds the whole response (`{data, revision}`),
+ * whichever screen filled it. Screens that share the key must share these options, otherwise a
+ * warm cache from one screen crashes the other (Recent changes -> a section's history).
+ */
+export function sectionOptions(id: string) {
+  return {
+    queryKey: keys.section(id),
+    queryFn: () => request<Section>(`/sections/${id}`),
+  };
+}
+
+/** An empty `id` reads nothing (a screen that serves several kinds of subject). */
+export function useSection(id: string) {
+  return useQuery({ ...sectionOptions(id), enabled: id !== '' });
 }
 
 export function useArticleDocument(id: string) {

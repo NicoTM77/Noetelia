@@ -146,7 +146,24 @@
     const match = /^(\/[^?#]*)(\?[^#]*)?(#.*)?$/u.exec(raw);
     if (match === null || match[1].startsWith('//')) return undefined;
     const path = match[1];
-    if (path.split('/').some((segment) => segment === '.' || segment === '..')) return undefined;
+    // `raw` is decoded once, but the browser reads `%2e%2e` as `..` when it opens the address: look
+    // at each segment decoded to its fixed point, and refuse separators that decoding reveals.
+    const hidden = (segment) => {
+      let text = segment;
+      for (let round = 0; round < 8; round += 1) {
+        if (text === '.' || text === '..' || /[/\\]/u.test(text)) return true;
+        let next;
+        try {
+          next = decodeURIComponent(text);
+        } catch {
+          return true;
+        }
+        if (next === text) return false;
+        text = next;
+      }
+      return true;
+    };
+    if (path.split('/').slice(1).some(hidden)) return undefined;
     if (!APP_AREAS.some((area) => path === area || path.startsWith(`${area}/`))) return undefined;
     return raw;
   };
