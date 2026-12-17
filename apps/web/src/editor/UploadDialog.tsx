@@ -16,6 +16,7 @@ import {
   NETWORK_ERROR,
   newIdempotencyKey,
   uploadMedia as defaultUploader,
+  type UploadedMedia,
   type UploadHandle,
 } from '../lib/api.ts';
 import { byteLabel } from '../lib/format.ts';
@@ -23,6 +24,7 @@ import { useResetOnChange } from '../lib/hooks.ts';
 import { refreshSession } from '../lib/queries.ts';
 import { registerUnsavedWork } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
+import type { MediaDescriptor } from '../lib/types.ts';
 import { uuidv7 } from '../lib/uuid.ts';
 
 export type Uploader = (
@@ -85,9 +87,35 @@ interface Item {
   readonly failure?: UploadFailure;
   readonly retryable?: boolean;
   readonly media?: { id: string; type: string };
+  /** The whole upload response, for the preview. */
+  readonly uploaded?: UploadedMedia;
   readonly alt: string;
   readonly decorative: boolean;
   readonly altError?: boolean;
+}
+
+/**
+ * The descriptor of a just-uploaded file. The upload response is the media record, with the
+ * dimensions and the renditions that exist (the preview must not ask for one that does not); when
+ * it lacks the kind, the stored type decides.
+ */
+export function descriptorOf(
+  media: { id: string; type: string },
+  uploaded: UploadedMedia = { id: media.id, media_type: media.type },
+): MediaDescriptor {
+  const type = uploaded.media_type;
+  const kind: MediaDescriptor['kind'] =
+    uploaded.kind ??
+    (type === 'image/svg+xml'
+      ? 'vector'
+      : type.startsWith('image/')
+        ? 'raster'
+        : type.startsWith('video/')
+          ? 'video'
+          : type.startsWith('audio/')
+            ? 'audio'
+            : 'document');
+  return { ...uploaded, id: media.id, media_type: type, kind };
 }
 
 export function directiveFor(item: Item): string | null {
@@ -115,7 +143,11 @@ export function UploadDialog({
 }: {
   open: boolean;
   onClose: () => void;
-  onInsert: (directive: string) => void;
+  /**
+   * The directive to write, and what the upload response says about the file. The editor's preview
+   * uses the descriptor at once: the saved article does not list the file until it is saved.
+   */
+  onInsert: (directive: string, media: MediaDescriptor) => void;
   uploader?: Uploader;
 }) {
   const announce = useAnnounce();
@@ -165,6 +197,7 @@ export function UploadDialog({
           status: 'done',
           progress: 1,
           media: { id: media.id, type: media.media_type },
+          uploaded: media,
         });
         announce(isRetry ? S.upload.done : S.upload.doneNamed(item.file.name));
       },
@@ -338,8 +371,8 @@ export function UploadDialog({
                         return;
                       }
                       const directive = directiveFor(item);
-                      if (directive !== null) {
-                        onInsert(directive);
+                      if (directive !== null && item.media !== undefined) {
+                        onInsert(directive, descriptorOf(item.media, item.uploaded));
                         onClose();
                       }
                     }}

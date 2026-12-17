@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
-import { applyTheme, expectNoAxeViolations, watchPage } from './helpers.ts';
+import { applyTheme, cursorInSection, expectNoAxeViolations, watchPage } from './helpers.ts';
 
 const EDIT = `/articles/${IDS.article}/edit`;
 const PNG = Buffer.from(
@@ -55,7 +55,9 @@ test.describe('401 while the editor has unsaved text', () => {
     const alert = saveDialog.getByRole('alert');
     await expect(alert).toContainText('Your session ended. Sign in again.');
     const link = saveDialog.getByRole('link', { name: /^Sign in/ });
-    await expect(link).toHaveAttribute('href', '/login');
+    // `reauth`: the sign-in tab opens beside unsaved work and must not open the application twice;
+    // `next`: the page that was open (the editor), as a safe in-app address
+    await expect(link).toHaveAttribute('href', /^\/login\?reauth=1&next=%2Farticles%2F/);
     await expect(link).toHaveAttribute('target', '_blank');
     await expect(link).toHaveAttribute('rel', /noopener/);
 
@@ -124,6 +126,7 @@ test.describe('401 during an upload', () => {
     page,
   }) => {
     const { api, dialogs } = await openEditor(page);
+    await cursorInSection(page);
     await page.getByRole('button', { name: 'Upload media' }).click();
     const dialog = page.getByRole('dialog', { name: 'Upload media' });
     api.state.sessionLost = true;
@@ -134,7 +137,7 @@ test.describe('401 during an upload', () => {
     const alert = dialog.getByRole('alert');
     await expect(alert).toContainText('Your session ended. Sign in again, then retry.');
     const link = dialog.getByRole('link', { name: /^Sign in/ });
-    await expect(link).toHaveAttribute('href', '/login');
+    await expect(link).toHaveAttribute('href', /^\/login\?reauth=1&next=%2Farticles%2F/);
     await expect(link).toHaveAttribute('target', '_blank');
     await page.waitForTimeout(400);
     expect(page.url()).toContain(EDIT);
@@ -153,25 +156,29 @@ test.describe('401 during an upload', () => {
 });
 
 test.describe('401 with nothing to lose', () => {
+  // The sign-in address names the page that was open (`next`), so signing in again returns to it.
+  const signIn = /\/login(\?|$)/;
+
   test('leaves for the sign-in page', async ({ page }) => {
-    await page.route('**/login', (route) =>
+    await page.route(signIn, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Sign in</title>' }),
     );
     const api = await mockApi(page);
     api.state.sessionLost = true;
     await page.goto('/library');
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Flibrary$/);
   });
 
   test('an unmodified editor leaves for the sign-in page too', async ({ page }) => {
-    await page.route('**/login', (route) =>
+    await page.route(signIn, (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Sign in</title>' }),
     );
     const { api } = await openEditor(page);
     api.state.sessionLost = true;
+    await cursorInSection(page);
     await page.getByRole('button', { name: 'Upload media' }).click();
     // nothing typed, nothing uploaded: opening a dialog loses nothing, so a read ends the session
     await page.reload();
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?next=%2Farticles%2F[^&]+%2Fedit$/);
   });
 });

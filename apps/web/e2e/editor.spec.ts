@@ -5,7 +5,13 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { IDS, mockApi } from './api.ts';
-import { contrastOf, expectNoAxeViolations, applyTheme, watchPage } from './helpers.ts';
+import {
+  applyTheme,
+  contrastOf,
+  cursorInSection,
+  expectNoAxeViolations,
+  watchPage,
+} from './helpers.ts';
 
 const EDIT = `/articles/${IDS.article}/edit`;
 
@@ -252,6 +258,7 @@ test.describe('upload failure', () => {
     test(`a ${failure} is announced as an alert and Retry upload works`, async ({ page }) => {
       const { api } = await openEditor(page);
       api.state.uploadFailures.push(failure);
+      await cursorInSection(page);
       await page.getByRole('button', { name: 'Upload media' }).click();
       const dialog = page.getByRole('dialog', { name: 'Upload media' });
       await dialog.getByLabel('Media file').setInputFiles({

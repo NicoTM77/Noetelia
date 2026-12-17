@@ -48,7 +48,12 @@
       <section id="signed-in" hidden>
         <h2>Signed in</h2>
         <p>Signed in as <strong id="signed-in-user"></strong>.</p>
-        <button id="logout" type="button">Sign out</button>
+        <p id="signed-in-reauth" hidden>
+          You are signed in again. Return to the tab with your unsaved work and choose “I signed
+          in”.
+        </p>
+        <button id="continue" type="button">Continue to Library</button>
+        <button id="logout" type="button" class="secondary">Sign out</button>
       </section>
 
       <noscript>

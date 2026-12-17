@@ -64,13 +64,43 @@ export function useSessionEnded(): boolean {
 /** The sign-in page of the server (D-083). */
 export const SIGN_IN_PATH = '/login';
 
+/** The parts of the application that the sign-in page may return to (kept in step with `auth.js`). */
+const RETURN_AREAS = [
+  '/library',
+  '/articles',
+  '/sections',
+  '/sources',
+  '/search',
+  '/changes',
+  '/trash',
+  '/settings',
+];
+
 /**
- * What the API client does on every 401. Without unsaved work: leave for the sign-in page. With
- * unsaved work: keep the page and show the notice.
+ * The sign-in address that brings the user back to where they were (`next`, a path of this
+ * application only; the page validates it again). `alongside` marks the sign-in tab that is
+ * opened next to unsaved work: that tab must not open a second copy of the page, so it asks the
+ * user to return to the first one instead.
+ */
+export function signInHref(
+  here: { pathname: string; search: string; hash: string } = window.location,
+  options: { alongside?: boolean } = {},
+): string {
+  const path = here.pathname;
+  const inApp = RETURN_AREAS.some((area) => path === area || path.startsWith(`${area}/`));
+  const params: string[] = [];
+  if (options.alongside === true) params.push('reauth=1');
+  if (inApp) params.push(`next=${encodeURIComponent(`${path}${here.search}${here.hash}`)}`);
+  return params.length === 0 ? SIGN_IN_PATH : `${SIGN_IN_PATH}?${params.join('&')}`;
+}
+
+/**
+ * What the API client does on every 401. Without unsaved work: leave for the sign-in page, which
+ * returns here after signing in. With unsaved work: keep the page and show the notice.
  */
 export function handleUnauthenticated(
   leave: () => void = () => {
-    window.location.assign(SIGN_IN_PATH);
+    window.location.assign(signInHref());
   },
 ): void {
   if (hasUnsavedWork()) markSessionEnded();

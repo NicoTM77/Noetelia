@@ -171,3 +171,13 @@ export async function contrastOf(
     };
   }, selector);
 }
+
+/**
+ * Puts the cursor at the end of the document, inside the last section. The fixture article starts
+ * with a summary line, and a cursor there is in the introduction, where the editor refuses to
+ * insert images, citations, claims and callouts (it offers a heading first).
+ */
+export async function cursorInSection(page: Page): Promise<void> {
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('Control+End');
+}

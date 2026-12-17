@@ -22,10 +22,11 @@ export function useShell(): ShellApi {
   return useContext(ShellContext);
 }
 
-type Area = 'library' | 'trash' | 'settings';
+type Area = 'library' | 'sources' | 'trash' | 'settings';
 
 function areaOf(pathname: string): Area | null {
   if (pathname.startsWith('/trash')) return 'trash';
+  if (pathname.startsWith('/sources')) return 'sources';
   if (pathname.startsWith('/settings')) return 'settings';
   if (
     pathname === '/' ||
@@ -50,7 +51,7 @@ function NavItem({
   area: Area;
   current: Area | null;
   pathname: string;
-  icon?: 'folder' | 'trash';
+  icon?: 'folder' | 'trash' | 'book';
   children: ReactNode;
   onNavigate?: () => void;
 }) {
@@ -142,6 +143,11 @@ export function Shell() {
                 </NavItem>
               </li>
               <li>
+                <NavItem area="sources" current={current} pathname={pathname} icon="book">
+                  {S.nav.sources}
+                </NavItem>
+              </li>
+              <li>
                 <NavItem area="trash" current={current} pathname={pathname} icon="trash">
                   {S.nav.trash}
                 </NavItem>
@@ -208,7 +214,7 @@ export function Shell() {
         <ModalBody>
           <nav aria-label={`${S.nav.primary} (menu)`}>
             <ul className="tree">
-              {(['library', 'trash', 'settings'] as const).map((area) => (
+              {(['library', 'sources', 'trash', 'settings'] as const).map((area) => (
                 <li key={area}>
                   <NavItem
                     area={area}

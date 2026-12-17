@@ -1,10 +1,11 @@
-// Revisions of an article and the global feed of recent changes
+// The revisions of one article, section or source, with the diff of the selected revision
 // (docs/design/knowledge-ui/README.md §4.5, D-051, D-052). Revert is per change and always adds a
-// restoring revision; a stale restore (`412`) is never retried automatically.
+// restoring revision; a stale restore (`412`) is never retried automatically. Recent changes
+// (`Changes.tsx`) links here with `?revision=` to open on the revision that an entry names.
 import { useMemo, useState } from 'react';
 
 import { composeDocument } from '@noetelia/content';
-import { Link } from '../app/nav.tsx';
+import { Link, useNavigate } from '../app/nav.tsx';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { DiffView } from '../editor/DiffView.tsx';
@@ -26,9 +27,10 @@ import {
   flatten,
   keys,
   useArticle,
-  useChanges,
   useRevision,
   useRevisions,
+  useSection,
+  useSource,
 } from '../lib/queries.ts';
 import { S } from '../lib/strings.ts';
 import type { ChangeClass, DryRunResult, Revision, RevisionSummary } from '../lib/types.ts';
@@ -327,19 +329,89 @@ function RevertDialog({
   );
 }
 
-export function HistoryScreen({ articleId }: { articleId: string }) {
+export type HistoryEntity = 'article' | 'section' | 'source';
+
+const ENTITY_WORD: Record<HistoryEntity, string> = {
+  article: 'article',
+  section: 'section',
+  source: 'source',
+};
+
+/** The thing whose history is shown: its name, where it opens, and the token a revert needs. */
+function useHistorySubject(entityType: HistoryEntity, entityId: string) {
+  const article = useArticle(entityType === 'article' ? entityId : '');
+  const section = useSection(entityType === 'section' ? entityId : '');
+  const source = useSource(entityType === 'source' ? entityId : '');
+  const active = entityType === 'article' ? article : entityType === 'section' ? section : source;
+  const data = active.data?.data;
+  return {
+    title: data?.title,
+    revision: active.data?.revision ?? data?.revision ?? '',
+    ready: active.data !== undefined,
+    refetch: () => void active.refetch(),
+    articleId: entityType === 'section' ? (section.data?.data.article_id ?? null) : null,
+  };
+}
+
+/** The text that the diff compares: one string per revision, the same way for both sides. */
+export function revisionText(
+  entityType: HistoryEntity,
+  revision: Revision | undefined,
+): string | undefined {
+  if (revision === undefined) return undefined;
+  if (entityType === 'article') return snapshotSource(revision);
+  const snapshot = revision.snapshot as {
+    title?: string;
+    summary?: { source: string } | null;
+    body?: { source: string };
+    type?: string;
+    csl?: Record<string, unknown>;
+    notes?: string | null;
+  };
+  if (entityType === 'section') {
+    const summary = snapshot.summary?.source ?? '';
+    return [
+      `Title: ${snapshot.title ?? ''}`,
+      ...(summary === '' ? [] : ['', 'Summary:', summary]),
+      '',
+      snapshot.body?.source ?? '',
+    ].join('\n');
+  }
+  const csl = JSON.stringify(snapshot.csl ?? {}, null, 2);
+  return [`Type: ${snapshot.type ?? ''}`, `Notes: ${snapshot.notes ?? ''}`, '', csl].join('\n');
+}
+
+export function HistoryScreen({
+  entityType = 'article',
+  entityId,
+  revisionId,
+}: {
+  entityType?: HistoryEntity;
+  entityId: string;
+  /** The revision to open on (`?revision=`), for a link from Recent changes. */
+  revisionId?: string | undefined;
+}) {
   const announce = useAnnounce();
   const client = useQueryClient();
-  const article = useArticle(articleId);
-  const revisions = useRevisions(articleId);
+  const navigate = useNavigate();
+  const subject = useHistorySubject(entityType, entityId);
+  const revisions = useRevisions(entityId, entityType);
   const [classFilter, setClassFilter] = useState('');
   const [byFilter, setByFilter] = useState('');
-  const [selected, setSelected] = useState<string | undefined>();
+  const [selected, setSelected] = useState<string | undefined>(revisionId);
   const [revertOpen, setRevertOpen] = useState(false);
   const [stale, setStale] = useState(false);
   const all = flatten(revisions.data);
-  const title = article.data?.data.title;
+  const title = subject.title;
   usePageTitle(title === undefined ? undefined : `${S.history.title}: ${title}`, announce);
+
+  // A link from Recent changes can name a revision that is not on the first page: read on until
+  // it is found (the list is bounded by the entity's own revisions).
+  const wanted = selected ?? revisionId;
+  const wantedKnown = wanted === undefined || all.some((r) => r.id === wanted);
+  if (!wantedKnown && revisions.hasNextPage && !revisions.isFetchingNextPage) {
+    void revisions.fetchNextPage();
+  }
 
   const visible = all.filter(
     (r) =>
@@ -352,35 +424,64 @@ export function HistoryScreen({ articleId }: { articleId: string }) {
   const previous = index >= 0 ? all[index + 1] : undefined;
   const selectedRevision = useRevision(current?.id);
   const previousRevision = useRevision(previous?.id);
-  const after = snapshotSource(selectedRevision.data);
-  const before = previous === undefined ? '' : snapshotSource(previousRevision.data);
+  const after = revisionText(entityType, selectedRevision.data);
+  const before = previous === undefined ? '' : revisionText(entityType, previousRevision.data);
   const diff = useMemo(
     () =>
       after === undefined || before === undefined ? null : withContext(diffLines(before, after), 3),
     [before, after],
   );
   const needsMore = previous === undefined && revisions.hasNextPage;
+  const kind = ENTITY_WORD[entityType];
 
   const reload = (): void => {
     setStale(false);
-    void article.refetch();
+    subject.refetch();
     void revisions.refetch();
+  };
+
+  const back =
+    entityType === 'article' ? (
+      <Link className="btn" to="/articles/$articleId" params={{ articleId: entityId }}>
+        {S.history.back}
+      </Link>
+    ) : entityType === 'section' ? (
+      <Link className="btn" to="/sections/$sectionId" params={{ sectionId: entityId }}>
+        {S.history.backSection}
+      </Link>
+    ) : (
+      <Link className="btn" to="/sources/$sourceId" params={{ sourceId: entityId }}>
+        {S.history.backSource}
+      </Link>
+    );
+
+  const select = (id: string): void => {
+    setSelected(id);
+    // The address names the revision, so the view can be linked and survives a reload.
+    const target =
+      entityType === 'article'
+        ? { to: '/articles/$articleId/history', params: { articleId: entityId } }
+        : entityType === 'section'
+          ? { to: '/sections/$sectionId/history', params: { sectionId: entityId } }
+          : { to: '/sources/$sourceId/history', params: { sourceId: entityId } };
+    void navigate({ ...target, search: { revision: id }, replace: true });
   };
 
   return (
     <div className="page">
       <div className="page__head">
-        <h1 tabIndex={-1}>{S.history.title}</h1>
-        <Link className="btn" to="/articles/$articleId" params={{ articleId }}>
-          {S.history.back}
-        </Link>
+        <h1 tabIndex={-1}>
+          {title === undefined ? S.history.title : `${S.history.title}: ${title}`}
+        </h1>
+        <div className="page__actions">{back}</div>
       </div>
-      {title !== undefined && <p className="meta">{S.history.subtitle(title, all.length)}</p>}
+      {title !== undefined && <p className="meta">{S.history.subtitle(kind, all.length)}</p>}
+      <p className="meta">{S.history.numbering(kind)}</p>
       {stale && (
         <Banner
           tone="warning"
           role="alert"
-          title={S.history.stale}
+          title={S.history.stale(kind)}
           actions={
             <button className="btn btn--sm" type="button" onClick={reload}>
               {S.history.reloadHistory}
@@ -403,7 +504,11 @@ export function HistoryScreen({ articleId }: { articleId: string }) {
         <div className="history">
           <div>
             <h2 className="visually-hidden">{S.history.revisions}</h2>
-            <div className="toolbar" role="group" aria-label={S.history.filterLabel}>
+            <div
+              className="filters filters--history"
+              role="group"
+              aria-label={S.history.filterLabel}
+            >
               <div className="field">
                 <label htmlFor="h-class">{S.history.changeClass}</label>
                 <select
@@ -441,7 +546,7 @@ export function HistoryScreen({ articleId }: { articleId: string }) {
                   revision={revision}
                   selected={current?.id === revision.id}
                   onSelect={() => {
-                    setSelected(revision.id);
+                    select(revision.id);
                   }}
                 />
               ))}
@@ -472,7 +577,7 @@ export function HistoryScreen({ articleId }: { articleId: string }) {
                 <button
                   className="btn"
                   type="button"
-                  disabled={article.data === undefined}
+                  disabled={!subject.ready}
                   onClick={() => {
                     setRevertOpen(true);
                   }}
@@ -510,160 +615,22 @@ export function HistoryScreen({ articleId }: { articleId: string }) {
           setRevertOpen(false);
         }}
         revision={current}
-        articleRevision={article.data?.revision ?? article.data?.data.revision ?? ''}
+        articleRevision={subject.revision}
         onReverted={(restored) => {
           announce(S.history.restored(restored.restores?.number ?? current?.number ?? 0), {
             toast: true,
           });
-          void client.invalidateQueries({ queryKey: keys.revisions(articleId) });
-          void client.invalidateQueries({ queryKey: keys.article(articleId) });
+          void client.invalidateQueries({ queryKey: keys.revisions(entityType, entityId) });
+          void client.invalidateQueries({ queryKey: keys.article(entityId) });
+          void client.invalidateQueries({ queryKey: keys.source(entityId) });
+          void client.invalidateQueries({ queryKey: keys.section(entityId) });
+          void client.invalidateQueries({ queryKey: ['changes'] });
           setSelected(undefined);
         }}
         onStale={() => {
           setStale(true);
         }}
       />
-    </div>
-  );
-}
-
-// --- global feed of recent changes ---------------------------------------------------------------
-
-export function ChangesScreen() {
-  const announce = useAnnounce();
-  const [by, setBy] = useState<'' | 'session' | 'agent'>('');
-  const [cls, setCls] = useState('');
-  const [period, setPeriod] = useState('');
-  const [from, setFrom] = useState<string | undefined>();
-  usePageTitle(S.changes.title, announce);
-  const query = useChanges({
-    principal: by === '' ? undefined : by,
-    changeClass: cls === '' ? undefined : cls,
-    from,
-  });
-  const items = flatten(query.data);
-  const filtered = by !== '' || cls !== '' || period !== '';
-
-  return (
-    <div className="page">
-      <div className="page__head">
-        <h1 tabIndex={-1}>{S.changes.title}</h1>
-        <Link className="btn" to="/library">
-          {S.nav.library}
-        </Link>
-      </div>
-      <p className="meta">{S.changes.intro}</p>
-      <div className="toolbar" role="group" aria-label={S.history.filterLabel}>
-        <div className="field">
-          <label htmlFor="c-class">{S.history.changeClass}</label>
-          <select
-            id="c-class"
-            value={cls}
-            onChange={(event) => {
-              setCls(event.target.value);
-            }}
-          >
-            <option value="">{S.history.any}</option>
-            <option value="editorial">{S.history.classes['editorial']}</option>
-            <option value="refined">{S.history.classes['refined']}</option>
-            <option value="superseded">{S.history.classes['superseded']}</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="c-by">{S.history.changedBy}</label>
-          <select
-            id="c-by"
-            value={by}
-            onChange={(event) => {
-              setBy(event.target.value as '' | 'session' | 'agent');
-            }}
-          >
-            <option value="">{S.history.anyone}</option>
-            <option value="session">{S.history.you}</option>
-            <option value="agent">{S.history.agents}</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="c-period">{S.changes.period}</label>
-          <select
-            id="c-period"
-            value={period}
-            onChange={(event) => {
-              setPeriod(event.target.value);
-              setFrom(
-                event.target.value === ''
-                  ? undefined
-                  : new Date(Date.now() - Number(event.target.value) * 86_400_000).toISOString(),
-              );
-            }}
-          >
-            <option value="">{S.changes.anytime}</option>
-            <option value="7">{S.changes.last7}</option>
-            <option value="30">{S.changes.last30}</option>
-          </select>
-        </div>
-      </div>
-      {query.isError && (
-        <ErrorBanner
-          error={query.error}
-          what="recent changes"
-          onRetry={() => void query.refetch()}
-        />
-      )}
-      {query.isPending && <Skeleton label={S.loading} />}
-      {query.isSuccess && items.length === 0 && (
-        <Empty title={filtered ? S.changes.emptyFiltered : S.changes.empty} />
-      )}
-      {items.length > 0 && (
-        <ol className="rows" aria-label={S.changes.listLabel}>
-          {items.map((change) => (
-            <li key={change.id}>
-              <h2>
-                {change.entity.state === 'live' && change.entity.entity_type === 'article' ? (
-                  <Link to="/articles/$articleId/history" params={{ articleId: change.entity.id }}>
-                    {change.entity.title ?? '…'}
-                  </Link>
-                ) : (
-                  <span>{change.entity.title ?? '…'}</span>
-                )}
-              </h2>
-              <p className="meta">
-                <span className="chip">
-                  {S.changes.entity[change.entity_type] ?? change.entity_type}
-                </span>
-                <span>
-                  {S.article.revision(change.number)} ·{' '}
-                  {change.restores === null
-                    ? S.history.classes[change.change_class]
-                    : S.history.restoresRevision(change.restores.number)}
-                </span>
-                <span>{relativeTime(change.created_at)}</span>
-                <span>{S.changes.byLabel(principalName(change.principal))}</span>
-                {change.entity.state === 'trashed' && (
-                  <span className="chip">{S.history.inTrash}</span>
-                )}
-              </p>
-              {change.reason !== null && <p className="desc">“{change.reason}”</p>}
-            </li>
-          ))}
-        </ol>
-      )}
-      {query.isSuccess && items.length > 0 && (
-        <p className="meta">
-          {query.hasNextPage ? (
-            <button
-              className="btn"
-              type="button"
-              disabled={query.isFetchingNextPage}
-              onClick={() => void query.fetchNextPage()}
-            >
-              {S.library.loadMore}
-            </button>
-          ) : (
-            <span>{S.library.endOfList}</span>
-          )}
-        </p>
-      )}
     </div>
   );
 }

@@ -172,7 +172,9 @@ Reading column of 68ch: breadcrumb, `h1`, meta line (edited when and by whom, re
 actions (**Edit**, **History**, **Outline**, **Related and sources**), a **Summaries | Full detail**
 switch (`aria-pressed` buttons; client-side only; announces the new mode), TL;DR, sections with
 summary then detail, citations as numbered buttons that open the source, a **Sources** section with
-"n of m claims cited" (never a blended score), media with captions and attribution.
+"n of m prose paragraphs cite a source" (never a blended score; the count is of the paragraphs that
+can carry a citation, not of explicit claims, which are optional — `API_SPECIFICATION.md` §14.5
+UN-READ-07), media with captions and attribution.
 
 - Internal links show the target title. A link whose target is trashed or missing keeps its text,
   gets a wavy underline *and* a text suffix "(unavailable: moved to Trash)" (UN-READ-05).
@@ -195,6 +197,14 @@ summary then detail, citations as numbered buttons that open the source, a **Sou
 changes", "Saved as revision 15", "Checking…") is a polite live region. Actions: **Insert** menu
 (Internal link…, Citation…, Claim, Image or media…, Callout), **Upload media**, **Discard changes**,
 **Save…**.
+
+**Blank article and the summary.** A new article opens with its title as the first heading
+(`# Title`, the unsaved-changes baseline, so nothing is saved until the author changes something),
+so the first paragraph is a section's text and may carry a citation. Text before the first heading is
+the plain-text summary (TL;DR): no directive is allowed there (`NMD-E020`). Insert → Citation, Claim,
+Callout and Image or upload from such a position open "Put this text under a heading first" instead
+of inserting something that cannot be saved; **Add heading and continue** inserts `# <title>` at the
+top and carries on. A directive typed there by hand shows the same explanation in the problem list.
 
 **Source editor (CodeMirror 6, lazy-loaded).** Soft wrap, line numbers aligned to logical lines,
 active-line highlight, visible selection, search with match highlighting, lint underlines from parser

@@ -4,22 +4,18 @@ import { useEffect } from 'react';
 import { Link, useNavigate } from '../app/nav.tsx';
 
 import { Empty, ErrorBanner, Skeleton, useAnnounce } from '../components/ui.tsx';
-import { getJson, isApiError } from '../lib/api.ts';
+import { isApiError } from '../lib/api.ts';
 import { usePageTitle } from '../lib/hooks.ts';
+import { useSection } from '../lib/queries.ts';
 import { S } from '../lib/strings.ts';
-import type { Section } from '../lib/types.ts';
-import { useQuery } from '@tanstack/react-query';
 
 /** `noetelia:section/<id>` has no article in its address: read the section, then open its article. */
 export function SectionResolver({ sectionId }: { sectionId: string }) {
   const navigate = useNavigate();
-  const query = useQuery({
-    queryKey: ['section', sectionId],
-    queryFn: () => getJson<Section>(`/sections/${sectionId}`),
-  });
+  const query = useSection(sectionId);
   const announce = useAnnounce();
   usePageTitle(S.loading, announce);
-  const articleId = query.data?.article_id;
+  const articleId = query.data?.data.article_id;
   useEffect(() => {
     if (articleId === undefined) return;
     void navigate({

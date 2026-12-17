@@ -1,6 +1,14 @@
 // Editor with live preview (docs/design/knowledge-ui/README.md §4.3). This module is a lazy chunk:
 // CodeMirror, the parser and the diff code are not part of the initial bundle (D-078).
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 
 import { Link, useBlocker, useNavigate } from '../app/nav.tsx';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,14 +23,26 @@ import { keys, useArticleDocument } from '../lib/queries.ts';
 import { getSetting, setSetting, useSetting } from '../lib/settings.ts';
 import { registerUnsavedWork } from '../lib/session.ts';
 import { S } from '../lib/strings.ts';
-import type { Article } from '../lib/types.ts';
-import { uuidv7 } from '../lib/uuid.ts';
+import { sourceLabel } from '../lib/sources.ts';
+import type { Article, MediaDescriptor, SourceSummary } from '../lib/types.ts';
 import { ArticleNotAvailable } from '../screens/Article.tsx';
 
 import { analyze, serverProblems, type Analysis, type EditorProblem } from './analysis.ts';
+import { CitationDialog, type CitationSubmit } from './CitationDialog.tsx';
+import {
+  citationAt,
+  findCitations,
+  formatAttributes,
+  formatCitation,
+  hasPrecedingText,
+  inIntroduction,
+  locatorSummary,
+  type CitationDirective,
+} from './citations.ts';
 import { createEditor, documentNonce, type EditorHandle } from './cm.ts';
 import { DiffView } from './DiffView.tsx';
-import { CitationPicker, LinkPicker, type PickerItem } from './Pickers.tsx';
+import { CalloutDialog, ClaimDialog } from './InsertDialogs.tsx';
+import { escapeLabel, LinkPicker, type PickerItem } from './Pickers.tsx';
 import { Preview, type PreviewData } from './Preview.tsx';
 import { SaveDialog } from './SaveDialog.tsx';
 import { UploadDialog } from './UploadDialog.tsx';
@@ -162,7 +182,13 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const client = useQueryClient();
   const articleId = article.id;
   const handle = useRef<EditorHandle | null>(null);
-  const initialSource = article.document?.source ?? '';
+  // A new article has no text. It opens with its title as the first heading, so that the first
+  // paragraph is a section's text: a citation, claim, callout or image is allowed there, while the
+  // text before the first heading is only the plain-text summary. Nothing is saved until the
+  // author changes something (the seed is the unsaved-changes baseline).
+  const savedSource = article.document?.source ?? '';
+  const seeded = savedSource.trim() === '';
+  const initialSource = seeded ? `# ${article.title}\n\n` : savedSource;
 
   const [baseline, setBaseline] = useState(initialSource);
   const [source, setSource] = useState(initialSource);
@@ -183,6 +209,15 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const [uploadOpen, setUploadOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
   const [citeOpen, setCiteOpen] = useState(false);
+  const [canCitePreceding, setCanCitePreceding] = useState(false);
+  const [calloutOpen, setCalloutOpen] = useState(false);
+  const [claimOpen, setClaimOpen] = useState(false);
+  // The citation being edited; absent while a new one is inserted.
+  const [editing, setEditing] = useState<CitationDirective | undefined>();
+  // What the author added in this session and the saved article does not list yet: files that were
+  // uploaded and sources that were created. The preview needs them before the first save.
+  const [addedMedia, setAddedMedia] = useState<readonly MediaDescriptor[]>([]);
+  const [addedSources, setAddedSources] = useState<readonly SourceSummary[]>([]);
   const tabIndents = useSetting('tabIndents');
   const dirty = source !== baseline;
   const leaving = useRef(false);
@@ -190,9 +225,16 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   useEffect(() => {
     dirtyRef.current = dirty;
   }, [dirty]);
+  // The cursor starts after the seeded heading (no focus is taken from the page heading).
+  useEffect(() => {
+    const view = handle.current?.view;
+    if (seeded && view !== undefined)
+      view.dispatch({ selection: { anchor: view.state.doc.length } });
+  }, [seeded]);
   // A lost session must not navigate away while the text is unsaved (src/lib/session.ts).
   useEffect(() => registerUnsavedWork(() => dirtyRef.current), []);
   const selectionRef = useRef('');
+  const [selectionText, setSelectionText] = useState('');
 
   // Live diagnostics and preview, off the typing path.
   useEffect(() => {
@@ -229,6 +271,8 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     if (view === undefined) return '';
     const { from, to } = view.state.selection.main;
     selectionRef.current = from === to ? '' : view.state.sliceDoc(from, to);
+    // The dialogs show the selection, so it is state as well as a ref (a ref is not read in render).
+    setSelectionText(selectionRef.current);
     return selectionRef.current;
   };
 
@@ -276,7 +320,118 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const pick = (item: PickerItem): void => {
     insert(item.insert(selectionRef.current));
     setLinkOpen(false);
+  };
+
+  // The bundle the preview renders against: what the saved article lists, plus what was added in
+  // this session. A file that was just uploaded or a source that was just created is not listed by
+  // the saved article until it is saved, and without it the preview would show it as unavailable.
+  const included = useMemo(
+    () => ({
+      ...article.included,
+      media: [
+        ...article.included.media,
+        ...addedMedia.filter((m) => !article.included.media.some((known) => known.id === m.id)),
+      ],
+      sources: [
+        ...article.included.sources,
+        ...addedSources.filter((s) => !article.included.sources.some((known) => known.id === s.id)),
+      ],
+    }),
+    [article.included, addedMedia, addedSources],
+  );
+  const knownSources = useMemo(
+    () => new Map(included.sources.map((s) => [s.id, s] as const)),
+    [included.sources],
+  );
+  const deferredSource = useDeferredValue(source);
+  const citations = useMemo(() => findCitations(deferredSource), [deferredSource]);
+
+  // Directives (citation, claim, callout, image) are not allowed in the summary before the first
+  // heading (`directive_context`). Instead of inserting something that cannot be saved, offer to
+  // put the text under a heading and then carry on with the chosen action.
+  const [introGuard, setIntroGuard] = useState<(() => void) | null>(null);
+  const guardIntro = (proceed: () => void): void => {
+    const view = handle.current?.view;
+    if (
+      view !== undefined &&
+      inIntroduction(view.state.doc.toString(), view.state.selection.main.from)
+    ) {
+      setIntroGuard(() => proceed);
+      return;
+    }
+    proceed();
+  };
+  const addHeadingAndContinue = (): void => {
+    const view = handle.current?.view;
+    const proceed = introGuard;
+    setIntroGuard(null);
+    if (view === undefined) return;
+    const { from, to } = view.state.selection.main;
+    const heading = `# ${article.title}\n\n`;
+    view.dispatch({
+      changes: { from: 0, insert: heading },
+      selection: { anchor: from + heading.length, head: to + heading.length },
+    });
+    view.focus();
+    // The selection text was remembered before the guard; it is unchanged by the heading.
+    proceed?.();
+  };
+
+  const openCitation = (): void => {
+    rememberSelection();
+    const view = handle.current?.view;
+    setCanCitePreceding(
+      view !== undefined &&
+        hasPrecedingText(view.state.doc.toString(), view.state.selection.main.from),
+    );
+    setEditing(undefined);
+    setCiteOpen(true);
+  };
+  const openEditCitation = (target?: CitationDirective): void => {
+    const view = handle.current?.view;
+    const found =
+      target ??
+      (view === undefined
+        ? undefined
+        : citationAt(view.state.doc.toString(), view.state.selection.main.head));
+    if (found === undefined) {
+      announce(S.editor.noCitationHere);
+      document.getElementById('citations-panel')?.setAttribute('open', '');
+      document.getElementById('citations-summary')?.focus();
+      return;
+    }
+    setEditing(found);
+    setCiteOpen(true);
+  };
+  const closeCitation = (): void => {
     setCiteOpen(false);
+    setEditing(undefined);
+    handle.current?.view.focus();
+  };
+  const submitCitation = ({ values, label: supportedText, sources }: CitationSubmit): void => {
+    const view = handle.current?.view;
+    if (view === undefined) return;
+    setAddedSources((current) => [
+      ...current,
+      ...sources.filter((s) => !current.some((known) => known.id === s.id)),
+    ]);
+    if (editing !== undefined) {
+      // The text may have changed while the dialog was open: find the citation again by its id.
+      const now = findCitations(view.state.doc.toString()).find((c) => c.id === editing.id);
+      if (now === undefined) {
+        announce(S.editor.citationMoved);
+      } else {
+        view.dispatch({
+          changes: { from: now.attrsFrom, to: now.attrsTo, insert: formatAttributes(values) },
+        });
+        announce(S.editor.citationUpdated, { toast: true });
+      }
+    } else {
+      // The text the citation supports: what was selected, as the author left it in the dialog.
+      insert(formatCitation(values, supportedText === null ? null : escapeLabel(supportedText)));
+      announce(S.editor.citationInserted, { toast: true });
+    }
+    closeCitation();
   };
 
   const hideInsertMenu = (): void => {
@@ -312,7 +467,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     announce(S.editor.saved(updated.save?.revision_number ?? null), { toast: true });
     void client.invalidateQueries({ queryKey: keys.article(articleId), exact: true });
     void client.invalidateQueries({ queryKey: ['articles'] });
-    void client.invalidateQueries({ queryKey: keys.revisions(articleId) });
+    void client.invalidateQueries({ queryKey: keys.revisions('article', articleId) });
+    void client.invalidateQueries({ queryKey: ['changes'] });
+    void client.invalidateQueries({ queryKey: ['sources'] });
   };
 
   const onStale = (error: ApiError): void => {
@@ -392,14 +549,29 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   return (
     <div className="page">
       <div className="page__head">
-        <h1 tabIndex={-1}>{S.editor.title}</h1>
-        <Link className="btn" to="/articles/$articleId" params={{ articleId }}>
-          {article.title}
-        </Link>
+        <div className="page__titles">
+          <p className="eyebrow">{S.editor.editingLabel}</p>
+          <h1 tabIndex={-1} lang={article.language}>
+            {article.title}
+          </h1>
+        </div>
+        <div className="page__actions">
+          {/* A link, not a button: leaving with unsaved text is stopped by the navigation guard. */}
+          <Link
+            className="btn"
+            to="/articles/$articleId"
+            params={{ articleId }}
+            data-testid="view-article"
+          >
+            <Icon name="eye" />
+            {S.editor.viewArticle}
+            <span className="visually-hidden">: {article.title}</span>
+          </Link>
+        </div>
       </div>
       <div className="editor-bar" role="group" aria-label={S.editor.actions}>
-        <p className="status" role="status" data-testid="editor-status">
-          <Icon name="info" />
+        <p className="status" role="status" data-testid="editor-status" data-dirty={dirty}>
+          <Icon name={dirty ? 'info' : 'check'} />
           <span>{status}</span>
         </p>
         <button
@@ -418,11 +590,25 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           className="btn"
           type="button"
           onClick={() => {
-            setUploadOpen(true);
+            guardIntro(() => {
+              setUploadOpen(true);
+            });
           }}
         >
           <Icon name="upload" />
           {S.editor.uploadMedia}
+        </button>
+        <button
+          className="btn"
+          type="button"
+          data-testid="edit-citation"
+          onClick={() => {
+            rememberSelection();
+            openEditCitation();
+          }}
+        >
+          <Icon name="edit" />
+          {S.editor.editCitation}
         </button>
         <button
           className="btn"
@@ -442,58 +628,70 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         >
           {S.editor.save}
         </button>
-        <div id="insert-menu" popover="auto" className="card">
+        <div id="insert-menu" popover="auto" className="card menu">
           <button
-            className="btn btn--quiet"
+            className="menu__item"
             type="button"
             onClick={() => {
               hideInsertMenu();
               openLink();
             }}
           >
-            {S.editor.insertLink}
+            <span className="menu__label">{S.editor.insertLink}</span>
+            <span className="menu__hint">{S.editor.insertLinkHint}</span>
           </button>
           <button
-            className="btn btn--quiet"
+            className="menu__item"
+            type="button"
+            data-testid="insert-citation"
+            onClick={() => {
+              hideInsertMenu();
+              guardIntro(openCitation);
+            }}
+          >
+            <span className="menu__label">{S.editor.insertCitation}</span>
+            <span className="menu__hint">{S.editor.insertCitationHint}</span>
+          </button>
+          <button
+            className="menu__item"
             type="button"
             onClick={() => {
               hideInsertMenu();
               rememberSelection();
-              setCiteOpen(true);
+              guardIntro(() => {
+                setClaimOpen(true);
+              });
             }}
           >
-            {S.editor.insertCitation}
+            <span className="menu__label">{S.editor.insertClaim}</span>
+            <span className="menu__hint">{S.editor.insertClaimHint}</span>
           </button>
           <button
-            className="btn btn--quiet"
+            className="menu__item"
             type="button"
             onClick={() => {
               hideInsertMenu();
-              const selection = rememberSelection();
-              insert(`:claim[${selection === '' ? 'claim text' : selection}]{id=${uuidv7()}}`);
+              guardIntro(() => {
+                setUploadOpen(true);
+              });
             }}
           >
-            {S.editor.insertClaim}
+            <span className="menu__label">{S.editor.insertMedia}</span>
+            <span className="menu__hint">{S.editor.insertMediaHint}</span>
           </button>
           <button
-            className="btn btn--quiet"
+            className="menu__item"
             type="button"
             onClick={() => {
               hideInsertMenu();
-              setUploadOpen(true);
+              rememberSelection();
+              guardIntro(() => {
+                setCalloutOpen(true);
+              });
             }}
           >
-            {S.editor.insertMedia}
-          </button>
-          <button
-            className="btn btn--quiet"
-            type="button"
-            onClick={() => {
-              hideInsertMenu();
-              insert('\n:::callout{kind=note}\nText\n:::\n');
-            }}
-          >
-            {S.editor.insertCallout}
+            <span className="menu__label">{S.editor.insertCallout}</span>
+            <span className="menu__hint">{S.editor.insertCalloutHint}</span>
           </button>
         </div>
       </div>
@@ -605,12 +803,22 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onInsertLink={openLink}
             onToggleTab={toggleTab}
           />
+          {seeded && source === initialSource ? (
+            <p className="hint" data-testid="intro-seed-hint">
+              {S.editor.introSeedHint}
+            </p>
+          ) : null}
           <p className="meta" id="source-help">
             {tabIndents ? S.editor.helpIndent : S.editor.help}
           </p>
-          <section className="problems" aria-labelledby="problems-heading">
+          <section
+            className="problems"
+            aria-labelledby="problems-heading"
+            data-state={problems.length === 0 ? 'ok' : 'error'}
+          >
             <h3 id="problems-heading" tabIndex={-1} role="status">
-              <Icon name="alert" />
+              {/* No problems is a calm, positive state: never the alert icon or error colour. */}
+              <Icon name={problems.length === 0 ? 'check' : 'alert'} />
               {problems.length === 0
                 ? S.editor.noProblems
                 : S.editor.problems(problems.length) + (analysis.truncated ? '+' : '')}
@@ -644,6 +852,57 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
               </ul>
             )}
           </section>
+          <details className="citations" id="citations-panel" data-testid="citations-panel">
+            <summary id="citations-summary">{S.editor.citationsTitle(citations.length)}</summary>
+            <p className="meta">{S.editor.citationsHelp}</p>
+            {citations.length === 0 ? (
+              <p className="meta">{S.editor.citationsEmpty}</p>
+            ) : (
+              <ul>
+                {citations.map((citation) => {
+                  const first = citation.sources[0];
+                  const named = first === undefined ? undefined : knownSources.get(first.sourceId);
+                  const where = first === undefined ? '' : locatorSummary(first.locator);
+                  return (
+                    <li key={citation.id}>
+                      <div>
+                        <strong>
+                          {named === undefined
+                            ? S.citation.unknownSource
+                            : citation.sources.length > 1
+                              ? `${sourceLabel(named)} +${String(citation.sources.length - 1)}`
+                              : sourceLabel(named)}
+                        </strong>
+                        <span className="meta">
+                          {[
+                            S.editor.citationLine(citation.line),
+                            citation.kind,
+                            where,
+                            citation.label === null ? '' : `“${citation.label}”`,
+                          ]
+                            .filter((part) => part !== '')
+                            .join(' · ')}
+                        </span>
+                      </div>
+                      <button
+                        className="btn btn--sm"
+                        type="button"
+                        onClick={() => {
+                          openEditCitation(citation);
+                        }}
+                      >
+                        {S.editor.editThisCitation}
+                        <span className="visually-hidden">
+                          {' '}
+                          {S.editor.citationLine(citation.line)}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </details>
         </div>
 
         <div
@@ -661,7 +920,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
                   {S.editor.previewHint} The preview shows the last version without problems.
                 </p>
               )}
-              <Preview data={lastGood} included={article.included} language={article.language} />
+              <Preview data={lastGood} included={included} language={article.language} />
             </>
           ) : (
             <p className="meta">{S.editor.noProblems}</p>
@@ -682,7 +941,12 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         onClose={() => {
           setUploadOpen(false);
         }}
-        onInsert={(directive) => {
+        onInsert={(directive, media) => {
+          // The preview shows the image at once: the file is live on the server already, and the
+          // saved article lists it only after the save.
+          setAddedMedia((current) =>
+            current.some((m) => m.id === media.id) ? current : [...current, media],
+          );
           insert(`\n${directive}\n`);
         }}
       />
@@ -694,13 +958,74 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         }}
         onPick={pick}
       />
-      <CitationPicker
-        open={citeOpen}
+      <Modal
+        open={introGuard !== null}
         onClose={() => {
-          setCiteOpen(false);
+          setIntroGuard(null);
           handle.current?.view.focus();
         }}
-        onPick={pick}
+        title={S.editor.introTitle}
+        testId="dlg-intro"
+        footer={
+          <>
+            <button
+              className="btn"
+              type="button"
+              onClick={() => {
+                setIntroGuard(null);
+                handle.current?.view.focus();
+              }}
+            >
+              {S.editor.introKeepWriting}
+            </button>
+            <button
+              className="btn btn--primary"
+              type="button"
+              data-testid="intro-add-heading"
+              onClick={addHeadingAndContinue}
+            >
+              {S.editor.introAdd}
+            </button>
+          </>
+        }
+      >
+        <ModalBody>
+          <p>{S.editor.introBody}</p>
+          <p className="hint">{S.editor.introHow(article.title)}</p>
+        </ModalBody>
+      </Modal>
+      <CitationDialog
+        open={citeOpen}
+        onClose={closeCitation}
+        citation={editing}
+        known={knownSources}
+        selectionText={selectionText}
+        canCitePrecedingText={canCitePreceding}
+        onSubmit={submitCitation}
+      />
+      <CalloutDialog
+        open={calloutOpen}
+        onClose={() => {
+          setCalloutOpen(false);
+          handle.current?.view.focus();
+        }}
+        selection={selectionText}
+        onInsert={(markup) => {
+          setCalloutOpen(false);
+          insert(markup);
+        }}
+      />
+      <ClaimDialog
+        open={claimOpen}
+        onClose={() => {
+          setClaimOpen(false);
+          handle.current?.view.focus();
+        }}
+        selection={selectionText}
+        onInsert={(markup) => {
+          setClaimOpen(false);
+          insert(markup);
+        }}
       />
 
       <Modal

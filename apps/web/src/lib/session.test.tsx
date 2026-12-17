@@ -16,6 +16,7 @@ import {
   hasUnsavedWork,
   isSessionEnded,
   registerUnsavedWork,
+  signInHref,
 } from './session.ts';
 import { S } from './strings.ts';
 import { json, mockFetch, problem } from '../test/utils.tsx';
@@ -77,7 +78,9 @@ describe('SessionNotice', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(S.session.title);
     const link = screen.getByRole('link', { name: /Sign in/u });
-    expect(link.getAttribute('href')).toBe('/login');
+    // The new tab must not open the application a second time (`reauth`): the first tab holds the
+    // unsaved work and the user comes back to it.
+    expect(link.getAttribute('href')).toBe('/login?reauth=1');
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
   });
@@ -113,5 +116,33 @@ describe('SessionNotice', () => {
       expect(notice.textContent).toContain(S.session.stillOut);
     });
     expect(isSessionEnded()).toBe(true);
+  });
+});
+
+describe('signInHref (where a sign-in leads back to)', () => {
+  const at = (pathname: string, search = '', hash = '') => ({ pathname, search, hash });
+
+  it('names the page the user was on, so signing in again returns to it', () => {
+    expect(signInHref(at('/articles/abc/edit'))).toBe(
+      `/login?next=${encodeURIComponent('/articles/abc/edit')}`,
+    );
+    expect(signInHref(at('/library', '?folder=f1&tag=t1', '#top'))).toBe(
+      `/login?next=${encodeURIComponent('/library?folder=f1&tag=t1#top')}`,
+    );
+    expect(signInHref(at('/changes'))).toBe(`/login?next=${encodeURIComponent('/changes')}`);
+    expect(signInHref(at('/sources/s1'))).toBe(`/login?next=${encodeURIComponent('/sources/s1')}`);
+  });
+
+  it('asks the sign-in tab beside unsaved work not to open a second copy of the application', () => {
+    expect(signInHref(at('/articles/abc/edit'), { alongside: true })).toBe(
+      `/login?reauth=1&next=${encodeURIComponent('/articles/abc/edit')}`,
+    );
+  });
+
+  it('names no destination outside the application: the sign-in page then opens the Library', () => {
+    expect(signInHref(at('/'))).toBe('/login');
+    expect(signInHref(at('/login'))).toBe('/login');
+    expect(signInHref(at('/api/v1/auth/session'))).toBe('/login');
+    expect(signInHref(at('/libraryx'))).toBe('/login');
   });
 });

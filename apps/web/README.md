@@ -22,6 +22,34 @@ production header profile of `packages/browser-security` (fresh nonce per docume
 the nonce-less `/theme-init.js`). The API is answered in the browser by `e2e/api.ts` (`page.route`),
 so each state (412, upload timeout, missing media, purge) is provoked deterministically.
 
+## First-run flow on a real deployment
+
+`e2e/` answers the API in the browser, which is right for provoking a 412 or a timeout and wrong
+for proving that a first-time owner can use the product. `e2e-real/` is the other half: it starts
+the built server against a throw-away PostgreSQL database and an empty media directory
+(`apps/server/scripts/real-e2e-server.ts`; the owner is created like an operator does it, with
+`noetelia auth setup`), and then does everything through visible controls: sign in (the Library
+opens), first folder (leads into New article), edit, create a source inside Insert citation, cite
+it, upload an image and see it in the live preview before saving, callout, the unsaved-work guard,
+save, read, Recent changes (the sidebar stays; the entry opens the exact diff), the Sources library
+and where a source is cited, editing a source (the shared record) and editing one citation (only
+that use; the source's `ETag` is unchanged). The test fails on any API answer of 4xx/5xx, which is
+what exposed the broken small images and a malformed request. Run it with
+`TEST_DATABASE_URL=… pnpm --filter @noetelia/web run test:real` (Chromium; it builds first).
+
+Rules that this flow turned up and the code now keeps:
+
+- A citation with no text of its own supports the text before it; at the start of a paragraph there
+  is none and the parser reports `citation_missing_anchor` (provenance-1 §3.2). The Insert citation
+  dialog therefore asks what the citation supports unless text precedes the cursor.
+- The server makes image renditions of 320, 640, 1280 and 2560 px, never wider than the stored
+  image; a missing one is `404`. Pages ask only for the renditions the media record lists
+  (`src/lib/media.ts`) and the editor's preview uses the upload response, so an image shows before
+  the article is saved.
+- The Library sidebar is navigation only and is shared by the list and Recent changes
+  (`src/screens/LibraryFrame.tsx`), so the context does not drop and the current destination is
+  marked with `aria-current`.
+
 ## Rules that the code and tests keep
 
 - **Policy:** no inline script, style or handler; no `innerHTML`-style sink (`eslint-web-sinks.js`);

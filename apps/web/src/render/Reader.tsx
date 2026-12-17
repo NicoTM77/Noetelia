@@ -27,6 +27,7 @@ import type katexModule from 'katex';
 
 import { Icon } from '../components/ui.tsx';
 import { mediaUrl } from '../lib/api.ts';
+import { imageSources } from '../lib/media.ts';
 import { useResetOnChange } from '../lib/hooks.ts';
 import { S } from '../lib/strings.ts';
 
@@ -532,11 +533,12 @@ function ImageBlock({ node }: { node: Extract<BlockNode, { type: 'image' }> }) {
       />
     );
   }
-  const widths = descriptor.kind === 'raster' ? ([320, 640, 1280, 2560] as const) : [];
-  const srcSet = widths
-    .map((w) => `${mediaUrl(node.media_id, `w${String(w)}`)} ${String(w)}w`)
-    .join(', ');
-  const src = mediaUrl(node.media_id, widths.length > 0 ? 'w1280' : undefined);
+  // Only renditions that exist are requested: the server makes none wider than the stored image,
+  // and a missing one is a 404 (lib/media.ts).
+  const { src, srcSet } =
+    descriptor.kind === 'raster'
+      ? imageSources(descriptor)
+      : { src: mediaUrl(node.media_id), srcSet: '' };
   return (
     <figure>
       <img

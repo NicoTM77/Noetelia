@@ -407,9 +407,9 @@ describe('login page script', () => {
     expect(browser.el('signed-in-user').textContent).toBe('owner');
   });
 
-  it('signs in with a JSON POST and never puts credentials in the URL', async () => {
+  it('signs in with a JSON POST, never puts credentials in the URL and opens the Library', async () => {
     const browser = new Browser('login', {
-      replies: [{ status: 401 }, { status: 200, body: SESSION }],
+      replies: [{ status: 401 }, { status: 200, body: SESSION }, { status: 200, body: SESSION }],
     });
     await browser.settle();
     browser.el('username').value = 'owner';
@@ -425,10 +425,104 @@ describe('login page script', () => {
       password: 'violet-harbour-seventeen-lamps',
     });
     expect(browser.el('password').value).toBe('');
-    expect(browser.el('signed-in').hidden).toBe(false);
-    expect(browser.el('signed-in-user').textContent).toBe('owner');
+    // The session is read once more before leaving, so a cookie that was not kept is noticed.
+    expect(browser.fetches[2]?.url).toBe('/api/v1/auth/session');
+    expect(browser.assigned).toEqual(['/library']);
     expect(browser.fetches.every((fetched) => !fetched.url.includes('?'))).toBe(true);
     expect(browser.allText()).not.toContain('violet-harbour');
+  });
+
+  async function signInWith(search: string): Promise<Browser> {
+    const browser = new Browser('login', {
+      search,
+      replies: [{ status: 401 }, { status: 200, body: SESSION }, { status: 200, body: SESSION }],
+    });
+    await browser.settle();
+    browser.el('username').value = 'owner';
+    browser.el('password').value = 'violet-harbour-seventeen-lamps';
+    browser.el('login-form').dispatch('submit');
+    await browser.settle();
+    return browser;
+  }
+
+  it.each([
+    ['/articles/0198a2b4-0000-7000-8000-000000000001/edit'],
+    ['/library?folder=abc&tag=x'],
+    ['/changes'],
+    ['/sources/0198a2b4-0000-7000-8000-000000000002#cited'],
+  ])('returns to the intended in-app destination %s after signing in', async (next) => {
+    const browser = await signInWith(`?next=${encodeURIComponent(next)}`);
+    expect(browser.assigned).toEqual([next]);
+  });
+
+  it.each([
+    ['an absolute URL', 'https://evil.example/library'],
+    ['a protocol-relative URL', '//evil.example/library'],
+    ['a backslash path', '/\\evil.example'],
+    ['a script URL', 'javascript:alert(1)'],
+    ['a path outside the application', '/api/v1/auth/logout'],
+    ['the sign-in page itself', '/login?next=/library'],
+    ['a link page', '/auth/link'],
+    ['a dot segment', '/library/../api/v1/sessions'],
+    ['an encoded dot segment', '/library/%2e%2e/api/v1/auth/session'],
+    ['an upper-case encoded dot segment', '/library/%2E%2E/api/v1/auth/session'],
+    ['a double-encoded dot segment', '/library/%252e%252e/api/v1/auth/session'],
+    ['a half-encoded dot segment', '/library/.%2e/api/v1/auth/session'],
+    ['an encoded single-dot segment', '/library/%2e/api'],
+    ['an encoded separator', '/library%2f..%2fapi/v1/auth/session'],
+    ['an encoded backslash', '/library/%5c..%5capi'],
+    ['a control character', '/library\n/x'],
+    ['no leading slash', 'library'],
+    ['a look-alike prefix', '/libraryx'],
+  ])('ignores %s as a destination and opens the Library', async (_label, next) => {
+    const browser = await signInWith(`?next=${encodeURIComponent(next)}`);
+    expect(browser.assigned).toEqual(['/library']);
+  });
+
+  it('ignores a destination whose encoding is malformed', async () => {
+    const browser = await signInWith('?next=%E0%A4%A');
+    expect(browser.assigned).toEqual(['/library']);
+  });
+
+  it('does not enter the application when the browser did not keep the session cookie', async () => {
+    const browser = new Browser('login', {
+      replies: [{ status: 401 }, { status: 200, body: SESSION }, { status: 401 }],
+    });
+    await browser.settle();
+    browser.el('username').value = 'owner';
+    browser.el('password').value = 'violet-harbour-seventeen-lamps';
+    browser.el('login-form').dispatch('submit');
+    await browser.settle();
+    expect(browser.assigned).toEqual([]);
+    expect(browser.el('login-form').hidden).toBe(false);
+    expect(browser.el('error').hidden).toBe(false);
+    expect(browser.el('error').textContent).toContain('did not keep the sign-in cookie');
+    expect(browser.el('error').textContent).toContain('Secure');
+  });
+
+  it('follows an explicit destination at once when a session already exists', async () => {
+    const browser = new Browser('login', {
+      search: `?next=${encodeURIComponent('/changes')}`,
+      replies: [{ status: 200, body: SESSION }],
+    });
+    await browser.settle();
+    expect(browser.assigned).toEqual(['/changes']);
+  });
+
+  it('offers the way on and the way out to a signed-in visitor without a destination', async () => {
+    const browser = new Browser('login', { replies: [{ status: 200, body: SESSION }] });
+    await browser.settle();
+    expect(browser.assigned).toEqual([]);
+    expect(browser.focused).toBe('continue');
+    browser.el('continue').dispatch('click');
+    expect(browser.assigned).toEqual(['/library']);
+  });
+
+  it('a sign-in from the tab next to unsaved work does not open the application again', async () => {
+    const browser = await signInWith('?reauth=1&next=%2Farticles%2Fx%2Fedit');
+    expect(browser.assigned).toEqual([]);
+    expect(browser.el('signed-in').hidden).toBe(false);
+    expect(browser.el('signed-in-reauth').hidden).toBe(false);
   });
 
   it('answers every credential failure with the same message and clears the password', async () => {

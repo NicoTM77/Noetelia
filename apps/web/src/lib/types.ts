@@ -123,12 +123,22 @@ export interface SourceSummary {
   type: string;
 }
 
+export interface MediaRendition {
+  rendition: 'original' | 'w320' | 'w640' | 'w1280' | 'w2560';
+  width: number;
+  height: number;
+  media_type: string;
+}
+
 export interface MediaDescriptor {
   id: Id;
   media_type: string;
   kind: 'raster' | 'vector' | 'video' | 'audio' | 'document';
   width?: number;
   height?: number;
+  byte_size?: number;
+  /** The renditions that exist (raster images and the PNG of an SVG): a missing one is `404`. */
+  renditions?: MediaRendition[];
 }
 
 export interface DocumentHeading {
@@ -272,4 +282,50 @@ export interface MediaUploaded {
   kind: string;
   width?: number;
   height?: number;
+}
+
+export type SourceType =
+  'web_page' | 'online_video' | 'scientific_paper' | 'book' | 'technical_documentation';
+
+/** `source.get` (a `SourceSummary` plus the stored CSL-JSON and the usage counts). */
+export interface Source extends SourceSummary {
+  revision: string;
+  language: string | null;
+  tags: TagRef[];
+  created_at: string;
+  updated_at: string;
+  csl: Record<string, unknown>;
+  notes: string | null;
+  private_copy_media_id: Id | null;
+  /** Distinct citations in the current bodies of live sections. */
+  citation_count: number;
+  /** Distinct claims those citations are attached to. */
+  claim_count: number;
+}
+
+export interface CitationSourceRef {
+  source_id: Id;
+  locator: Record<string, unknown> | null;
+}
+
+export interface Citation {
+  id: Id;
+  kind: 'quote' | 'paraphrase' | 'synthesis';
+  stance: string;
+  passage: string | null;
+  note: string | null;
+  sources: CitationSourceRef[];
+}
+
+/** `claim.get` / `claim.list` item: a claim with the citations attached to it. */
+export interface Claim {
+  id: Id;
+  revision: string;
+  article_id: Id;
+  section_id: Id;
+  text: string;
+  citations: Citation[];
+  disputed: boolean;
+  created_at: string;
+  updated_at: string;
 }

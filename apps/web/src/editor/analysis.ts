@@ -13,6 +13,7 @@ import {
 } from '@noetelia/content';
 
 import type { ProblemItem } from '../lib/api.ts';
+import { S } from '../lib/strings.ts';
 
 export interface EditorProblem {
   /** Offsets in UTF-16 code units of the editor document. */
@@ -109,7 +110,15 @@ export function analyze(source: string): Analysis {
       if (parsed.ok) tldrBlocks = parsed.ast.children;
       else {
         truncated ||= parsed.errors_truncated;
-        problems.push(...parsed.errors.map((e) => clientProblem(source, e, sectionText(tldr))));
+        problems.push(
+          ...parsed.errors.map((e) => {
+            const problem = clientProblem(source, e, sectionText(tldr));
+            // The generic text ("not allowed here") does not say where it is allowed.
+            return e.code === 'directive_context'
+              ? { ...problem, message: S.editor.introProblem }
+              : problem;
+          }),
+        );
       }
     }
     const previewSections: PreviewSection[] = [];
