@@ -105,5 +105,31 @@ describe('UsageList', () => {
     });
     expect(foot()).not.toContain('This is the complete list');
     expect(screen.getByRole('link', { name: /Section 1/u })).toBeTruthy();
+    expect(screen.getByTestId('usage-retry')).toBeTruthy();
+  });
+
+  it('a later page that failed without being marked retryable can still be asked for again', async () => {
+    let failing = true;
+    mockFetch({
+      'GET /api/v1/auth/session': () => json(SESSION),
+      [`GET ${PATH}`]: ({ url }) =>
+        url.includes('cursor=next')
+          ? failing
+            ? problem(409, 'conflict', { retryable: false })
+            : json({ items: [row('2', '2')], next_cursor: null })
+          : json({ items: [row('1', '1')], next_cursor: 'next' }),
+    });
+    renderApp(<UsageList source={SOURCE} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByTestId('usage-more'));
+    const retry = await screen.findByTestId('usage-retry');
+    expect(foot()).toBe(S.sources.usageMoreFailed);
+    failing = false;
+    await user.click(retry);
+    await waitFor(() => {
+      expect(foot()).toBe(S.sources.usageComplete(2, 2, 2));
+    });
+    expect(screen.queryByTestId('usage-retry')).toBeNull();
+    expect(screen.getByRole('link', { name: /Section 2/u })).toBeTruthy();
   });
 });

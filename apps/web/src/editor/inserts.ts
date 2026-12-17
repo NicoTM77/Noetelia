@@ -43,6 +43,11 @@ export interface CalloutInsert extends Located {
   readonly text: string;
   /** The title of the `details` block around the callout (the collapsible form), if any. */
   readonly collapsibleTitle: string | null;
+  /**
+   * The callout's own title (`:::callout[Title]{…}`, noetelia-markdown-1 §5), exactly as written
+   * (escapes kept), or null. The Insert dialog has no field for it, so editing carries it through.
+   */
+  readonly label: string | null;
   /** Colons of the callout fence; the `details` fence around it is one more. */
   readonly fence: number;
 }
@@ -211,6 +216,7 @@ function calloutInserts(lines: readonly Line[]): CalloutInsert[] {
         .map((l) => l.text)
         .join('\n'),
       collapsibleTitle: wrapper === undefined ? null : unescapeLabel(wrapper.label ?? ''),
+      label: callout.label,
       fence: callout.colons,
     });
   }
@@ -387,10 +393,12 @@ export function calloutBlock(
   collapsible: { title: string } | null,
   fence = 3,
   placeholder = '',
+  label: string | null = null,
 ): string {
   const body = text.trim() === '' ? placeholder : text.trim();
   const inner = ':'.repeat(fence);
-  const core = `${inner}callout{kind=${kind}}\n${body}\n${inner}`;
+  const own = label === null ? '' : `[${label}]`;
+  const core = `${inner}callout${own}{kind=${kind}}\n${body}\n${inner}`;
   if (collapsible === null) return core;
   const outer = ':'.repeat(fence + 1);
   const title = collapsible.title

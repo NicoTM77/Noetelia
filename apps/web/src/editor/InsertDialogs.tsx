@@ -52,6 +52,8 @@ export interface CalloutValues {
   readonly kind: CalloutKind;
   readonly text: string;
   readonly collapsibleTitle: string | null;
+  /** The callout's own title as written, carried through unchanged (this dialog has no field). */
+  readonly label?: string | null | undefined;
   /** Colons of the callout fence, kept so a body with its own directives stays valid. */
   readonly fence: number;
 }
@@ -96,6 +98,7 @@ export function CalloutDialog({
           collapsible ? { title } : null,
           existing.fence,
           S.callout.textPlaceholder,
+          existing.label ?? null,
         );
 
   const submit = (): void => {

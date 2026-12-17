@@ -175,6 +175,37 @@ describe('rewriting', () => {
     );
   });
 
+  it('keeps the title of a callout when it is edited, plain and collapsible', () => {
+    const plain = `# T\n\n:::callout[Titled \\[warning\\]]{kind=warning}\nMind the gap.\n:::\n`;
+    const wrapped = `# T\n\n::::details[Outer]\n:::callout[Inner title]{kind=tip}\nWater.\n:::\n::::\n`;
+    for (const [before, title] of [
+      [plain, 'Titled \\[warning\\]'],
+      [wrapped, 'Inner title'],
+    ] as const) {
+      const callout = findInserts(before).find((i) => i.type === 'callout');
+      expect(callout?.type).toBe('callout');
+      if (callout?.type !== 'callout') return;
+      expect(callout.label).toBe(title);
+      // Save changes without changing anything: the block is exactly what it was
+      const block = calloutBlock(
+        callout.kind,
+        callout.text,
+        callout.collapsibleTitle === null ? null : { title: callout.collapsibleTitle },
+        callout.fence,
+        '',
+        callout.label,
+      );
+      expect(block).toBe(before.slice(callout.from, callout.to));
+      const after = before.slice(0, callout.from) + block + before.slice(callout.to);
+      expect(analyze(after).problems).toEqual([]);
+    }
+  });
+
+  it('a callout without a title is read with no label', () => {
+    const callout = findInserts(SOURCE_TEXT).find((i) => i.type === 'callout');
+    expect(callout?.type === 'callout' && callout.label).toBeNull();
+  });
+
   it('changes only the alternative text of an image and keeps its other attributes', () => {
     const text = `# T\n\n::image{media=${MEDIA} alt="Old" attribution="Jane Doe" licence=CC-BY-4.0}\n`;
     const image = findInserts(text).find((i): i is MediaInsert => i.type === 'media');

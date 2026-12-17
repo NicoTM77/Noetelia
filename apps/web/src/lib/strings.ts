@@ -201,6 +201,7 @@ export const S = {
       `${plural(citations, 'citation', 'citations')} in ${plural(sections, 'section', 'sections')} of ${plural(articles, 'article', 'articles')}. This is the complete list.`,
     usageMore: 'Show more places',
     usageMoreLoading: 'Loading more places…',
+    usageMoreRetry: 'Try loading more places again',
     usageMoreFailed: 'Couldn’t load the next places. The list above is not complete.',
     usageWhat: 'where this source is cited',
     usageOpenSection: (section: string, article: string) =>
@@ -464,7 +465,9 @@ export const S = {
     quotedTextHint:
       'The words you marked in the article. They are saved as the verbatim passage and shown between quotation marks.',
     quotedTextEditHint:
-      'These are the words of the article that this citation marks. They are the verbatim passage. To change the wording, edit the text in the article.',
+      'These are the words of the article that this citation marks. They are saved as the verbatim passage, and follow the article text whenever you save here. To change the wording, edit the text in the article.',
+    quotedTextChanged: (old: string) =>
+      `The passage saved so far was “${old}”. Saving replaces it with the words above.`,
     quotedTextRequired: 'Mark the quoted words in the article first, or type them here.',
     quotedTextWord: 'This is saved as the verbatim passage:',
     noteLabel: 'Note',

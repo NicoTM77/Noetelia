@@ -1217,6 +1217,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
                 kind: reopened.kind,
                 text: reopened.text,
                 collapsibleTitle: reopened.collapsibleTitle,
+                label: reopened.label,
                 fence: reopened.fence,
               }
             : undefined

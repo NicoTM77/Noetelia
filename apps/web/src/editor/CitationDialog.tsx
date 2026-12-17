@@ -309,8 +309,13 @@ function CitationFields({
       {fields.kind === 'quote' && !multiSource && markedText !== null && (
         <div className="quoted-text" data-testid="quoted-text">
           <p className="quoted-text__label">{S.citation.quotedTextWord}</p>
-          <blockquote>{fields.passage.trim() === '' ? markedText : fields.passage}</blockquote>
+          <blockquote>{markedText}</blockquote>
           <p className="hint">{S.citation.quotedTextEditHint}</p>
+          {fields.passage.trim() !== '' && fields.passage.trim() !== markedText && (
+            <p className="hint" data-testid="quoted-text-stale">
+              {S.citation.quotedTextChanged(fields.passage.trim())}
+            </p>
+          )}
         </div>
       )}
       {fields.kind === 'quote' && !multiSource && markedText === null && typePassage && (
@@ -465,9 +470,10 @@ export function CitationDialog({
       next.supported = quoting ? S.citation.quotedTextRequired : S.citation.supportedRequired;
     }
     // A quote's verbatim passage is the marked text of the article: it is never asked for again.
-    // A passage that was saved with the citation is kept as it is; one without marked text (a
-    // citation that supports the text before it) is still typed.
-    const quotedPassage = !quoting ? '' : passage !== '' ? passage : (marked ?? '');
+    // A citation with marked words keeps its passage in step with them, so editing the words of the
+    // article never leaves an older wording behind as the "verbatim" one. A citation without
+    // marked text (it supports the text before it) keeps the passage that is typed.
+    const quotedPassage = !quoting ? '' : (marked ?? passage);
     if (quoting && quotedPassage === '' && next.supported === undefined) {
       next.passage = S.citation.passageRequired;
     }

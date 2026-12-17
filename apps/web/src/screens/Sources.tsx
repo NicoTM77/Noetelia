@@ -382,13 +382,7 @@ export function UsageList({ source }: { source: Source }) {
           ))}
         </ul>
       )}
-      {failedNext && (
-        <ErrorBanner
-          error={usage.error}
-          what={S.sources.usageWhat}
-          onRetry={() => void usage.fetchNextPage()}
-        />
-      )}
+      {failedNext && <ErrorBanner error={usage.error} what={S.sources.usageWhat} />}
       {rows.length > 0 && (
         <div className="usage__foot" data-testid="usage-foot">
           <p className="meta" role="status">
@@ -398,15 +392,21 @@ export function UsageList({ source }: { source: Source }) {
                 ? S.sources.usageMoreFailed
                 : S.sources.usageProgress(rows.length)}
           </p>
-          {usage.hasNextPage && !failedNext && (
+          {/* After a failure the same button asks for that page again, whatever the error was: a
+              failure that is not marked retryable must still not leave the list stuck half-way. */}
+          {usage.hasNextPage && (
             <button
               className="btn btn--sm"
               type="button"
-              data-testid="usage-more"
+              data-testid={failedNext ? 'usage-retry' : 'usage-more'}
               disabled={usage.isFetchingNextPage}
               onClick={() => void usage.fetchNextPage()}
             >
-              {usage.isFetchingNextPage ? S.sources.usageMoreLoading : S.sources.usageMore}
+              {usage.isFetchingNextPage
+                ? S.sources.usageMoreLoading
+                : failedNext
+                  ? S.sources.usageMoreRetry
+                  : S.sources.usageMore}
             </button>
           )}
         </div>

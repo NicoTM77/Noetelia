@@ -1060,10 +1060,20 @@ mark {
 .reader h4,
 .reader h5,
 .reader h6 {
-  font-size: calc(var(--nt-text-base) * 1.0625);
+  font-size: calc(var(--nt-text-base) * 1.125);
   font-weight: 650;
   line-height: var(--nt-leading-tight);
   margin: 0;
+}
+
+/* `###` is an h4 (the page title is the h1): each level below keeps stepping down, so no two of
+   the first five levels of a section share a size. */
+.reader h5 {
+  font-size: calc(var(--nt-text-base) * 1.0625);
+}
+
+.reader h6 {
+  font-size: var(--nt-text-base);
 }
 
 /* The rule under a heading belongs to the whole heading row (title and its action), so it runs
