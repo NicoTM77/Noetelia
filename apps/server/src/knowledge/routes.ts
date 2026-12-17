@@ -17,6 +17,7 @@ import {
   listSources,
   type SourceSort,
 } from './read-provenance.ts';
+import { listSourceUsages } from './read-usages.ts';
 import { registerRevisionRoutes } from './routes-revisions.ts';
 import { registerSearchRoutes } from './routes-search.ts';
 import { registerTrashRoutes } from './routes-trash.ts';
@@ -34,7 +35,7 @@ import {
  * REST routes of articles, sections, claims and sources under `/api/v1`
  * (docs/API_SPECIFICATION.md §14.2). Operation keys: `article.list`, `article.get`,
  * `article.create`, `section.list`, `section.get`, `section.create`, `claim.list`,
- * `claim.get`, `source.list`, `source.get`, `source.create` (`spec/openapi/scope-matrix.json`). Handlers only translate: request validation,
+ * `claim.get`, `source.list`, `source.get`, `source.usages`, `source.create` (`spec/openapi/scope-matrix.json`). Handlers only translate: request validation,
  * the use case in `service.ts` and the response headers. Every operation is guarded by
  * `knowledgeGuard` (authentication, CSRF, principal type, scopes) before its body is read.
  */
@@ -404,6 +405,36 @@ export function registerKnowledgeRoutes(app: App, deps: KnowledgeRouteDeps): voi
         return reply.code(304).send();
       }
       return reply.send(source);
+    },
+  );
+
+  // source.usages — where a source is cited: one row per live citing section (gap G-5).
+  app.get<{ Params: { source_id: string } }>(
+    `${API}/sources/:source_id/usages`,
+    { onRequest: guard('source.usages') },
+    async (request, reply) => {
+      const issues = new Issues();
+      const query = parseQueryInto(
+        request.url,
+        {
+          limit: { kind: 'integer', min: 1, max: 200 },
+          cursor: { kind: 'string', maxLength: 1024, pattern: /^[A-Za-z0-9_-]+$/u },
+        },
+        issues,
+      );
+      unsupportedKey(request, issues);
+      issues.throwIfAny();
+      const id = parseUuidParam(request.params.source_id, 'source_id');
+      const page = await listSourceUsages(deps.db, {
+        sourceId: id,
+        limit: query.limit ?? DEFAULT_PAGE_SIZE,
+        cursor: query.cursor,
+        key: deps.cursorKey,
+        principalId: caller(request).principalId,
+      });
+      if (page === undefined) throw new ApiError('not_found');
+      noCache(reply);
+      return reply.send(page);
     },
   );
 
