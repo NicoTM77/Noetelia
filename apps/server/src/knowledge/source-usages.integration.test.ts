@@ -340,6 +340,81 @@ describe('pagination is complete and has no article cutoff', () => {
     expect(rest.next).toBeNull();
   });
 
+  describe('every issued cursor conforms to the Cursor schema, for the longest titles and the deepest nesting', () => {
+    /** Titles of 200 code points (the maximum) of characters that are 2, 3 and 4 bytes in UTF-8 and of JSON-escaped ones. */
+    const longTitles: [string, string][] = [
+      ['2-byte characters', 'ä'.repeat(200)],
+      ['3-byte characters', '漢'.repeat(200)],
+      ['4-byte characters', '😀'.repeat(200)],
+      ['quotes and backslashes', '"\\'.repeat(100)],
+    ];
+
+    it.each(longTitles)(
+      'walks every page at limit=1 for a 200-code-point title of %s with six levels of sections',
+      async (_kind, title) => {
+        expect(Array.from(title)).toHaveLength(200);
+        const source = (await makeSource(s)).id;
+        const document = (heading: string): string =>
+          Array.from(
+            { length: 6 },
+            (_, level) => `${'#'.repeat(level + 1)} ${heading}${String(level)}\n\n${prose(source)}`,
+          ).join('\n\n');
+        // two articles with the same long title: the article ID is the tiebreaker after the key
+        const first = await article(title, document('L'));
+        const second = await article(title, document('M'));
+        const expected = [first, second]
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+          .flatMap((made) => made.sections.map((x) => x.id));
+        expect(expected).toHaveLength(12);
+
+        const rows: Usage[] = [];
+        let cursor: string | null = null;
+        let pages = 0;
+        const pageAfter = (
+          after: string | null,
+        ): Promise<{ items: Usage[]; next: string | null }> =>
+          usages(source, `?limit=1${after === null ? '' : `&cursor=${after}`}`);
+        do {
+          const page = await pageAfter(cursor);
+          expect(page.items).toHaveLength(1);
+          rows.push(...page.items);
+          if (page.next !== null) {
+            expect(page.next).toMatch(/^[A-Za-z0-9_-]{1,1024}$/);
+            expect(page.next.length).toBeLessThanOrEqual(1024);
+          }
+          cursor = page.next;
+          pages += 1;
+          expect(pages).toBeLessThan(50);
+        } while (cursor !== null);
+
+        expect(rows.map((row) => row.section_id)).toEqual(expected);
+        expect(rows.every((row) => row.article_title === title)).toBe(true);
+        expect(new Set(rows.map((row) => row.section_id)).size).toBe(12);
+        expect(sum(rows)).toBe(await citationCountOf(source));
+      },
+    );
+
+    it('orders titles that share their first 32 characters by article ID and still pages completely', async () => {
+      const source = (await makeSource(s)).id;
+      const prefix = 'a shared prefix of thirty-two ch';
+      expect(Array.from(prefix)).toHaveLength(32);
+      const early = await article(`${prefix} - Z`, `# S\n\n${prose(source)}`);
+      const late = await article(`${prefix} - A`, `# S\n\n${prose(source)}`);
+      const other = await article('Zzz after', `# S\n\n${prose(source)}`);
+      const expected = [early, late]
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .map((made) => made.sections[0]?.id ?? '');
+      expected.push(other.sections[0]?.id ?? '');
+      for (const limit of [1, 2, 3]) {
+        const walked = await walk(source, limit);
+        expect(
+          walked.items.map((row) => row.section_id),
+          `limit ${String(limit)}`,
+        ).toEqual(expected);
+      }
+    });
+  });
+
   it('refuses a cursor of another source, a tampered cursor, another principal and bad limits', async () => {
     const source = (await makeSource(s)).id;
     const other = (await makeSource(s)).id;

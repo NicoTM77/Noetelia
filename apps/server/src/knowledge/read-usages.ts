@@ -17,6 +17,16 @@ import { decodeCursor, encodeCursor, type CursorBinding } from '../http/paginati
 
 type Db = Kysely<DatabaseSchema>;
 
+/**
+ * The article title takes part in the order and the cursor only as its first 32 characters
+ * (lower-cased; articles whose titles share this prefix fall to the article ID). Titles are up to
+ * 200 characters of any Unicode, so a cursor carrying the whole title plus a section path of up to
+ * six levels could pass the 1024-character `Cursor` limit and make the next page unreadable. With
+ * the key bounded, the largest possible position stays well below the limit even for the deepest
+ * path and a title of four-byte or JSON-escaped characters (asserted by the full-walk tests).
+ */
+const TITLE_KEY_LENGTH = 32;
+
 export interface SourceUsageOptions {
   sourceId: string;
   limit: number;
@@ -42,10 +52,11 @@ export interface SourceUsagePage {
  * The usages of one live source, or `undefined` when the source is missing or trashed (the caller
  * answers the one `404`, so a trashed source is no existence oracle for its former citations).
  *
- * Order: article title (case-insensitive), article ID, then section order inside the article
- * (depth-first, siblings by position and ID; a path key computed per request, as in `claim.list`),
- * so the keyset stays exact while sections are moved between pages. The page holds at most
- * `limit` rows; `next_cursor` is set exactly when a further row existed at build time.
+ * Order: the first 32 characters of the article title (case-insensitive), article ID, then
+ * section order inside the article (depth-first, siblings by position and ID; a path key computed
+ * per request, as in `claim.list`), so the keyset stays exact while sections are moved between
+ * pages. The page holds at most `limit` rows; `next_cursor` is set exactly when a further row
+ * existed at build time.
  */
 export async function listSourceUsages(
   db: Db,
@@ -78,7 +89,7 @@ export async function listSourceUsages(
     ) {
       throw new Error('cursor position of the wrong shape');
     }
-    keyset = sql`and (lower(a.title), tree.article_id, tree.path collate "C", tree.id)
+    keyset = sql`and (left(lower(a.title), ${TITLE_KEY_LENGTH}), tree.article_id, tree.path collate "C", tree.id)
       > (${titleKey}, ${articleId}::uuid, ${path} collate "C", ${sectionId}::uuid)`;
   }
 
@@ -105,7 +116,8 @@ export async function listSourceUsages(
         from section c join tree on c.parent_section_id = tree.id
        where c.trashed_at is null
     )
-    select tree.article_id, a.title as article_title, lower(a.title) as title_key,
+    select tree.article_id, a.title as article_title,
+           left(lower(a.title), ${TITLE_KEY_LENGTH}) as title_key,
            tree.id as section_id, s.title as section_title, tree.path,
            count(distinct ci.id)::text as citation_count
       from tree
@@ -115,7 +127,7 @@ export async function listSourceUsages(
       join citation_source cs on cs.citation_id = ci.id
      where cs.source_id = ${options.sourceId}::uuid ${keyset}
      group by tree.article_id, a.title, tree.id, s.title, tree.path
-     order by lower(a.title), tree.article_id, tree.path collate "C", tree.id
+     order by left(lower(a.title), ${TITLE_KEY_LENGTH}), tree.article_id, tree.path collate "C", tree.id
      limit ${options.limit + 1}`.execute(db);
 
   const rows = result.rows;

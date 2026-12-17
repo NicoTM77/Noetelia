@@ -2174,8 +2174,9 @@ paths:
         section IDs and titles and the number of distinct citations of the source in that section
         (UN-EDIT-09, FR-SRC-008; gap G-5). Citations in ordinary prose and citations attached to a
         claim are counted alike; a citation naming several sources counts once for each of them.
-        Default order: article title case-insensitive, article `id`, section order inside the
-        article (depth-first, siblings by position, then `id`). Only current content counts: drafts
+        Default order: the first 32 characters of the article title case-insensitive (articles
+        sharing them follow in `id` order), article `id`, section order inside the article
+        (depth-first, siblings by position, then `id`). Only current content counts: drafts
         and historical revisions have no rows, and a trashed section, a section of a trashed article
         and a trashed or purged source are the same `404` or absent row as a missing one, so no row,
         count or cursor reveals them. The sum of `citation_count` over all pages equals the
