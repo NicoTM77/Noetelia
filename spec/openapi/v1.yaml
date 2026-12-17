@@ -2164,6 +2164,60 @@ paths:
       x-noetelia-deviations:
         "200": Answers with the `TrashItem`; with `dry_run=true` it answers with a `DryRunResult` and
           changes nothing.
+  /sources/{source_id}/usages:
+    get:
+      operationId: source.usages
+      tags:
+        - sources
+      summary: List where a source is cited (cursor-paginated).
+      description: "One row per live section whose current saved body cites the source: article and
+        section IDs and titles and the number of distinct citations of the source in that section
+        (UN-EDIT-09, FR-SRC-008; gap G-5). Citations in ordinary prose and citations attached to a
+        claim are counted alike; a citation naming several sources counts once for each of them.
+        Default order: the first 32 characters of the article title case-insensitive (articles
+        sharing them follow in `id` order), article `id`, section order inside the article
+        (depth-first, siblings by position, then `id`). Only current content counts: drafts
+        and historical revisions have no rows, and a trashed section, a section of a trashed article
+        and a trashed or purged source are the same `404` or absent row as a missing one, so no row,
+        count or cursor reveals them. The sum of `citation_count` over all pages equals the
+        `citation_count` of `source.get`. The operation has no total."
+      parameters:
+        - $ref: "#/components/parameters/SourceId"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      security:
+        - bearer: []
+        - sessionCookie: []
+      responses:
+        "200":
+          description: A page of usages.
+          headers:
+            Cache-Control:
+              $ref: "#/components/headers/CachePrivateNoCache"
+            X-Request-Id:
+              $ref: "#/components/headers/XRequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceUsagePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+      x-noetelia-scopes:
+        - knowledge:read
+      x-noetelia-principals:
+        - session
+        - device
+        - agent
+      x-noetelia-precondition: none
+      x-noetelia-idempotency: none
   /relationships:
     get:
       operationId: relationship.list
@@ -5580,6 +5634,43 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/SourceSummary"
+    SourceUsage:
+      type: object
+      description: One live section whose current saved body cites the source (gap G-5). The IDs
+        address the location; the UI links the row to the section with them.
+      required:
+        - article_id
+        - article_title
+        - section_id
+        - section_title
+        - citation_count
+      properties:
+        article_id:
+          $ref: "#/components/schemas/Id"
+        article_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        section_id:
+          $ref: "#/components/schemas/Id"
+        section_title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        citation_count:
+          description: Distinct citations in this section that name the source, ordinary prose and
+            claim-attached alike.
+          type: integer
+          minimum: 1
+    SourceUsagePage:
+      allOf:
+        - $ref: ../schemas/rest/page.schema.json#/$defs/Page
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/SourceUsage"
     RelationshipPage:
       allOf:
         - $ref: ../schemas/rest/page.schema.json#/$defs/Page

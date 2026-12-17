@@ -4,6 +4,12 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- `source.usages` (card t_674fbbcb, gap G-5 of `API_SPECIFICATION.md` §14.4, owner-approved):
+  new operation `GET /sources/{source_id}/usages` (52 operations), paginated and read-only, one
+  `SourceUsage` row (`article_id`, `article_title`, `section_id`, `section_title`,
+  `citation_count`) per live section whose current saved body cites the source, with the scope
+  matrix entry `source.usages` (`knowledge:read`; session, device, agent). A compatible addition;
+  no existing member changes.
 - v0.2.0 knowledge REST contract (spec card v0.2-14, issue #45), DRAFT pending UX sign-off, the
   independent review and the owner's code-owner approval: new `openapi/v1.yaml` (OpenAPI 3.1.2, 51
   operations of v0.1.0 and v0.2.0 bound to `scope-matrix.json`: routes, request and response

@@ -493,6 +493,28 @@
       ]
     },
     {
+      "key": "source.usages",
+      "group": "knowledge",
+      "milestone": "v0.2.0",
+      "summary": "List where a source is cited (cursor-paginated).",
+      "authentication": "required",
+      "scopes": [
+        "knowledge:read"
+      ],
+      "principals": [
+        "session",
+        "device",
+        "agent"
+      ],
+      "precondition": "none",
+      "idempotency": "none",
+      "refs": [
+        "D-038",
+        "FR-API-001",
+        "FR-SRC-008"
+      ]
+    },
+    {
       "key": "source.create",
       "group": "knowledge",
       "milestone": "v0.2.0",

@@ -99,6 +99,8 @@ export const OPERATIONS = {
   'claim.get': READ_ANY,
   'source.list': READ_ANY,
   'source.get': READ_ANY,
+  // Where a source is cited (gap G-5): a read of the same data as the counts of `source.get`.
+  'source.usages': READ_ANY,
   'source.create': {
     scopes: ['knowledge:write', 'knowledge:read'],
     principals: ['session', 'agent'],
