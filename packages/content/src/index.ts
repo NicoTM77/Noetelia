@@ -39,16 +39,20 @@ export {
   TLDR_MAX_LENGTH,
   checkSectionIds,
   composeDocument,
+  normalizeDocumentLayout,
+  normalizeSectionLayout,
   parseDocument,
 } from './document.ts';
 export type {
   ComposableDocument,
   DocumentError,
+  DocumentLayout,
   DocumentErrorCode,
   DocumentParseResult,
   DocumentSection,
   DocumentText,
   ParsedDocument,
+  SectionLayout,
 } from './document.ts';
 export {
   CLAIM_TEXT_MAX,

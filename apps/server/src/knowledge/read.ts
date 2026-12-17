@@ -77,6 +77,8 @@ interface SectionRow {
   summary_ast: object | null;
   body_source: string;
   body_ast: object;
+  /** The author's formatting of the section (`0010_document_layout`), `null` when canonical. */
+  layout: object | null;
   language: Language | null;
   revision: string;
   created_at: Date;
@@ -93,6 +95,7 @@ const SECTION_COLUMNS = [
   'summary_ast',
   'body_source',
   'body_ast',
+  'layout',
   'language',
   'revision',
   'created_at',
@@ -219,6 +222,7 @@ interface ArticleRow {
   home_folder_id: string;
   tldr_source: string | null;
   tldr_ast: object | null;
+  layout?: object | null;
   revision: string;
   created_at: Date;
   updated_at: Date;
@@ -563,6 +567,7 @@ export async function getArticle(db: Db, id: string, options: ArticleReadOptions
       'home_folder_id',
       'tldr_source',
       'tldr_ast',
+      'layout',
       'revision',
       'created_at',
       'updated_at',
@@ -600,12 +605,15 @@ export async function getArticle(db: Db, id: string, options: ArticleReadOptions
 
   let document: object | undefined;
   if (options.document) {
+    // The author's own formatting is kept (`layout`); without it the document is canonical.
     const source = composeDocument({
       tldr: row.tldr_source,
+      layout: row.layout ?? null,
       sections: ordered.map((entry) => ({
         level: entry.depth,
         title: entry.row.title,
         body: entry.row.body_source,
+        layout: entry.row.layout,
       })),
     });
     const parsed = parseDocument(source);

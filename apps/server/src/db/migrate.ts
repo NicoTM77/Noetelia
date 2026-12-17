@@ -12,6 +12,7 @@ import * as mediaDescriptor from './migrations/0006_media_descriptor.ts';
 import * as organization from './migrations/0007_organization.ts';
 import * as trash from './migrations/0008_trash.ts';
 import * as search from './migrations/0009_search.ts';
+import * as documentLayout from './migrations/0010_document_layout.ts';
 
 /**
  * The versioned, forward-only migration list (docs/DATA_MODEL.md §11). Names are `NNNN_slug`; they
@@ -28,6 +29,7 @@ export const migrations: Readonly<Record<string, Migration>> = {
   '0007_organization': organization,
   '0008_trash': trash,
   '0009_search': search,
+  '0010_document_layout': documentLayout,
 };
 
 export const migrationProvider: MigrationProvider = {

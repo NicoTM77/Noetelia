@@ -141,15 +141,14 @@ describe('article.create', () => {
     expect(body['sections']).toEqual([]);
     expect(body['tldr']).toBeNull();
     expect(body['coverage']).toMatchObject({ state: 'no_eligible_content', eligible: 0 });
-    expect(body['latest_revision']).toMatchObject({
-      entity_type: 'article',
-      number: 1,
-      change_class: 'editorial',
-      reason: null,
-      restores: null,
-      principal: { type: 'session', display_name: 'Owner' },
+    // a title-only article is a shell: it has no revision until it first has text (card t_af343a84)
+    expect(body['latest_revision']).toBeNull();
+    expect(body['save']).toMatchObject({
+      revision_id: null,
+      revision_number: null,
+      warnings: [],
+      headings: [],
     });
-    expect(body['save']).toMatchObject({ revision_number: 1, warnings: [], headings: [] });
   });
 
   it('turns the headings of the first document into sections with stable IDs and a tree', async () => {
@@ -549,7 +548,7 @@ describe('authentication, CSRF, principal type and scopes of every operation', (
     }
     const ok = await harness.http('POST', '/api/v1/articles', {
       headers: bearer(agent.token),
-      body,
+      body: { ...body, document: { source: 'Written by the agent.' } },
     });
     expect(ok.status, ok.text).toBe(201);
     const created = ok.json<{ id: string }>();

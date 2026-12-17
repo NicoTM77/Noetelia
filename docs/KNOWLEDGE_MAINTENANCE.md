@@ -172,6 +172,10 @@ Raw events remain historically attributable and reference exact objective, exerc
 
 Stable section IDs survive moves/renames; article revision is the manifest of section versions (D-013). Editing a section cannot silently rewrite older article manifests, citations or study references.
 
+**Revision numbering and no-op saves (card t_af343a84; FR-REV-001/002).** Revision numbers count what was written. An article created with a title only (a shell) has no revision; its first write with text is **Revision 1** and its snapshot shows the initial text; creating an article with a document is Revision 1 directly. A whole-article save whose text *and* layout (the author's blank lines and heading formatting, a revisioned member: `API_SPECIFICATION.md` §14.3 "Whole-article document") equal the stored ones writes nothing: no revision, no new `ETag`, no audit entry. Any real change, including one that leaves the plain-text diff empty (a title, description, language, folder, cross-listing, section order or parent, or whitespace the author deliberately changed), is one new revision with the member named in `changed`. Existing history is never renumbered or rewritten.
+
+A revert restores the text and the layout of the chosen revision (§8); the history compare composes both sides from the snapshots with the same composer as the reading view, so identical content has identical source and shows no phantom change.
+
 **[Approved, D-051/D-054]** Expose recent changes filterable by principal, change class and period, with revision history/diffs and old/new comparison. This is oversight without a mandatory agent-specific approval workflow (CON-010). `get_history` supplies revision/diff/recent-change retrieval; Noetelia does not ask an AI whether a revision is safe.
 
 ## 8. Revert and restoring learning state

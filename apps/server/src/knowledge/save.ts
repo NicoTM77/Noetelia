@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 
-import { extractReferences, type DocumentNode, type SourcePin } from '@noetelia/content';
+import {
+  extractReferences,
+  type DocumentLayout,
+  type DocumentNode,
+  type SectionLayout,
+  type SourcePin,
+} from '@noetelia/content';
 import { sql, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
@@ -59,6 +65,8 @@ export interface PlannedSection {
   readonly summary: PreparedText | null;
   readonly body: PreparedText;
   readonly language: Language | null;
+  /** The author's formatting around the heading; absent or `null` is canonical. */
+  readonly layout?: SectionLayout | null;
 }
 
 export interface ArticleDraft {
@@ -71,6 +79,8 @@ export interface ArticleDraft {
   /** The tags assigned with the article (they are audit-logged, not part of a revision). */
   readonly tagCount?: number;
   readonly tldr: PreparedText | null;
+  /** The author's formatting outside the sections; absent or `null` is canonical. */
+  readonly layout?: DocumentLayout | null;
   /** Parents before children. */
   readonly sections: readonly PlannedSection[];
 }
@@ -188,7 +198,23 @@ interface SectionState {
   readonly summary: PreparedText | null;
   readonly body: PreparedText;
   readonly language: Language | null;
+  readonly layout?: SectionLayout | null;
 }
+
+/** The members of a layout in a fixed order: two layouts are equal when their keys are. */
+export function layoutKey(layout: SectionLayout | DocumentLayout | null | undefined): string {
+  if (layout === null || layout === undefined) return '';
+  const { heading, before, gap, lead, tail } = layout as Record<string, string | undefined>;
+  return JSON.stringify([heading ?? null, before ?? null, gap ?? null, lead ?? null, tail ?? null]);
+}
+
+/** A stored layout column: the object, or `null` for the canonical form. */
+export function storedLayout(value: object | null): (SectionLayout & DocumentLayout) | null {
+  return value;
+}
+
+const layoutColumn = (layout: SectionLayout | DocumentLayout | null | undefined): string | null =>
+  layout === null || layout === undefined ? null : JSON.stringify(layout);
 
 function sectionSnapshot(state: SectionState, pins: readonly SourcePin[]): object {
   return {
@@ -200,6 +226,8 @@ function sectionSnapshot(state: SectionState, pins: readonly SourcePin[]): objec
     summary: richText(state.summary),
     body: richText(state.body),
     language: state.language,
+    // The author's formatting around the heading (absent: canonical).
+    ...(state.layout === null || state.layout === undefined ? {} : { layout: state.layout }),
     // The source revision in force for every cited source (provenance-1.md §5).
     source_pins: pins,
     dialect_version: DIALECT_VERSION,
@@ -330,6 +358,7 @@ interface ArticleState {
   readonly homeFolderId: string;
   readonly crossListingFolderIds: readonly string[];
   readonly tldr: { source: string; ast: object } | null;
+  readonly layout?: DocumentLayout | null;
 }
 
 /** Writes the article revision (the manifest of the section versions) and the new token. */
@@ -367,6 +396,8 @@ async function writeArticleRevision(
         home_folder_id: state.homeFolderId,
         cross_listing_folder_ids: [...state.crossListingFolderIds],
         tldr: state.tldr,
+        // The author's formatting outside the sections (absent: canonical).
+        ...(state.layout === null || state.layout === undefined ? {} : { layout: state.layout }),
         dialect_version: DIALECT_VERSION,
         // The manifest of section versions (D-013): `revision.get` joins each section revision.
         sections: depthFirst(tree).map(({ row }) => ({
@@ -454,6 +485,7 @@ function sectionRow(section: PlannedSection, articleId: string, revisionId: stri
     body_ast: JSON.stringify(section.body.ast),
     dialect_version: DIALECT_VERSION,
     language: section.language,
+    layout: layoutColumn(section.layout),
     revision: sectionToken(revisionId),
     created_at: now,
     updated_at: now,
@@ -461,13 +493,39 @@ function sectionRow(section: PlannedSection, articleId: string, revisionId: stri
   };
 }
 
+/**
+ * The token of an article that has no revision yet: a title-only shell (`saveNewArticle`). It is
+ * derived from the article ID, so it is opaque, stable until the first revision and never equal
+ * to the token of another article; every `If-Match` of the shell compares against it like any
+ * other token.
+ */
+export function shellToken(articleId: string): string {
+  return createHash('sha256').update(`shell\n${articleId}`).digest('base64url');
+}
+
+/** What creating an article wrote: no revision for an article that has no text yet. */
+export interface NewArticleChange {
+  readonly articleId: string;
+  /** The article token after the write (the `ETag`). */
+  readonly revision: string;
+  /** `null` for a shell: it has no revision until it first has text. */
+  readonly revisionId: string | null;
+  readonly revisionNumber: number | null;
+}
+
 export interface NewArticleResult {
-  readonly article: ArticleRevisionChange;
+  readonly article: NewArticleChange;
   /** Section ID to the ID of its first revision. */
   readonly sectionRevisions: ReadonlyMap<string, string>;
 }
 
-/** Creates an article with its first sections and their first revisions (UN-LIB-07, D-019). */
+/**
+ * Creates an article with its first sections and their first revisions (UN-LIB-07, D-019). An
+ * article without text (no TL;DR and no section: a title-only shell) has no revision: the first
+ * save with text is its Revision 1, so the numbers an author sees count only what was written
+ * (FR-REV-001; the metadata of the shell is part of that first snapshot). The creation is audited
+ * all the same.
+ */
 export async function saveNewArticle(
   trx: Trx,
   ctx: WriteContext,
@@ -497,6 +555,7 @@ export async function saveNewArticle(
       home_folder_id: draft.homeFolderId,
       tldr_source: draft.tldr?.source ?? null,
       tldr_ast: draft.tldr === null ? null : JSON.stringify(draft.tldr.ast),
+      layout: layoutColumn(draft.layout),
       dialect_version: DIALECT_VERSION,
       revision: 'pending',
       created_at: ctx.now,
@@ -539,37 +598,46 @@ export async function saveNewArticle(
     );
   }
 
-  const changed = [
-    'title',
-    'language',
-    'home_folder_id',
-    ...(draft.description === '' ? [] : ['description']),
-    ...(draft.tldr === null ? [] : ['tldr']),
-    ...(draft.crossListingFolderIds.length === 0 ? [] : ['cross_listing_folder_ids']),
-    ...(draft.sections.length === 0 ? [] : ['sections']),
-  ];
-  const article = await writeArticleRevision(
-    trx,
-    ctx,
-    {
-      id: draft.id,
-      title: draft.title,
-      description: draft.description,
-      language: draft.language,
-      homeFolderId: draft.homeFolderId,
-      crossListingFolderIds: [...new Set(draft.crossListingFolderIds)],
-      tldr: richText(draft.tldr),
-    },
-    { changeClass: 'editorial', reason: null },
-    changed,
-    undefined,
-  );
+  let article: NewArticleChange;
+  if (draft.sections.length === 0 && draft.tldr === null) {
+    const token = shellToken(draft.id);
+    await trx.updateTable('article').set({ revision: token }).where('id', '=', draft.id).execute();
+    article = { articleId: draft.id, revision: token, revisionId: null, revisionNumber: null };
+  } else {
+    const changed = [
+      'title',
+      'language',
+      'home_folder_id',
+      ...(draft.description === '' ? [] : ['description']),
+      ...(draft.tldr === null ? [] : ['tldr']),
+      ...(draft.crossListingFolderIds.length === 0 ? [] : ['cross_listing_folder_ids']),
+      ...(draft.sections.length === 0 ? [] : ['sections']),
+      ...(draft.layout === null || draft.layout === undefined ? [] : ['layout']),
+    ];
+    article = await writeArticleRevision(
+      trx,
+      ctx,
+      {
+        id: draft.id,
+        title: draft.title,
+        description: draft.description,
+        language: draft.language,
+        homeFolderId: draft.homeFolderId,
+        crossListingFolderIds: [...new Set(draft.crossListingFolderIds)],
+        tldr: richText(draft.tldr),
+        layout: draft.layout ?? null,
+      },
+      { changeClass: 'editorial', reason: null },
+      changed,
+      undefined,
+    );
+  }
   await appendAudit(trx, ctx.now, {
     action: 'article.created',
     principalId: ctx.principalId,
     entityType: 'article',
     entityId: draft.id,
-    revisionId: article.revisionId,
+    ...(article.revisionId === null ? {} : { revisionId: article.revisionId }),
     metadata: {
       sections: draft.sections.length,
       ...((draft.tagCount ?? 0) > 0 ? { tags: draft.tagCount ?? 0 } : {}),
@@ -586,6 +654,7 @@ export interface LockedArticle {
   readonly home_folder_id: string;
   readonly tldr_source: string | null;
   readonly tldr_ast: object | null;
+  readonly layout: object | null;
   readonly revision: string;
 }
 
@@ -605,6 +674,7 @@ export async function lockArticles(
       'home_folder_id',
       'tldr_source',
       'tldr_ast',
+      'layout',
       'revision',
     ])
     .where('id', 'in', wanted)
@@ -633,6 +703,7 @@ async function articleStateOf(trx: Trx, article: LockedArticle): Promise<Article
       article.tldr_source === null || article.tldr_ast === null
         ? null
         : { source: article.tldr_source, ast: article.tldr_ast },
+    layout: storedLayout(article.layout),
   };
 }
 
@@ -835,6 +906,8 @@ export interface SectionChange {
   readonly summary?: PreparedText | null;
   readonly body?: PreparedText;
   readonly language?: Language | null;
+  /** The author's formatting of the section (a revert restores it); `undefined` keeps it. */
+  readonly layout?: SectionLayout | null;
   /** A move: any of the three may change; the section keeps its ID and its subtree. */
   readonly move?: {
     readonly articleId?: string;
@@ -916,7 +989,9 @@ export async function saveSectionChange(
     (change.title === undefined || change.title === locked.title) &&
     sameText(change.summary, locked.summary_source) &&
     (change.body === undefined || change.body.source === locked.body_source) &&
-    (change.language === undefined || change.language === locked.language)
+    (change.language === undefined || change.language === locked.language) &&
+    (change.layout === undefined ||
+      layoutKey(change.layout) === layoutKey(storedLayout(locked.layout)))
   ) {
     return { sectionId, revisionId: locked.revision, affected: [], unchanged: true };
   }
@@ -1042,12 +1117,16 @@ export async function saveSectionChange(
   const body = change.body ?? preparedFromRow(locked.body_source, locked.body_ast);
   const title = change.title ?? locked.title;
   const language = change.language === undefined ? locked.language : change.language;
+  const layout = change.layout === undefined ? storedLayout(locked.layout) : change.layout;
 
   const changed: string[] = [];
   if (title !== locked.title) changed.push('title');
   if (change.summary !== undefined) changed.push('summary');
   if (change.body !== undefined) changed.push('body');
   if (language !== locked.language) changed.push('language');
+  if (layoutKey(layout) !== layoutKey(storedLayout(locked.layout))) {
+    changed.push('layout');
+  }
   if (crossArticle) changed.push('article_id');
   if (parentId !== locked.parent_section_id) changed.push('parent_id');
   if (moving && position !== locked.position) changed.push('position');
@@ -1076,6 +1155,7 @@ export async function saveSectionChange(
       body_source: body.source,
       body_ast: JSON.stringify(body.ast),
       language,
+      layout: layoutColumn(layout),
       revision: sectionToken(revisionId),
       updated_at: ctx.now,
     })
@@ -1086,7 +1166,7 @@ export async function saveSectionChange(
     ctx,
     revisionId,
     sectionId,
-    { articleId: targetArticleId, parentId, position, title, summary, body, language },
+    { articleId: targetArticleId, parentId, position, title, summary, body, language, layout },
     change.meta,
     changed,
     inherited,
@@ -1141,6 +1221,7 @@ export async function saveSectionChange(
               : preparedFromRow(row.summary_source, row.summary_ast),
           body: descendantBody,
           language: row.language,
+          layout: storedLayout(row.layout),
         },
         change.meta,
         ['article_id'],
@@ -1199,6 +1280,8 @@ export interface ArticleSectionPlan {
   readonly summary?: PreparedText | null | undefined;
   /** New language override; `undefined` keeps the stored one. */
   readonly language?: Language | null | undefined;
+  /** The author's formatting of the section; `undefined` keeps it, `null` makes it canonical. */
+  readonly layout?: SectionLayout | null | undefined;
   /** The section revision this section's new revision restores (article revert). */
   readonly restoresRevisionId?: string | null;
 }
@@ -1215,6 +1298,8 @@ export interface ArticleChange {
   };
   /** New TL;DR; `undefined` keeps it, `null` clears it. */
   readonly tldr?: PreparedText | null;
+  /** The author's formatting outside the sections; `undefined` keeps it, `null` is canonical. */
+  readonly layout?: DocumentLayout | null;
   /**
    * The sections this write sets, parents before children: the whole document of a document save
    * (every live section of the article), or the sections an article revert restores. Sections
@@ -1267,6 +1352,7 @@ export async function saveArticleChange(
         ? before.crossListingFolderIds
         : [...new Set(md.crossListingFolderIds)].sort(),
     tldr: change.tldr === undefined ? before.tldr : richText(change.tldr),
+    layout: change.layout === undefined ? (before.layout ?? null) : change.layout,
   };
   const changed: string[] = [];
   if (next.title !== before.title) changed.push('title');
@@ -1277,6 +1363,7 @@ export async function saveArticleChange(
     changed.push('cross_listing_folder_ids');
   }
   if ((next.tldr?.source ?? null) !== (before.tldr?.source ?? null)) changed.push('tldr');
+  if (layoutKey(next.layout) !== layoutKey(before.layout)) changed.push('layout');
   if (changed.some((name) => name === 'home_folder_id' || name === 'cross_listing_folder_ids')) {
     await assertFoldersUsable(trx, next.homeFolderId, next.crossListingFolderIds);
   }
@@ -1323,6 +1410,7 @@ export async function saveArticleChange(
           summary: plan.summary ?? null,
           body: plan.body,
           language: plan.language ?? null,
+          layout: plan.layout ?? null,
         };
         await trx
           .insertInto('section')
@@ -1351,11 +1439,15 @@ export async function saveArticleChange(
       const summaryChanged =
         plan.summary !== undefined && (plan.summary?.source ?? null) !== current.summary_source;
       const languageChanged = plan.language !== undefined && plan.language !== current.language;
+      const layoutChanged =
+        plan.layout !== undefined &&
+        layoutKey(plan.layout) !== layoutKey(storedLayout(current.layout));
       const diff: string[] = [];
       if (plan.title !== current.title) diff.push('title');
       if (summaryChanged) diff.push('summary');
       if (bodyChanged) diff.push('body');
       if (languageChanged) diff.push('language');
+      if (layoutChanged) diff.push('layout');
       if (plan.parentId !== current.parent_section_id) diff.push('parent_id');
       if (plan.position !== current.position) diff.push('position');
       if (diff.length === 0) continue;
@@ -1371,6 +1463,7 @@ export async function saveArticleChange(
             : preparedFromRow(current.summary_source, current.summary_ast)
           : plan.summary;
       const language = plan.language === undefined ? current.language : plan.language;
+      const layout = plan.layout === undefined ? storedLayout(current.layout) : plan.layout;
       const inherited = new Set(
         (
           await trx
@@ -1395,6 +1488,7 @@ export async function saveArticleChange(
           body_source: body.source,
           body_ast: JSON.stringify(body.ast),
           language,
+          layout: layoutColumn(layout),
           revision: sectionToken(revisionId),
           updated_at: ctx.now,
         })
@@ -1413,6 +1507,7 @@ export async function saveArticleChange(
           summary,
           body,
           language,
+          layout,
         },
         sectionMeta,
         diff,
@@ -1442,6 +1537,7 @@ export async function saveArticleChange(
       home_folder_id: next.homeFolderId,
       tldr_source: next.tldr?.source ?? null,
       tldr_ast: next.tldr === null ? null : JSON.stringify(next.tldr.ast),
+      layout: layoutColumn(next.layout),
     })
     .where('id', '=', articleId)
     .execute();
