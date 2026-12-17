@@ -3,12 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
   checkSectionIds,
   composeDocument,
+  effectiveLayouts,
   normalizeDocumentLayout,
   normalizeSectionLayout,
   parseDocument,
   TLDR_MAX_LENGTH,
 } from './index.ts';
-import type { DocumentError, ParsedDocument } from './index.ts';
+import type { DocumentError, ParsedDocument, SectionLayout } from './index.ts';
 
 function parsed(source: string): ParsedDocument {
   const result = parseDocument(source);
@@ -360,6 +361,84 @@ describe('document layout (Markdown round trip)', () => {
       if (next(2) === 0) source = source.replace(/\n$/u, '');
       if (!parseDocument(source).ok) continue;
       expect(recompose(source), JSON.stringify(source)).toBe(source);
+    }
+  });
+});
+
+describe('effectiveLayouts', () => {
+  const section = (level: number, title: string, body: string, layout?: SectionLayout) => ({
+    level,
+    title,
+    body,
+    ...(layout === undefined ? {} : { layout }),
+  });
+
+  it('drops what the composer ignores and keeps what it uses', () => {
+    // the heading line of another title, the gap of a section without text, the separator before
+    // the first text of the document
+    expect(
+      effectiveLayouts({
+        tldr: null,
+        sections: [
+          section(1, 'One', 'A.', { before: '\n', gap: '\n' }),
+          section(2, 'Two', '', { heading: '## Old ##', before: '\n', gap: '\n' }),
+          section(1, 'Three', 'C.', { heading: '# Three #' }),
+        ],
+      }),
+    ).toEqual({
+      layout: null,
+      sections: [{ gap: '\n' }, { before: '\n' }, { heading: '# Three #' }],
+    });
+    // a TL;DR is a text before the first heading: its separator is used
+    expect(
+      effectiveLayouts({ tldr: 'Intro.', sections: [section(1, 'One', 'A.', { before: '\n' })] })
+        .sections,
+    ).toEqual([{ before: '\n' }]);
+    // a document without text has no lead and no tail
+    expect(
+      effectiveLayouts({ tldr: null, layout: { lead: '\n', tail: '\n' }, sections: [] }),
+    ).toEqual({ layout: null, sections: [] });
+  });
+
+  it('equals what parseDocument reports for the composed source, whatever was left behind', () => {
+    const junk: SectionLayout = {
+      heading: '### Stale ###',
+      before: '\n\n\n',
+      gap: '\n  \n',
+    };
+    for (const source of [
+      '# One\n\nA.\n\n## Two ##\n\nB.',
+      '# One\nA.\n\n\n## Two\n\n## Three\nC.\n',
+      'Intro.\n\n# One\n\n\nA.',
+      '\n\n# One\n',
+    ]) {
+      const document = parsed(source);
+      const composable = {
+        tldr: document.tldr?.source ?? null,
+        layout: document.layout,
+        sections: document.sections.map((s) => ({
+          level: s.level,
+          title: s.title,
+          body: s.body.source,
+          layout: s.layout,
+        })),
+      };
+      // the layout of a parsed document is already in use: nothing is dropped
+      expect(effectiveLayouts(composable), source).toEqual({
+        layout: document.layout,
+        sections: document.sections.map((s) => s.layout),
+      });
+      // junk merged into every section: the in-use layout is the one parsing the composed source
+      // reports
+      const stale = {
+        ...composable,
+        sections: composable.sections.map((s) => ({ ...s, layout: { ...junk, ...s.layout } })),
+      };
+      const recomposed = parsed(composeDocument(stale));
+      expect(effectiveLayouts(stale), source).toEqual({
+        layout: recomposed.layout,
+        sections: recomposed.sections.map((s) => s.layout),
+      });
     }
   });
 });

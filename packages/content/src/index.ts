@@ -39,6 +39,7 @@ export {
   TLDR_MAX_LENGTH,
   checkSectionIds,
   composeDocument,
+  effectiveLayouts,
   normalizeDocumentLayout,
   normalizeSectionLayout,
   parseDocument,

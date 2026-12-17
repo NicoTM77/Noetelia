@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 
 import {
+  effectiveLayouts,
   extractReferences,
+  normalizeSectionLayout,
   type DocumentLayout,
   type DocumentNode,
   type SectionLayout,
@@ -1117,14 +1119,34 @@ export async function saveSectionChange(
   const body = change.body ?? preparedFromRow(locked.body_source, locked.body_ast);
   const title = change.title ?? locked.title;
   const language = change.language === undefined ? locked.language : change.language;
-  const layout = change.layout === undefined ? storedLayout(locked.layout) : change.layout;
+  // Only the layout that is still in use is stored: a heading line of another level or title and
+  // the gap of a section without text are dropped when the section is written, so they are not
+  // revived by a later title, level or text again.
+  const keptLayout = change.layout === undefined ? storedLayout(locked.layout) : change.layout;
+  const tidied = normalizeSectionLayout(keptLayout, newDepth, title);
+  const withoutGap =
+    tidied === null
+      ? null
+      : {
+          ...(tidied.heading === undefined ? {} : { heading: tidied.heading }),
+          ...(tidied.before === undefined ? {} : { before: tidied.before }),
+        };
+  const layout =
+    tidied?.gap !== undefined && body.source === ''
+      ? withoutGap !== null && Object.keys(withoutGap).length > 0
+        ? withoutGap
+        : null
+      : tidied;
 
   const changed: string[] = [];
   if (title !== locked.title) changed.push('title');
   if (change.summary !== undefined) changed.push('summary');
   if (change.body !== undefined) changed.push('body');
   if (language !== locked.language) changed.push('language');
-  if (layoutKey(layout) !== layoutKey(storedLayout(locked.layout))) {
+  if (
+    change.layout !== undefined &&
+    layoutKey(change.layout) !== layoutKey(storedLayout(locked.layout))
+  ) {
     changed.push('layout');
   }
   if (crossArticle) changed.push('article_id');
@@ -1363,7 +1385,34 @@ export async function saveArticleChange(
     changed.push('cross_listing_folder_ids');
   }
   if ((next.tldr?.source ?? null) !== (before.tldr?.source ?? null)) changed.push('tldr');
-  if (layoutKey(next.layout) !== layoutKey(before.layout)) changed.push('layout');
+  // The stored layout counts as it is in use: members a section-level write left behind (a heading
+  // line of another title, a gap of an emptied section, the separator before a first text) are
+  // compared as absent, so an unchanged document save never writes a revision.
+  const plans = change.sections ?? [];
+  const liveRows =
+    plans.length > 0 || change.layout !== undefined
+      ? await trx
+          .selectFrom('section')
+          .selectAll()
+          .where('article_id', '=', articleId)
+          .where('trashed_at', 'is', null)
+          .execute()
+      : [];
+  const ordered = depthFirst(liveRows);
+  const inUse = effectiveLayouts({
+    tldr: before.tldr?.source ?? null,
+    layout: before.layout ?? null,
+    sections: ordered.map(({ row, depth }) => ({
+      level: depth,
+      title: row.title,
+      body: row.body_source,
+      layout: storedLayout(row.layout),
+    })),
+  });
+  const inUseSection = new Map(ordered.map(({ row }, index) => [row.id, inUse.sections[index]]));
+  if (change.layout !== undefined && layoutKey(change.layout) !== layoutKey(inUse.layout)) {
+    changed.push('layout');
+  }
   if (changed.some((name) => name === 'home_folder_id' || name === 'cross_listing_folder_ids')) {
     await assertFoldersUsable(trx, next.homeFolderId, next.crossListingFolderIds);
   }
@@ -1371,15 +1420,8 @@ export async function saveArticleChange(
   const changedSections: string[] = [];
   const newSections: string[] = [];
   const rewritten: { sectionId: string; ast: DocumentNode }[] = [];
-  const plans = change.sections ?? [];
   if (plans.length > 0) {
-    const rows = await trx
-      .selectFrom('section')
-      .selectAll()
-      .where('article_id', '=', articleId)
-      .where('trashed_at', 'is', null)
-      .execute();
-    const stored = new Map(rows.map((row) => [row.id, row]));
+    const stored = new Map(liveRows.map((row) => [row.id, row]));
     const surviving = new Set([...stored.keys(), ...plans.filter((p) => p.isNew).map((p) => p.id)]);
     if (surviving.size > MAX_SECTIONS_PER_ARTICLE) {
       throw domainRule(
@@ -1441,7 +1483,7 @@ export async function saveArticleChange(
       const languageChanged = plan.language !== undefined && plan.language !== current.language;
       const layoutChanged =
         plan.layout !== undefined &&
-        layoutKey(plan.layout) !== layoutKey(storedLayout(current.layout));
+        layoutKey(plan.layout) !== layoutKey(inUseSection.get(plan.id));
       const diff: string[] = [];
       if (plan.title !== current.title) diff.push('title');
       if (summaryChanged) diff.push('summary');

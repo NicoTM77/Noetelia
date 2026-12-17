@@ -475,3 +475,30 @@ export function normalizeDocumentLayout(
   if (tail !== undefined && tail !== '') out.tail = tail;
   return Object.keys(out).length === 0 ? null : out;
 }
+
+/**
+ * The layout of a stored document as `composeDocument` actually uses it, in context: a heading
+ * line only where it still says the section's level and title, a separator before a heading only
+ * where a text precedes it, a gap only where the section has text, and the document's lead and
+ * tail only where the document has any text. Members the composer ignores (they are left behind
+ * when a section is retitled, emptied, moved or its predecessor deleted) are dropped, so the
+ * result equals what `parseDocument` reports for the composed source: two documents that compose
+ * to the same source have equal effective layouts.
+ */
+export function effectiveLayouts(document: ComposableDocument): {
+  readonly layout: DocumentLayout | null;
+  readonly sections: readonly (SectionLayout | null)[];
+} {
+  const hasTldr = document.tldr !== null && document.tldr !== '';
+  const sections = document.sections.map((section, index) => {
+    const normalized = normalizeSectionLayout(section.layout, section.level, section.title);
+    if (normalized === null) return null;
+    const out: { heading?: string; before?: string; gap?: string } = {};
+    if (normalized.heading !== undefined) out.heading = normalized.heading;
+    if (normalized.before !== undefined && (hasTldr || index > 0)) out.before = normalized.before;
+    if (normalized.gap !== undefined && section.body !== '') out.gap = normalized.gap;
+    return Object.keys(out).length === 0 ? null : out;
+  });
+  const hasText = hasTldr || document.sections.length > 0;
+  return { layout: hasText ? normalizeDocumentLayout(document.layout) : null, sections };
+}

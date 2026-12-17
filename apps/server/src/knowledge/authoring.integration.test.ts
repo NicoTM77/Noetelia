@@ -784,3 +784,97 @@ describe('history and revert', () => {
     expect((await read(article.id)).document?.source).toBe('# One\n\nA.');
   });
 });
+
+// ------------------------------------------------- stale layout after section-level writes
+
+describe('an unchanged save after a section-level write', () => {
+  /** Saves what the reading view returns: it must write no revision and keep the token. */
+  async function expectNoop(id: string): Promise<string> {
+    const current = await read(id);
+    const articleBefore = await articleRevisionCount(id);
+    const sectionRevisions = await Promise.all(
+      current.sections.map(async (section) => (await revisions('section', section.id)).length),
+    );
+    const source = current.document?.source ?? '';
+    const response = await save(current, source);
+    expect(response.status, response.text).toBe(200);
+    const body = response.json<ArticleBody>();
+    expect(body.save).toMatchObject({ revision_id: null, revision_number: null });
+    expect(body.revision).toBe(current.revision);
+    expect(response.headers.etag).toBe(`"${current.revision}"`);
+    expect(await articleRevisionCount(id)).toBe(articleBefore);
+    expect(
+      await Promise.all(
+        current.sections.map(async (section) => (await revisions('section', section.id)).length),
+      ),
+    ).toEqual(sectionRevisions);
+    expect((await read(id)).document?.source).toBe(source);
+    return source;
+  }
+
+  const patchSection = (sectionId: string, token: string, body: Record<string, unknown>) =>
+    me.patch(`/api/v1/sections/${sectionId}`, { change_class: 'editorial', ...body }, match(token));
+
+  it('A: retitling a section whose heading line was `## Two ##`', async () => {
+    const article = await create({ document: { source: '# One\n\nText one.\n\n## Two ##\n\nB.' } });
+    const [, two] = (await read(article.id)).sections as [any, any];
+    const retitled = await patchSection(two.id, two.revision, { title: 'Deux' });
+    expect(retitled.status, retitled.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# One\n\nText one.\n\n## Deux\n\nB.');
+
+    // retitling back does not revive the old heading line
+    const back = await patchSection(two.id, (await read(article.id)).sections[1]?.revision ?? '', {
+      title: 'Two',
+    });
+    expect(back.status, back.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# One\n\nText one.\n\n## Two\n\nB.');
+  });
+
+  it('B: emptying the body of a section whose text sat on the next line', async () => {
+    const article = await create({ document: { source: '# One\n\nA.\n\n## Two\nB.' } });
+    const [, two] = (await read(article.id)).sections as [any, any];
+    const emptied = await patchSection(two.id, two.revision, { body_source: '' });
+    expect(emptied.status, emptied.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# One\n\nA.\n\n## Two');
+
+    // the text written again is canonical, the old gap is not revived
+    const again = await patchSection(two.id, (await read(article.id)).sections[1]?.revision ?? '', {
+      body_source: 'C.',
+    });
+    expect(again.status, again.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# One\n\nA.\n\n## Two\n\nC.');
+  });
+
+  it('C: deleting the first section leaves the separator of the next one unused', async () => {
+    const article = await create({ document: { source: '# One\n\nA.\n# Two\n\nB.' } });
+    const [one] = (await read(article.id)).sections as [any];
+    const dry = await me.delete(`/api/v1/sections/${one.id}?dry_run=true`, match(one.revision));
+    expect(dry.status, dry.text).toBe(200);
+    const token = dry.json<any>().confirmation_token;
+    const deleted = await me.delete(`/api/v1/sections/${one.id}`, {
+      ...match(one.revision),
+      ...(token === undefined ? {} : { 'x-confirmation-token': token }),
+    });
+    expect(deleted.status, deleted.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# Two\n\nB.');
+  });
+
+  it('F: moving a section to the top level changes its heading level', async () => {
+    const article = await create({ document: { source: '# One\n\nA.\n\n## Two ##\n\nB.' } });
+    const [, two] = (await read(article.id)).sections as [any, any];
+    const moved = await patchSection(two.id, two.revision, { parent_id: null });
+    expect(moved.status, moved.text).toBe(200);
+    expect(await expectNoop(article.id)).toBe('# One\n\nA.\n\n# Two\n\nB.');
+  });
+
+  it('still writes a revision for a real edit after such a write', async () => {
+    const article = await create({ document: { source: '# One\n\nA.\n\n## Two ##\n\nB.' } });
+    const [, two] = (await read(article.id)).sections as [any, any];
+    await patchSection(two.id, two.revision, { title: 'Deux' });
+    const current = await read(article.id);
+    const edited = await save(current, '# One\n\nA.\n\n## Deux\n\nB, edited.');
+    expect(edited.status, edited.text).toBe(200);
+    expect(edited.json<ArticleBody>().save?.revision_number).toBe(3);
+    expect((await read(article.id)).document?.source).toBe('# One\n\nA.\n\n## Deux\n\nB, edited.');
+  });
+});
