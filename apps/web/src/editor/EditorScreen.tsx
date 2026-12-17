@@ -41,7 +41,9 @@ import {
 } from './citations.ts';
 import { createEditor, documentNonce, type EditorHandle } from './cm.ts';
 import { DiffView } from './DiffView.tsx';
-import { CalloutDialog, ClaimDialog } from './InsertDialogs.tsx';
+import { CalloutDialog, ClaimDialog, MediaDetailsDialog } from './InsertDialogs.tsx';
+import { escapeDirectiveLabel } from './InsertDialogs.tsx';
+import { findInserts, insertAt, type EditableInsert } from './inserts.ts';
 import { escapeLabel, LinkPicker, type PickerItem } from './Pickers.tsx';
 import { Preview, type PreviewData } from './Preview.tsx';
 import { SaveDialog } from './SaveDialog.tsx';
@@ -63,6 +65,7 @@ function CodeMirrorHost({
   onSave,
   onInsertLink,
   onToggleTab,
+  onCursor,
 }: {
   initial: string;
   handleRef: { current: EditorHandle | null };
@@ -70,13 +73,14 @@ function CodeMirrorHost({
   onSave: () => void;
   onInsertLink: () => void;
   onToggleTab: () => void;
+  onCursor: (head: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const dark = useEffectiveTheme() === 'dark';
   const tabIndents = useSetting('tabIndents');
-  const callbacks = useRef({ onChange, onSave, onInsertLink, onToggleTab });
+  const callbacks = useRef({ onChange, onSave, onInsertLink, onToggleTab, onCursor });
   useEffect(() => {
-    callbacks.current = { onChange, onSave, onInsertLink, onToggleTab };
+    callbacks.current = { onChange, onSave, onInsertLink, onToggleTab, onCursor };
   });
   const first = useRef({ dark, tabIndents, initial });
 
@@ -101,6 +105,9 @@ function CodeMirrorHost({
       },
       onToggleTabIndents: () => {
         callbacks.current.onToggleTab();
+      },
+      onCursor: (head) => {
+        callbacks.current.onCursor(head);
       },
     });
     handleRef.current = editor;
@@ -170,6 +177,41 @@ function knownHeadings(article: Article): KnownHeading[] {
   }));
 }
 
+/** What an insert is called in the list of inserts: its text, shortened. */
+function insertTitle(item: EditableInsert): string {
+  const clip = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
+  switch (item.type) {
+    case 'claim':
+      return clip(item.statement);
+    case 'callout':
+      return item.collapsibleTitle === null
+        ? S.callout[item.kind]
+        : `${S.callout[item.kind]}: ${clip(item.collapsibleTitle)}`;
+    case 'media':
+      return clip(item.text === '' ? (S.editor.insertNames['media'] ?? '') : item.text);
+    case 'link':
+      return clip(item.label);
+    case 'citation':
+      return '';
+  }
+}
+
+function insertDetail(item: EditableInsert): string {
+  const where = S.editor.citationLine(item.line);
+  switch (item.type) {
+    case 'claim':
+      return `${S.editor.insertNames['claim'] ?? ''} · ${where}`;
+    case 'callout':
+      return `${S.editor.insertNames['callout'] ?? ''}${item.collapsibleTitle === null ? '' : ' · collapsible'} · ${where}`;
+    case 'media':
+      return `${item.directive}${item.decorative ? ' · decorative' : ''} · ${where}`;
+    case 'link':
+      return `${item.target.kind} · ${where}`;
+    case 'citation':
+      return where;
+  }
+}
+
 interface SessionProps {
   readonly article: Article;
   readonly revision: string;
@@ -212,6 +254,11 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const [canCitePreceding, setCanCitePreceding] = useState(false);
   const [calloutOpen, setCalloutOpen] = useState(false);
   const [claimOpen, setClaimOpen] = useState(false);
+  // The offset of the cursor, and the insert (callout, claim, image, link) being edited in place:
+  // the dialog that inserted it is opened on it. `original` is its text when the dialog opened,
+  // so a change made meanwhile is noticed instead of overwritten.
+  const [cursor, setCursor] = useState(0);
+  const [reopen, setReopen] = useState<{ insert: EditableInsert; original: string } | null>(null);
   // The citation being edited; absent while a new one is inserted.
   const [editing, setEditing] = useState<CitationDirective | undefined>();
   // What the author added in this session and the saved article does not list yet: files that were
@@ -345,6 +392,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   );
   const deferredSource = useDeferredValue(source);
   const citations = useMemo(() => findCitations(deferredSource), [deferredSource]);
+  const inserts = useMemo(() => findInserts(deferredSource), [deferredSource]);
+  const otherInserts = useMemo(() => inserts.filter((i) => i.type !== 'citation'), [inserts]);
+  const atCursor = useMemo(() => insertAt(deferredSource, cursor), [deferredSource, cursor]);
 
   // Directives (citation, claim, callout, image) are not allowed in the summary before the first
   // heading (`directive_context`). Instead of inserting something that cannot be saved, offer to
@@ -395,6 +445,15 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         ? undefined
         : citationAt(view.state.doc.toString(), view.state.selection.main.head));
     if (found === undefined) {
+      // Not a citation: any other insert under the cursor opens its own dialog.
+      const other =
+        view === undefined
+          ? undefined
+          : insertAt(view.state.doc.toString(), view.state.selection.main.head);
+      if (other !== undefined) {
+        editInsert(other);
+        return;
+      }
       announce(S.editor.noCitationHere);
       document.getElementById('citations-panel')?.setAttribute('open', '');
       document.getElementById('citations-summary')?.focus();
@@ -403,6 +462,44 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     setEditing(found);
     setCiteOpen(true);
   };
+
+  /** Opens the dialog that inserted this insert, filled with what it says now. */
+  const editInsert = (target: EditableInsert): void => {
+    const view = handle.current?.view;
+    if (view === undefined) return;
+    if (target.type === 'citation') {
+      rememberSelection();
+      setEditing(target.citation);
+      setCiteOpen(true);
+      return;
+    }
+    if (target.type === 'claim' && !target.editable) {
+      announce(S.editor.claimNested);
+      setTab('write');
+      handle.current?.focusAt(target.from, target.to);
+      return;
+    }
+    setReopen({ insert: target, original: view.state.sliceDoc(target.from, target.to) });
+  };
+
+  /** Replaces the text of the insert that is being edited, if it is still where it was. */
+  const rewrite = (from: number, to: number, original: string, text: string): boolean => {
+    const view = handle.current?.view;
+    if (view === undefined) return false;
+    if (view.state.sliceDoc(from, to) !== original) {
+      announce(S.editor.insertMoved);
+      return false;
+    }
+    view.dispatch({ changes: { from, to, insert: text } });
+    announce(S.editor.insertUpdated, { toast: true });
+    return true;
+  };
+  const closeReopen = (): void => {
+    setReopen(null);
+    handle.current?.view.focus();
+  };
+  const reopened = reopen?.insert;
+
   const closeCitation = (): void => {
     setCiteOpen(false);
     setEditing(undefined);
@@ -470,6 +567,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     void client.invalidateQueries({ queryKey: keys.revisions('article', articleId) });
     void client.invalidateQueries({ queryKey: ['changes'] });
     void client.invalidateQueries({ queryKey: ['sources'] });
+    // Where a source is cited (Sources, Cited in) follows the saved text: a citation removed or
+    // added here changes it.
+    void client.invalidateQueries({ queryKey: ['source'] });
   };
 
   const onStale = (error: ApiError): void => {
@@ -602,6 +702,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           className="btn"
           type="button"
           data-testid="edit-citation"
+          aria-describedby="source-help"
           onClick={() => {
             rememberSelection();
             openEditCitation();
@@ -693,6 +794,17 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             <span className="menu__label">{S.editor.insertCallout}</span>
             <span className="menu__hint">{S.editor.insertCalloutHint}</span>
           </button>
+          {/* A section summary is a section write of its own, made in reading mode beside each
+              heading; a link, so that unsaved text is guarded by the navigation blocker. */}
+          <Link
+            className="menu__item"
+            to="/articles/$articleId"
+            params={{ articleId }}
+            data-testid="insert-summary"
+          >
+            <span className="menu__label">{S.editor.insertSummary}</span>
+            <span className="menu__hint">{S.editor.insertSummaryHint}</span>
+          </Link>
         </div>
       </div>
 
@@ -802,15 +914,44 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onSave={openSave}
             onInsertLink={openLink}
             onToggleTab={toggleTab}
+            onCursor={setCursor}
           />
           {seeded && source === initialSource ? (
             <p className="hint" data-testid="intro-seed-hint">
               {S.editor.introSeedHint}
             </p>
           ) : null}
-          <p className="meta" id="source-help">
-            {tabIndents ? S.editor.helpIndent : S.editor.help}
-          </p>
+          {atCursor !== undefined && (
+            <p className="insert-hint" data-testid="insert-hint">
+              <span>{S.editor.cursorIn(S.editor.insertNames[atCursor.type] ?? atCursor.type)}</span>
+              <button
+                className="btn btn--sm"
+                type="button"
+                data-testid="insert-hint-edit"
+                onClick={() => {
+                  rememberSelection();
+                  editInsert(atCursor);
+                }}
+              >
+                {S.editor.editThat(S.editor.insertNames[atCursor.type] ?? atCursor.type)}
+              </button>
+            </p>
+          )}
+          <div className="editor-help">
+            <p className="meta" id="source-help">
+              {tabIndents ? S.editor.helpIndent : S.editor.help}
+            </p>
+            <button
+              className="btn btn--sm btn--toggle"
+              type="button"
+              aria-pressed={tabIndents}
+              data-testid="tab-toggle"
+              aria-keyshortcuts="Control+Shift+M"
+              onClick={toggleTab}
+            >
+              {S.editor.tabButton}
+            </button>
+          </div>
           <section
             className="problems"
             aria-labelledby="problems-heading"
@@ -903,6 +1044,38 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
               </ul>
             )}
           </details>
+          <details className="citations" id="inserts-panel" data-testid="inserts-panel">
+            <summary id="inserts-summary">{S.editor.insertsTitle(otherInserts.length)}</summary>
+            <p className="meta">{S.editor.insertsHelp}</p>
+            {otherInserts.length === 0 ? (
+              <p className="meta">{S.editor.insertsEmpty}</p>
+            ) : (
+              <ul>
+                {otherInserts.map((item) => (
+                  <li key={`${item.type}-${String(item.from)}`}>
+                    <div>
+                      <strong>{insertTitle(item)}</strong>
+                      <span className="meta">{insertDetail(item)}</span>
+                    </div>
+                    <button
+                      className="btn btn--sm"
+                      type="button"
+                      onClick={() => {
+                        rememberSelection();
+                        editInsert(item);
+                      }}
+                    >
+                      {S.editor.editThisCitation}
+                      <span className="visually-hidden">
+                        {' '}
+                        {S.editor.insertNames[item.type]}, {S.editor.citationLine(item.line)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </details>
         </div>
 
         <div
@@ -957,6 +1130,24 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           handle.current?.view.focus();
         }}
         onPick={pick}
+      />
+      <LinkPicker
+        editing
+        open={reopened?.type === 'link'}
+        onClose={closeReopen}
+        onPick={(item) => {
+          // Only the destination changes: the words of the link stay as the author wrote them.
+          const link = reopen?.insert;
+          const target = /noetelia:(?:article|section)\/[0-9a-f-]{36}/u.exec(item.insert('x'))?.[0];
+          if (reopen === null || link?.type !== 'link' || target === undefined) return;
+          rewrite(
+            link.from,
+            link.to,
+            reopen.original,
+            reopen.original.replace(/\(noetelia:[^)]*\)$/u, `(${target})`),
+          );
+          closeReopen();
+        }}
       />
       <Modal
         open={introGuard !== null}
@@ -1015,6 +1206,28 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           insert(markup);
         }}
       />
+      <CalloutDialog
+        key={reopened?.type === 'callout' ? String(reopened.from) : 'none'}
+        open={reopened?.type === 'callout'}
+        onClose={closeReopen}
+        selection=""
+        existing={
+          reopened?.type === 'callout'
+            ? {
+                kind: reopened.kind,
+                text: reopened.text,
+                collapsibleTitle: reopened.collapsibleTitle,
+                label: reopened.label,
+                fence: reopened.fence,
+              }
+            : undefined
+        }
+        onInsert={(block) => {
+          if (reopen?.insert.type !== 'callout') return;
+          rewrite(reopen.insert.from, reopen.insert.to, reopen.original, block);
+          closeReopen();
+        }}
+      />
       <ClaimDialog
         open={claimOpen}
         onClose={() => {
@@ -1025,6 +1238,40 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         onInsert={(markup) => {
           setClaimOpen(false);
           insert(markup);
+        }}
+      />
+      <ClaimDialog
+        key={reopened?.type === 'claim' ? String(reopened.from) : 'none'}
+        open={reopened?.type === 'claim'}
+        onClose={closeReopen}
+        selection=""
+        existing={reopened?.type === 'claim' ? reopened.statement : undefined}
+        onInsert={() => undefined}
+        onSave={(statement) => {
+          if (reopen?.insert.type !== 'claim') return;
+          const claim = reopen.insert;
+          // Only the label between the brackets changes: the claim keeps its ID and its citations.
+          const rest = reopen.original.slice(claim.labelTo - claim.from);
+          rewrite(
+            claim.from,
+            claim.to,
+            reopen.original,
+            `${reopen.original.slice(0, claim.labelFrom - claim.from)}${escapeDirectiveLabel(statement)}${rest}`,
+          );
+          closeReopen();
+        }}
+      />
+      <MediaDetailsDialog
+        open={reopened?.type === 'media'}
+        onClose={closeReopen}
+        insert={reopened?.type === 'media' ? reopened : undefined}
+        onSave={(attributes) => {
+          if (reopen?.insert.type !== 'media') return;
+          const media = reopen.insert;
+          const head = reopen.original.slice(0, media.attrsFrom - media.from);
+          const tail = reopen.original.slice(media.attrsTo - media.from);
+          rewrite(media.from, media.to, reopen.original, `${head}${attributes}${tail}`);
+          closeReopen();
         }}
       />
 

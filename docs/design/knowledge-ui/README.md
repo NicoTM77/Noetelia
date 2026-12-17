@@ -61,7 +61,9 @@ most content is written by an agent through MCP (D-019 assumption), so the owner
 
 **Typography** (system fonts: no web-font request, so nothing to add to the CSP or the budget).
 Interface text uses the platform UI face. *Reading content* (article body, preview) uses a serif
-stack (`Iowan Old Style`, `Palatino`, `Charter`, `Georgia`) at 18 px / 1.65 with a 68ch measure, so
+stack (`Charter`, `Iowan Old Style`, `Sitka Text`, `Cambria`, `Noto Serif`, `DejaVu Serif`,
+`Georgia`) at 19 px / 1.7 with a 68ch measure (card t_31c79dd8: Charter first, since Palatino
+and Iowan are absent on most Linux and Windows systems and the fallback was a thin face), so
 long reading differs from interface chrome; headings inside an article return to the UI face.
 The source editor uses the platform monospace. All sizes are `rem`, so browser text scaling works.
 **[Proposed]** scale: 13 / 14 / 16 / 18 / 20 / 24 / 32 / 40 px (`scale.text.*`).
@@ -109,9 +111,10 @@ with `aria-expanded` and `aria-controls`, labelled in words ("Hide folders and t
 | Related and sources (prerequisites, related, linked-from, sources) | Article, right | Inline column, 21 rem | Right drawer dialog |
 | Editor outline | Editor, left | Inline column | Third tab ("Outline") |
 
-At 1024–1439 px only **one** article pane is open at a time (opening one closes the other), so the
-reading column keeps its measure; from 1440 px both can be open. Whether a pane is open is not
-persisted in the prototype; card 11 may remember it per device (never on the server).
+At 1024–1279 px only **one** article pane is open at a time (opening one closes the other), so the
+reading column keeps its measure; from 1280 px (80 rem) both can be open (card t_31c79dd8, Nico's
+review: the first cut allowed both only from 1440 px). Whether a pane is open is not persisted;
+card 11 may remember it per device (never on the server).
 
 Drawers and sheets use native dialog behaviour: focus moves in, `Esc` closes, focus returns to the
 trigger, the page behind is inert, a backdrop click closes.
@@ -168,7 +171,28 @@ equals reading order; `/` jumps to Search.
 
 ### 4.2 Article reading (`/articles/:id`)
 
-Reading column of 68ch: breadcrumb, `h1`, meta line (edited when and by whom, revision, language),
+**Layout (card t_31c79dd8).** The page has two zones. The head (breadcrumb, `h1`, meta line, then
+two control rows: **Edit** / **History** with **Outline** / **Related and sources**, and the
+**Show** switch with **Reading width**) sits on the page. The reading text sits in its own bordered
+surface below it: the TL;DR, the sections and the sources. The breadcrumb is secondary (small,
+muted); the `h1` is the largest text on the page (clamp 2–3 rem) and top-level section headings
+are one step below it, in the accent colour and underlined across the whole heading row; deeper
+levels step down in size and lose the accent and then the rule. Nested sections get a quiet left
+rail. The outline is a tree (`##` under `#`, `###` under `##`) with the same section links. A pane
+toggle is an accent-tinted, outlined button with a bar under its label while its pane is open,
+and a neutral outline while it is closed; its label ("Hide outline" / "Outline") and
+`aria-expanded` carry the state as well.
+
+**Reading width (desktop only).** *Settings → Reading width* and a select in the page head set
+the **widest** the article may grow: Narrow 42 rem, Standard 50 rem, Wide 66 rem, Extra wide
+82 rem, or **No limit**. It is a cap, stored per device. The whole layout stays in the safe zone
+from the left edge of the logo to the right edge of the search box (the page gutters are kept).
+Open panes sit at the two edges of that zone, the article takes what is left between them with a
+24 px gap on each open side, and centres itself when the cap is below that room. **No limit**
+removes only the cap, never the gutters. Below 64 rem the panes are dialogs and the page keeps its
+responsive padding; the control is hidden there.
+
+Reading column of 68ch (inside the surface): breadcrumb, `h1`, meta line (edited when and by whom, revision, language),
 actions (**Edit**, **History**, **Outline**, **Related and sources**), a **Summaries | Full detail**
 switch (`aria-pressed` buttons; client-side only; announces the new mode), TL;DR, sections with
 summary then detail, citations as numbered buttons that open the source, a **Sources** section with
@@ -176,6 +200,26 @@ summary then detail, citations as numbered buttons that open the source, a **Sou
 can carry a citation, not of explicit claims, which are optional — `API_SPECIFICATION.md` §14.5
 UN-READ-07), media with captions and attribution.
 
+- **Quotations and pinpoints.** A citation of kind `quote` supports the sibling nodes of its anchor
+  (provenance-1 §3). The reader draws that run between visible quotation marks (inline: `<q>` with
+  a tint; a quoted paragraph or block: a rule, a tint and large marks), so where the quoted words
+  start and end is visible, and a paraphrase has no marks. The marker of each citation carries
+  its own pinpoint: `[1, p. 12]`, `[1, pp. 15–17, fig. 2]`; the same source cited twice shows
+  both. The **Sources** list names, under each source, every distinct use (Quotation or
+  Paraphrase, pinpoint, note, how many times). The pinpoint is a property of the citation,
+  never of the source record.
+- **Callouts.** A callout keeps its type colour, box and header in every state. The collapsible
+  one (`::::details[Title]` around one `:::callout`) is **one** `<details>` that is the coloured
+  box: the header is its `<summary>`, only the text folds. (Before, the whole callout sat inside a
+  separate disclosure.)
+- **Section summaries.** Each section heading has **Add summary** / **Edit summary** (a quiet
+  button right of the heading). The dialog writes `section.update` with `summary_source`, conditional
+  on that section's own revision (D-013); the server's profile check (one paragraph of inline text)
+  is shown, never guessed. The summary stays visible under the heading in both views; **Summaries**
+  hides the rest of that section; a section without a summary keeps its whole text; **Full detail**
+  shows both. The article-wide TL;DR (text before the first heading) is not a section summary and
+  shows in both. A later document save leaves the stored summary alone (verified against the real
+  backend). If no section has one yet, the Summaries view says how to add one. No contract change.
 - Internal links show the target title. A link whose target is trashed or missing keeps its text,
   gets a wavy underline *and* a text suffix "(unavailable: moved to Trash)" (UN-READ-05).
 - Code blocks and tables that scroll are focusable regions with an accessible name (axe found this).
@@ -220,9 +264,29 @@ are never the only indicator. Server validation after Save appears in the same l
 Dialog fields show their message under the control with `aria-invalid` and `aria-describedby`.
 
 **Tab key.** Tab and Shift+Tab move focus out of the editor by default (no keyboard trap, WCAG
-2.1.2). The setting "Tab indents text in the editor" turns on `indentWithTab`; **[Proposed]**
-`Ctrl+Shift+M` toggles it (card 11 verifies the binding does not collide with CodeMirror or browser
-shortcuts); a help line under the editor says so.
+2.1.2). The setting "Tab indents text in the editor" turns on `indentWithTab`. `Control+Shift+M`
+toggles it, in both directions, **with the Control key on every platform, also on a Mac**. The first
+binding was CodeMirror's `Mod-Shift-m`, which on a Mac is Command+Shift+M: Chrome's own
+profile-menu shortcut, which the page never sees. The help line under the editor names the
+binding and sits next to a **Tab indents text** toggle button (`aria-pressed`) that does the same
+without a shortcut, so the setting is reachable wherever a key is intercepted. Automated checks
+ran in Chromium on Linux; real macOS Safari and Chrome were not available to the card and need the
+owner's or reviewer's check.
+
+**Editing inserts in place (card t_31c79dd8).** The dialogs of Insert are also the editing
+dialogs. *Citation* already had **Edit** (the citation list, and the toolbar button with the
+cursor in a citation). With the cursor in a **claim**, **callout** (also the collapsible form),
+**image / audio / video** or **internal link**, a line under the toolbar says so and offers
+**Edit …**, and the toolbar button opens the same dialog; the list **Other inserts in this
+article** lists them all. The dialog is the Insert dialog filled with what the insert says now:
+the callout dialog (kind, text, collapsible, title), the claim dialog (statement; the ID and
+its citations stay), a small media dialog (alternative text, or the title of audio/video, and
+*Decorative*; the file, caption and credit stay) and the link picker (only the destination
+changes; the words stay). Each edit replaces exactly that insert in the text, and only if it is
+still where the dialog found it. A citation edit changes that citation only, never the shared
+source. In a **Quote** the marked article text *is* the verbatim passage: the dialog shows it as
+"Quoted text" and does not ask for it again; a quote that was saved without marked text (it supports
+the text before it) keeps the passage field.
 
 **Assistive pickers** (link, citation, claim, media) are dialogs with a search field and a listbox
 (React Aria `ComboBox`/`ListBox`), `Enter` inserts at the caret, `Esc` cancels and returns the caret.
@@ -353,7 +417,7 @@ shimmer and is removed under `prefers-reduced-motion`.
 | `?` | Show shortcuts | Same |
 | `Ctrl/Cmd+S` | Open the Save dialog | Editor |
 | `Ctrl/Cmd+K` | Insert internal link (**[Proposed]**) | Editor |
-| `Ctrl+Shift+M` | Toggle Tab-indents (**[Proposed]**) | Editor |
+| `Control+Shift+M` | Toggle Tab-indents (the Control key, also on a Mac) | Editor |
 | `Esc` | Close dialog, drawer or menu; focus returns to the trigger | Everywhere |
 | `←` `→` `Home` `End` | Move between Write / Preview / Outline | Editor tabs |
 

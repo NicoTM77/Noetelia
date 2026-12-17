@@ -92,6 +92,40 @@ describe('CalloutDialog', () => {
   });
 });
 
+describe('CalloutDialog in edit mode', () => {
+  it.each([
+    ['plain', ':::callout[Titled warning]{kind=warning}\nMind the gap.\n:::', null],
+    [
+      'collapsible',
+      '::::details[Open me]\n:::callout[Inner title]{kind=warning}\nMind the gap.\n:::\n::::',
+      'Open me',
+    ],
+  ] as const)(
+    'Save changes keeps the callout title (%s)',
+    async (name, block, collapsibleTitle) => {
+      const user = userEvent.setup();
+      const onInsert = vi.fn();
+      render(
+        <CalloutDialog
+          open
+          onClose={() => undefined}
+          selection=""
+          onInsert={onInsert}
+          existing={{
+            kind: 'warning',
+            text: 'Mind the gap.',
+            collapsibleTitle,
+            label: name === 'plain' ? 'Titled warning' : 'Inner title',
+            fence: 3,
+          }}
+        />,
+      );
+      await user.click(await screen.findByRole('button', { name: S.callout.save }));
+      expect(onInsert).toHaveBeenCalledWith(block);
+    },
+  );
+});
+
 describe('ClaimDialog', () => {
   it('says that claims are optional and ordinary prose can be cited without one', async () => {
     render(<ClaimDialog open onClose={() => undefined} selection="" onInsert={() => undefined} />);

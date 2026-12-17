@@ -27,6 +27,7 @@ import type katexModule from 'katex';
 
 import { Icon } from '../components/ui.tsx';
 import { mediaUrl } from '../lib/api.ts';
+import { locatorText } from '../lib/locator.ts';
 import { imageSources } from '../lib/media.ts';
 import { useResetOnChange } from '../lib/hooks.ts';
 import { S } from '../lib/strings.ts';
@@ -50,6 +51,14 @@ const CALLOUT_TITLES: Record<CalloutKind, string> = {
   warning: 'Warning',
   important: 'Important',
 };
+
+function calloutIcon(kind: CalloutKind): 'info' | 'alert' {
+  return kind === 'note' || kind === 'tip' ? 'info' : 'alert';
+}
+
+function calloutKind(kind: string): CalloutKind {
+  return CALLOUT_KINDS.has(kind) ? (kind as CalloutKind) : 'note';
+}
 
 /** Returns the destination only when it may become an anchor; never for javascript:, data:, … */
 export function safeExternalUrl(destination: string): string | null {
@@ -84,15 +93,94 @@ class BlockBoundary extends Component<{ children: ReactNode }, { failed: boolean
 // --- blocks ------------------------------------------------------------------------------------
 
 export function Blocks({ blocks }: { blocks: readonly BlockNode[] }) {
+  const ranges = quoteRanges(
+    blocks.map((block, index) => ({
+      quote: block.type === 'citation_block' && block.kind === 'quote',
+      anchor: block.type === 'citation_block' ? block.anchor : null,
+      index,
+    })),
+  );
+  const view = (block: BlockNode, index: number): ReactNode => (
+    <BlockBoundary key={index}>
+      <BlockView node={block} />
+    </BlockBoundary>
+  );
+  if (ranges.length === 0) return <>{blocks.map(view)}</>;
   return (
     <>
-      {blocks.map((block, index) => (
-        <BlockBoundary key={index}>
-          <BlockView node={block} />
-        </BlockBoundary>
-      ))}
+      {segments(blocks.length, ranges).map((part) =>
+        part.quote ? (
+          <div className="quote-block" key={part.start}>
+            {blocks
+              .slice(part.start, part.end)
+              .map((block, offset) => view(block, part.start + offset))}
+          </div>
+        ) : (
+          blocks.slice(part.start, part.end).map((block) => view(block, part.start))
+        ),
+      )}
     </>
   );
+}
+
+// --- directly quoted text ------------------------------------------------------------------------
+//
+// A citation of kind `quote` supports the sibling nodes of its `anchor` range (provenance-1 §3):
+// that run is the quoted text. It is drawn between visible quotation marks, so where a quotation
+// starts and ends is never a guess and a paraphrase (no marks) is told apart at a glance. The
+// range never contains a citation, so the slice is rendered as plain nodes.
+
+interface QuoteRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+interface CitationLike {
+  readonly quote: boolean;
+  readonly anchor: { start: number; end: number } | null;
+  readonly index: number;
+}
+
+/** The distinct, non-overlapping, valid anchor ranges of the quote citations, by start. */
+function quoteRanges(items: readonly CitationLike[]): QuoteRange[] {
+  const found = new Map<string, QuoteRange>();
+  for (const item of items) {
+    if (!item.quote || item.anchor === null) continue;
+    const { start, end } = item.anchor;
+    if (!Number.isInteger(start) || !Number.isInteger(end)) continue;
+    if (start < 0 || end <= start || end > item.index) continue;
+    found.set(`${String(start)}:${String(end)}`, { start, end });
+  }
+  const sorted = [...found.values()].sort((a, b) => a.start - b.start || a.end - b.end);
+  const kept: QuoteRange[] = [];
+  for (const range of sorted) {
+    const last = kept[kept.length - 1];
+    if (last === undefined || range.start >= last.end) kept.push(range);
+  }
+  return kept;
+}
+
+interface Segment extends QuoteRange {
+  readonly quote: boolean;
+}
+
+/** Splits `0…count` into single nodes and quoted runs, in order. */
+function segments(count: number, ranges: readonly QuoteRange[]): Segment[] {
+  const parts: Segment[] = [];
+  let at = 0;
+  for (const range of ranges) {
+    while (at < range.start) {
+      parts.push({ start: at, end: at + 1, quote: false });
+      at += 1;
+    }
+    parts.push({ ...range, quote: true });
+    at = range.end;
+  }
+  while (at < count) {
+    parts.push({ start: at, end: at + 1, quote: false });
+    at += 1;
+  }
+  return parts;
 }
 
 function BlockView({ node }: { node: BlockNode }) {
@@ -164,26 +252,57 @@ function BlockView({ node }: { node: BlockNode }) {
     case 'thematic_break':
       return <hr />;
     case 'callout': {
-      const kind = CALLOUT_KINDS.has(node.kind) ? node.kind : 'note';
+      const kind = calloutKind(node.kind);
       return (
         <div className="callout" role="note" data-kind={kind}>
           <p className="callout__title">
-            <Icon name={kind === 'note' ? 'info' : 'alert'} />
+            <Icon name={calloutIcon(kind)} />
             {node.title.length > 0 ? <Inlines nodes={node.title} /> : CALLOUT_TITLES[kind]}
           </p>
-          <Blocks blocks={node.children} />
+          <div className="callout__body">
+            <Blocks blocks={node.children} />
+          </div>
         </div>
       );
     }
-    case 'details':
+    case 'details': {
+      // The collapsible callout is `::::details[Title]` around one `:::callout` (InsertDialogs).
+      // It reads as one object, like Obsidian's: the coloured box and its header stay in both
+      // states and only the text inside folds. A details block of anything else is a plain
+      // disclosure.
+      const only = node.children.length === 1 ? node.children[0] : undefined;
+      if (only?.type === 'callout') {
+        const kind = calloutKind(only.kind);
+        return (
+          <details className="callout callout--collapsible" data-kind={kind}>
+            <summary className="callout__title">
+              <Icon name={calloutIcon(kind)} />
+              <span>
+                <Inlines nodes={node.summary} />
+              </span>
+            </summary>
+            <div className="callout__body">
+              {only.title.length > 0 && (
+                <p>
+                  <strong>
+                    <Inlines nodes={only.title} />
+                  </strong>
+                </p>
+              )}
+              <Blocks blocks={only.children} />
+            </div>
+          </details>
+        );
+      }
       return (
-        <details>
+        <details className="disclosure-block">
           <summary>
             <Inlines nodes={node.summary} />
           </summary>
           <Blocks blocks={node.children} />
         </details>
       );
+    }
     case 'claim_block':
       return (
         <div className="claim">
@@ -214,11 +333,37 @@ function assertNever(node: never): never {
 // --- inlines -----------------------------------------------------------------------------------
 
 export function Inlines({ nodes }: { nodes: readonly InlineNode[] }) {
+  const ranges = quoteRanges(
+    nodes.map((node, index) => ({
+      quote: node.type === 'citation' && node.kind === 'quote',
+      anchor: node.type === 'citation' ? node.anchor : null,
+      index,
+    })),
+  );
+  if (ranges.length === 0) {
+    return (
+      <>
+        {nodes.map((node, index) => (
+          <InlineView key={index} node={node} />
+        ))}
+      </>
+    );
+  }
   return (
     <>
-      {nodes.map((node, index) => (
-        <InlineView key={index} node={node} />
-      ))}
+      {segments(nodes.length, ranges).map((part) =>
+        part.quote ? (
+          <q className="quote" key={part.start}>
+            {nodes.slice(part.start, part.end).map((node, offset) => (
+              <InlineView key={part.start + offset} node={node} />
+            ))}
+          </q>
+        ) : (
+          nodes
+            .slice(part.start, part.end)
+            .map((node) => <InlineView key={part.start} node={node} />)
+        ),
+      )}
     </>
   );
 }
@@ -335,24 +480,33 @@ function Citation({ node }: { node: CitationNode | CitationBlockNode }) {
     .filter((n) => n !== undefined);
   const first = node.sources[0];
   if (first === undefined || numbers.length === 0) return null;
-  const label = node.sources.map((s) => sourceLabel(env, s.source_id)).join('; ');
   const kind = CITATION_KINDS.has(node.kind) ? node.kind : 'paraphrase';
   const stance = CITATION_STANCES.has(node.stance) ? node.stance : 'supports';
   const target = numbers[0] ?? 0;
+  // The marker carries the pinpoint of THIS citation: the same source cited on p. 12 and on
+  // pp. 15–17 reads `[1, p. 12]` and `[1, pp. 15–17]`.
+  const marks = node.sources.flatMap((s) => {
+    const n = env.citeNumbers.get(s.source_id);
+    if (n === undefined) return [];
+    const where = locatorText(s.locator);
+    return [{ n, where, label: sourceLabel(env, s.source_id) }];
+  });
+  const text = marks.map((m) => (m.where === '' ? String(m.n) : `${String(m.n)}, ${m.where}`));
+  const label = marks.map((m) => (m.where === '' ? m.label : `${m.label}, ${m.where}`)).join('; ');
   return (
     <button
       className="btn btn--quiet btn--sm cite"
       type="button"
       data-kind={kind}
       data-stance={stance}
-      aria-label={S.article.citation(target, label)}
+      aria-label={`${S.article.citation(target, label)}${kind === 'quote' ? ` (${S.article.citationQuote})` : ''}`}
       onClick={() => {
         const entry = document.getElementById(`source-${String(target)}`);
         entry?.scrollIntoView({ block: 'center' });
         entry?.focus();
       }}
     >
-      {`[${numbers.join(', ')}]`}
+      {`[${text.join('; ')}]`}
     </button>
   );
 }
@@ -687,7 +841,16 @@ export interface SectionData {
   readonly language?: string | null;
 }
 
-export function SectionView({ section, anchor }: { section: SectionData; anchor?: boolean }) {
+export function SectionView({
+  section,
+  anchor,
+  action,
+}: {
+  section: SectionData;
+  anchor?: boolean;
+  /** A control beside the heading (reading mode: write or edit the section summary). */
+  action?: ReactNode;
+}) {
   const generated = useId();
   const headingId = anchor === true ? `section-${section.id}` : generated;
   const level = Math.min(Math.max(section.depth, 1) + 1, 6);
@@ -696,17 +859,23 @@ export function SectionView({ section, anchor }: { section: SectionData; anchor?
   return (
     <section
       aria-labelledby={headingId}
+      className="section"
+      data-depth={Math.min(Math.max(section.depth, 1), 6)}
+      data-summary={summary === null ? 'none' : 'some'}
       {...(section.language === null || section.language === undefined
         ? {}
         : { lang: section.language })}
     >
-      <Heading id={headingId}>{section.title}</Heading>
+      <div className="section__head">
+        <Heading id={headingId}>{section.title}</Heading>
+        {action}
+      </div>
       {summary !== null && (
-        <div className="summary">
+        <div className="summary" role="group" aria-label={S.article.sectionSummary}>
           <Blocks blocks={summary} />
         </div>
       )}
-      <div className={summary === null ? undefined : 'detail'}>
+      <div className={summary === null ? 'body' : 'detail'}>
         <Blocks blocks={section.body} />
       </div>
     </section>

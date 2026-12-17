@@ -192,19 +192,20 @@ export const S = {
     citedInIntro: 'Articles and sections whose text cites this source.',
     usageLoading: 'Looking for the places that cite this source…',
     usageNone: 'No article cites this source yet.',
-    usageArticle: (title: string) => title,
     usageSection: (n: number) => plural(n, 'citation', 'citations'),
-    // The API gives no total (§7), so the text never claims one: it says what was read and that more exist.
-    usageProgress: (read: number) =>
-      `Checked the first ${plural(read, 'article', 'articles')} by title. The library has more.`,
-    usageComplete: (n: number) =>
-      n === 1
-        ? 'The only article was checked.'
-        : `All ${plural(n, 'article', 'articles')} were checked.`,
-    usageMore: 'Check more articles',
-    usageGap: (found: number, counted: number) =>
-      `Noetelia counts ${plural(counted, 'citation', 'citations')} of this source, and ${String(found)} of them ${found === 1 ? 'was' : 'were'} located. The others are in articles that were not checked yet.`,
-    usageFailed: 'Couldn’t look up where this source is cited.',
+    // The API gives no total (§7): the list says only what is loaded, and that more follows while
+    // a next page exists. "Complete" is claimed only when the last page has been read.
+    usageProgress: (sections: number) =>
+      `Showing the first ${plural(sections, 'section', 'sections')}. More places cite this source.`,
+    usageComplete: (sections: number, articles: number, citations: number) =>
+      `${plural(citations, 'citation', 'citations')} in ${plural(sections, 'section', 'sections')} of ${plural(articles, 'article', 'articles')}. This is the complete list.`,
+    usageMore: 'Show more places',
+    usageMoreLoading: 'Loading more places…',
+    usageMoreRetry: 'Try loading more places again',
+    usageMoreFailed: 'Couldn’t load the next places. The list above is not complete.',
+    usageWhat: 'where this source is cited',
+    usageOpenSection: (section: string, article: string) =>
+      `Open the section “${section}” of “${article}”`,
     staleTitle: 'This source changed since you opened it.',
     staleBody: 'Nothing was saved. Reload the record, then make your change again.',
     reload: 'Reload source',
@@ -255,6 +256,48 @@ export const S = {
     citation: (n: number, label: string) => `Citation ${String(n)}: ${label}`,
     unavailableTrash: 'unavailable: moved to Trash',
     unavailableMissing: 'unavailable',
+    panels: 'Side panels',
+    readingWidth: 'Reading width',
+    readingWidthHint: 'The widest the text may grow. It is narrower while a side panel is open.',
+    widths: {
+      narrow: 'Narrow',
+      standard: 'Standard',
+      wide: 'Wide',
+      wider: 'Extra wide',
+      none: 'No limit',
+    } as Record<string, string>,
+    sectionSummary: 'Section summary',
+    addSummary: 'Add summary',
+    editSummary: 'Edit summary',
+    summaryOf: (title: string) => `of the section “${title}”`,
+    noSummariesYet:
+      'No section has a summary yet, so every section still shows its full text. Use “Add summary” beside a section heading to write one.',
+    citationQuote: 'direct quotation',
+    citedAs: 'Cited as',
+    useKinds: { quote: 'Quotation', paraphrase: 'Paraphrase', synthesis: 'Synthesis' } as Record<
+      string,
+      string
+    >,
+    useCount: (n: number) => `${String(n)} times`,
+    useNote: (note: string) => `Note: ${note}`,
+    outlineNested: 'Sections',
+  },
+
+  summary: {
+    addTitle: 'Add section summary',
+    editTitle: 'Edit section summary',
+    explain: (title: string) =>
+      `Summary of “${title}”. It stays visible under the heading in both views. Choosing Summaries hides the rest of this section; Full detail shows both.`,
+    label: 'Summary',
+    hint: 'One short paragraph of plain text. Bold, italic, code and links work; headings, lists, citations and images do not belong here.',
+    required: 'Write the summary, or choose Remove summary.',
+    save: 'Save summary',
+    saving: 'Saving…',
+    remove: 'Remove summary',
+    saved: 'Summary saved.',
+    removed: 'Summary removed.',
+    stale: 'This section changed since you opened it. Nothing was saved.',
+    reload: 'Reload article',
   },
 
   media: {
@@ -280,7 +323,7 @@ export const S = {
     preview: 'Preview',
     outline: 'Outline',
     outlineNote:
-      'Section IDs are kept for you. Moving a heading keeps its links, citations and progress.',
+      'Section IDs are kept for you. Moving a heading keeps its links, citations and progress. A section’s summary is written in reading mode, beside its heading.',
     insert: 'Insert',
     insertLink: 'Internal link…',
     insertCitation: 'Citation…',
@@ -303,15 +346,37 @@ export const S = {
     insertClaimHint: 'Mark an explicit factual statement',
     insertMediaHint: 'Upload an image, audio or video',
     insertCalloutHint: 'Highlight a note, tip or warning',
+    insertSummary: 'Section summary',
+    insertSummaryHint: 'Add one in reading mode, beside a heading',
     uploadMedia: 'Upload media',
     discard: 'Discard changes',
     save: 'Save…',
     viewArticle: 'View article',
     viewArticleNamed: (title: string) => `View article “${title}”`,
     editingLabel: 'Editing',
-    editCitation: 'Edit citation…',
+    editCitation: 'Edit insert…',
     editCitationHint: 'The cursor is in a citation: change this one use of the source.',
-    noCitationHere: 'Place the cursor inside a citation to edit it.',
+    noCitationHere: 'Place the cursor inside a citation, claim, callout, image or link to edit it.',
+    insertNames: {
+      citation: 'citation',
+      claim: 'claim',
+      callout: 'callout',
+      media: 'image or media file',
+      link: 'link',
+    } as Record<string, string>,
+    cursorIn: (what: string) => `The cursor is in a ${what}.`,
+    editThat: (what: string) => `Edit ${what}…`,
+    insertsTitle: (n: number) => `Other inserts in this article (${String(n)})`,
+    insertsHelp:
+      'Claims, callouts, images and links can be edited here without writing their syntax. Each Edit opens the dialog you used to insert it.',
+    insertsEmpty: 'None yet. Use Insert to add a claim, callout, image or link.',
+    insertUpdated: 'Insert updated.',
+    insertMoved: 'That insert is no longer in the text, so nothing was changed.',
+    claimNested:
+      'This claim holds other inserts. Edit its text in the source: the cursor is now there.',
+    editLink: 'Edit link target',
+    linkEditTitle: 'Change the link target',
+    linkEditHint: 'The text of the link stays as it is; only where it leads changes.',
     citationMoved: 'That citation is no longer in the text, so nothing was changed.',
     citationsTitle: (n: number) => `Citations in this article (${String(n)})`,
     citationsEmpty: 'No citations yet. Use Insert, then Citation.',
@@ -326,9 +391,10 @@ export const S = {
     unsaved: 'Unsaved changes',
     unchanged: 'No changes',
     checking: 'Checking…',
-    help: 'Tab moves to the next control. Press Control+Shift+M to turn on Tab for indenting.',
+    help: 'Tab moves to the next control. Press Control+Shift+M (the Control key, also on a Mac) or use the button to turn on Tab for indenting.',
     helpIndent:
-      'Tab indents text. Press Control+Shift+M to make Tab move to the next control again.',
+      'Tab indents text. Press Control+Shift+M (the Control key, also on a Mac) or use the button to make Tab move to the next control again.',
+    tabButton: 'Tab indents text',
     tabIndentOn: 'Tab now indents text.',
     tabIndentOff: 'Tab now moves to the next control.',
     problems: (n: number) => plural(n, 'problem', 'problems'),
@@ -391,10 +457,19 @@ export const S = {
     paraphrase: 'Paraphrase',
     paraphraseHint: 'You put the idea in your own words.',
     quote: 'Quote',
-    quoteHint: 'You copy the words exactly. Add the passage you rely on.',
+    quoteHint: 'The marked text of your article is the exact wording of the source.',
     passageLabel: 'Quoted passage',
     passageHint: 'The exact words, as they appear in the source.',
     passageRequired: 'Enter the passage you quote.',
+    quotedTextLabel: 'Quoted text',
+    quotedTextHint:
+      'The words you marked in the article. They are saved as the verbatim passage and shown between quotation marks.',
+    quotedTextEditHint:
+      'These are the words of the article that this citation marks. They are saved as the verbatim passage, and follow the article text whenever you save here. To change the wording, edit the text in the article.',
+    quotedTextChanged: (old: string) =>
+      `The passage saved so far was “${old}”. Saving replaces it with the words above.`,
+    quotedTextRequired: 'Mark the quoted words in the article first, or type them here.',
+    quotedTextWord: 'This is saved as the verbatim passage:',
     noteLabel: 'Note',
     noteHint: 'Optional. A short comment for later readers of the source list.',
     noteSingleLine: 'Keep the note on one line.',
@@ -442,6 +517,8 @@ export const S = {
     titleLabel: 'Title for the collapsed callout',
     titleHint: 'Shown while it is closed.',
     titleRequired: 'Enter a title so readers know what is inside.',
+    editTitle: 'Edit callout',
+    save: 'Save changes',
   },
 
   claim: {
@@ -453,6 +530,22 @@ export const S = {
     textRequired: 'Enter the statement.',
     insert: 'Insert claim',
     alsoCite: 'To back it with a source, use Insert, then Citation.',
+    editTitle: 'Edit claim',
+    save: 'Save changes',
+  },
+
+  mediaEdit: {
+    imageTitle: 'Edit image details',
+    audioTitle: 'Edit audio details',
+    videoTitle: 'Edit video details',
+    explain:
+      'Changes the description of the file in this place of the article. The file itself, its caption and its credit stay as they are.',
+    imageText: 'Alternative text',
+    mediaText: 'Title',
+    imageHint: 'Describe the image for people who can’t see it, or choose “Decorative”.',
+    decorative: 'Decorative image (no alternative text)',
+    required: 'Enter the text, or choose Decorative for an image.',
+    save: 'Save changes',
   },
 
   save: {
@@ -736,6 +829,10 @@ export const S = {
     singleKey: 'Single-key shortcuts',
     singleKeyHint:
       '“/” focuses Search and “?” shows the shortcut list. Turn off if they clash with your assistive technology.',
+    reading: 'Reading',
+    readingWidth: 'Reading width',
+    readingWidthHint:
+      'The widest the article text may grow on a desktop screen. “No limit” uses all the room between the page margins. Phones and tablets always use the full width.',
     tabIndent: 'Tab indents text in the editor',
     tabIndentHint: 'Off by default, so Tab always moves focus out of the editor.',
     showShortcuts: 'Show all shortcuts',
@@ -746,7 +843,10 @@ export const S = {
       ['Ctrl S', 'Save the article (opens the save dialog)'],
       ['Esc', 'Close a dialog, drawer or menu'],
       ['Ctrl K', 'Insert an internal link (editor)'],
-      ['Ctrl Shift M', 'Tab indents text / Tab moves focus (editor)'],
+      [
+        'Control Shift M',
+        'Tab indents text / Tab moves focus (editor; the Control key, also on a Mac)',
+      ],
     ] as [string, string][],
   },
 

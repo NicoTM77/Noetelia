@@ -1,10 +1,17 @@
 // Settings: appearance and keyboard (docs/design/knowledge-ui/README.md §4.7). Other settings
 // belong to later milestones.
 import { Appearance } from '../components/Appearance.tsx';
-import { useAnnounce } from '../components/ui.tsx';
+import { Field, useAnnounce } from '../components/ui.tsx';
 import { useShell } from '../app/Shell.tsx';
 import { usePageTitle } from '../lib/hooks.ts';
-import { setSetting, useSetting } from '../lib/settings.ts';
+import {
+  READING_WIDTHS,
+  isReadingWidth,
+  setReadingWidth,
+  setSetting,
+  useReadingWidth,
+  useSetting,
+} from '../lib/settings.ts';
 import { S } from '../lib/strings.ts';
 
 export function SettingsScreen() {
@@ -12,6 +19,7 @@ export function SettingsScreen() {
   const { openShortcuts } = useShell();
   const singleKey = useSetting('singleKeyShortcuts');
   const tabIndents = useSetting('tabIndents');
+  const readingWidth = useReadingWidth();
   usePageTitle(S.settings.title, announce);
 
   return (
@@ -23,6 +31,28 @@ export function SettingsScreen() {
         <section className="card" aria-labelledby="appearance-h">
           <h2 id="appearance-h">{S.settings.appearance}</h2>
           <Appearance showHints />
+        </section>
+        <section className="card" aria-labelledby="reading-h" data-desktop-only>
+          <h2 id="reading-h">{S.settings.reading}</h2>
+          <Field label={S.settings.readingWidth} hint={S.settings.readingWidthHint}>
+            {(props) => (
+              <select
+                {...props}
+                value={readingWidth}
+                data-testid="settings-reading-width"
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (isReadingWidth(next)) setReadingWidth(next);
+                }}
+              >
+                {READING_WIDTHS.map((choice) => (
+                  <option key={choice} value={choice}>
+                    {S.article.widths[choice] ?? choice}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
         </section>
         <section className="card" aria-labelledby="kb-h">
           <h2 id="kb-h">{S.settings.keyboard}</h2>

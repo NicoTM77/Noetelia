@@ -1005,6 +1005,9 @@ mark {
 
 /* ---------- Reader (shared with the editor preview) ---------- */
 
+/* Reading text is a serif at a comfortable size and leading; headings are the UI sans, so the
+   hierarchy reads at a glance: article title > section headings > body. Every size and colour is a
+   token (docs/design/knowledge-ui/tokens.json). */
 .reader {
   font-family: var(--nt-font-reading);
   font-size: var(--nt-text-reading);
@@ -1012,6 +1015,8 @@ mark {
   max-width: var(--nt-measure-reading);
   hyphens: manual;
   overflow-wrap: break-word;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
 }
 
 .reader .summary + .detail,
@@ -1019,23 +1024,145 @@ mark {
   margin-block-start: var(--nt-space-3);
 }
 
-.reader h1 {
+.reader h1,
+.reader h2,
+.reader h3,
+.reader h4,
+.reader h5,
+.reader h6 {
   font-family: var(--nt-font-ui);
+  scroll-margin-block-start: calc(var(--nt-layout-topbar) + var(--nt-space-4));
+}
+
+.reader h1 {
   font-size: var(--nt-text-2xl);
   letter-spacing: -0.02em;
 }
 
+/* Section headings: the top level is underlined and in the accent colour; deeper levels step
+   down in size, lose the accent and, from the third level, the rule. */
 .reader h2 {
-  font-family: var(--nt-font-ui);
   font-size: var(--nt-text-xl);
-  margin-block: var(--nt-space-6) var(--nt-space-2);
-  letter-spacing: -0.01em;
+  font-weight: 700;
+  line-height: var(--nt-leading-tight);
+  letter-spacing: -0.015em;
+  color: var(--nt-text-accent);
+  margin: 0;
 }
 
 .reader h3 {
-  font-family: var(--nt-font-ui);
   font-size: var(--nt-text-lg);
-  margin-block: var(--nt-space-5) var(--nt-space-2);
+  font-weight: 650;
+  line-height: var(--nt-leading-tight);
+  margin: 0;
+}
+
+.reader h4,
+.reader h5,
+.reader h6 {
+  font-size: calc(var(--nt-text-base) * 1.125);
+  font-weight: 650;
+  line-height: var(--nt-leading-tight);
+  margin: 0;
+}
+
+/* `###` is an h4 (the page title is the h1): each level below keeps stepping down, so no two of
+   the first five levels of a section share a size. */
+.reader h5 {
+  font-size: calc(var(--nt-text-base) * 1.0625);
+}
+
+.reader h6 {
+  font-size: var(--nt-text-base);
+}
+
+/* The rule under a heading belongs to the whole heading row (title and its action), so it runs
+   the full width of the section. The top level is accent-tinted and heavier. */
+.reader .section__head,
+.reader .sources > h2 {
+  padding-block-end: var(--nt-space-2);
+  border-block-end: 1px solid var(--nt-border-subtle);
+}
+
+.reader .section[data-depth='1'] > .section__head,
+.reader .sources > h2 {
+  border-block-end: 2px solid color-mix(in srgb, var(--nt-accent-base) 38%, var(--nt-bg-surface));
+}
+
+.reader .section[data-depth='4'] > .section__head,
+.reader .section[data-depth='5'] > .section__head,
+.reader .section[data-depth='6'] > .section__head {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
+
+.reader .sources {
+  margin-block-start: var(--nt-space-7);
+}
+
+.reader .sources > h2 {
+  margin-block-end: var(--nt-space-3);
+}
+
+/* Sections: space between them, a quiet rail for the nested ones, so where a section begins and
+   how deep it is can be seen without reading the heading. */
+.reader .section {
+  margin-block-start: var(--nt-space-7);
+}
+
+.reader .section:first-child,
+.reader .tldr + .section {
+  margin-block-start: var(--nt-space-6);
+}
+
+.reader .section[data-depth='1'] ~ .section[data-depth='1'] {
+  padding-block-start: var(--nt-space-2);
+}
+
+.reader .section[data-depth='2'],
+.reader .section[data-depth='3'],
+.reader .section[data-depth='4'],
+.reader .section[data-depth='5'],
+.reader .section[data-depth='6'] {
+  margin-block-start: var(--nt-space-6);
+  padding-inline-start: var(--nt-space-4);
+  border-inline-start: 3px solid var(--nt-border-subtle);
+}
+
+.reader .section[data-depth='3'],
+.reader .section[data-depth='4'],
+.reader .section[data-depth='5'],
+.reader .section[data-depth='6'] {
+  margin-block-start: var(--nt-space-5);
+}
+
+.section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--nt-space-2) var(--nt-space-4);
+  margin-block-end: var(--nt-space-4);
+}
+
+.section__head > :first-child {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.reader .tldr h2 {
+  border: 0;
+}
+
+.section__action {
+  flex: none;
+  color: var(--nt-text-secondary);
+  font-family: var(--nt-font-ui);
+}
+
+.reader .body > :first-child,
+.reader .detail > :first-child {
+  margin-block-start: 0;
 }
 
 .reader p + p,
@@ -1091,8 +1218,8 @@ mark {
 }
 
 .reader .tldr {
-  margin-block: var(--nt-space-4) var(--nt-space-5);
-  padding: var(--nt-space-4);
+  margin-block: 0 var(--nt-space-2);
+  padding: var(--nt-space-4) var(--nt-space-5);
   border-inline-start: 4px solid var(--nt-accent-base);
   background: var(--nt-bg-sunken);
   border-radius: 0 var(--nt-radius-md) var(--nt-radius-md) 0;
@@ -1104,46 +1231,193 @@ mark {
   color: var(--nt-text-secondary);
 }
 
+/* The summary of one section: set apart from the text it stands for, and always visible. */
 .reader .summary {
-  color: var(--nt-text-secondary);
-  font-style: italic;
+  padding: var(--nt-space-3) var(--nt-space-4);
+  border-inline-start: 3px solid var(--nt-accent-base);
+  background: color-mix(in srgb, var(--nt-accent-subtle) 45%, var(--nt-bg-surface));
+  border-radius: 0 var(--nt-radius-md) var(--nt-radius-md) 0;
+  color: var(--nt-text-primary);
 }
 
 .reader[data-detail='summary'] .detail {
   display: none;
 }
 
+/* Citation markers: `[1]`, or `[1, p. 12]` when this citation names a place in the source. */
 .reader .cite {
   font-family: var(--nt-font-ui);
-  font-size: 0.75em;
-  vertical-align: super;
-  line-height: 0;
-  padding: 0.2em 0.25em;
+  font-size: 0.78em;
+  font-weight: 650;
+  line-height: 1.2;
+  vertical-align: baseline;
+  white-space: nowrap;
+  padding: 0.1em 0.3em;
   min-width: var(--nt-target-min);
+  min-height: 0;
   display: inline-block;
   text-align: center;
+  color: var(--nt-text-accent);
 }
 
-.reader .callout {
+.reader .cite[data-kind='quote'] {
+  border-color: var(--nt-accent-base);
+  background: var(--nt-accent-subtle);
+}
+
+/* A direct quotation: visible opening and closing marks and a tint, so where the quoted words
+   start and end is plain, and a paraphrase (no marks) is told apart. Marks are generated content,
+   not text: copying the article never copies them. */
+.reader q.quote {
+  quotes: '\201C' '\201D' '\2018' '\2019';
+  padding-inline: 0.15em;
+  border-radius: var(--nt-radius-sm);
+  background: color-mix(in srgb, var(--nt-accent-subtle) 65%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.reader q.quote:lang(de) {
+  quotes: '\201E' '\201C' '\201A' '\2018';
+}
+
+.reader q.quote::before,
+.reader q.quote::after {
+  color: var(--nt-accent-base);
+  font-family: var(--nt-font-ui);
+  font-weight: 800;
+}
+
+.reader .quote-block {
+  position: relative;
   margin-block: var(--nt-space-4);
-  padding: var(--nt-space-3) var(--nt-space-4);
+  padding: var(--nt-space-2) var(--nt-space-4) var(--nt-space-2) var(--nt-space-6);
+  border-inline-start: 4px solid var(--nt-accent-base);
+  border-radius: 0 var(--nt-radius-md) var(--nt-radius-md) 0;
+  background: color-mix(in srgb, var(--nt-accent-subtle) 65%, transparent);
+}
+
+.reader .quote-block::before,
+.reader .quote-block::after {
+  position: absolute;
+  font-family: var(--nt-font-ui);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--nt-accent-base);
+}
+
+.reader .quote-block::before {
+  content: '\201C';
+  inset-block-start: var(--nt-space-2);
+  inset-inline-start: var(--nt-space-2);
+}
+
+.reader .quote-block::after {
+  content: '\201D';
+  inset-block-end: calc(var(--nt-space-2) * -0.25);
+  inset-inline-end: var(--nt-space-3);
+}
+
+/* Callouts keep their type colour, box and header in both states. The collapsible one is a
+   <details> that is the box itself: closing it folds the text inside the coloured box and never
+   the box inside a separate disclosure. */
+.reader .callout {
+  --callout-fg: var(--nt-info-fg);
+  --callout-bg: var(--nt-info-bg);
+  margin-block: var(--nt-space-5);
+  border: 1px solid color-mix(in srgb, var(--callout-fg) 55%, var(--callout-bg));
   border-radius: var(--nt-radius-md);
-  border: 1px solid currentcolor;
-  background: var(--nt-info-bg);
-  color: var(--nt-info-fg);
+  background: var(--callout-bg);
+  color: var(--callout-fg);
   font-family: var(--nt-font-ui);
   font-size: var(--nt-text-base);
+  line-height: var(--nt-leading-ui);
+  overflow: hidden;
 }
 
-.reader .callout > p,
-.reader .callout > .callout__title + p {
-  color: var(--nt-text-primary);
+.reader .callout[data-kind='tip'] {
+  --callout-fg: var(--nt-success-fg);
+  --callout-bg: var(--nt-success-bg);
+}
+
+.reader .callout[data-kind='warning'] {
+  --callout-fg: var(--nt-warning-fg);
+  --callout-bg: var(--nt-warning-bg);
+}
+
+.reader .callout[data-kind='important'] {
+  --callout-fg: var(--nt-danger-fg);
+  --callout-bg: var(--nt-danger-bg);
 }
 
 .reader .callout__title {
-  font-weight: 700;
   display: flex;
   gap: var(--nt-space-2);
+  align-items: center;
+  margin: 0;
+  padding: var(--nt-space-2) var(--nt-space-4);
+  font-weight: 700;
+  color: var(--callout-fg);
+  background: color-mix(in srgb, var(--callout-fg) 10%, var(--callout-bg));
+}
+
+.reader .callout__body {
+  padding: var(--nt-space-3) var(--nt-space-4) var(--nt-space-4);
+  color: var(--nt-text-primary);
+}
+
+.reader .callout__body > :first-child {
+  margin-block-start: 0;
+}
+
+.reader .callout__body > :last-child {
+  margin-block-end: 0;
+}
+
+.reader .callout--collapsible > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: var(--nt-target-control);
+}
+
+.reader .callout--collapsible > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The chevron is drawn with borders; it turns when the box is open. */
+.reader .callout--collapsible > summary::after {
+  content: '';
+  flex: none;
+  margin-inline-start: auto;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-inline-end: 2px solid currentcolor;
+  border-block-end: 2px solid currentcolor;
+  transform: translateY(-0.125rem) rotate(45deg);
+}
+
+.reader .callout--collapsible[open] > summary::after {
+  transform: translateY(0.125rem) rotate(-135deg);
+}
+
+.reader .callout--collapsible > summary:focus-visible {
+  outline-offset: -3px;
+}
+
+.reader .disclosure-block {
+  margin-block: var(--nt-space-4);
+  padding: var(--nt-space-2) var(--nt-space-4);
+  border: 1px solid var(--nt-border-subtle);
+  border-radius: var(--nt-radius-md);
+}
+
+.reader .disclosure-block > summary {
+  cursor: pointer;
+  font-family: var(--nt-font-ui);
+  font-weight: 650;
+  min-height: var(--nt-target-control);
+  display: flex;
   align-items: center;
 }
 
@@ -1187,11 +1461,149 @@ mark {
   text-decoration: underline wavy;
 }
 
+/* Where each source is cited, and at which pinpoint (reading mode). */
+.reader .source-uses {
+  list-style: none;
+  margin: var(--nt-space-1) 0 0;
+  padding: 0;
+  display: grid;
+  gap: var(--nt-space-1);
+  font-family: var(--nt-font-ui);
+  font-size: var(--nt-text-sm);
+}
+
+.reader .source-uses li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--nt-space-2);
+  align-items: baseline;
+}
+
+.reader .source-uses__kind {
+  font-weight: 650;
+}
+
+.reader .source-uses__where {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Article page: head, reading surface, side panels ---------- */
+
+/* The head: the breadcrumb is a quiet trail, the title is the largest thing on the page, and the
+   controls sit in two rows of their own with room between them. */
 .article-head {
   display: grid;
-  gap: var(--nt-space-3);
-  margin-block-end: var(--nt-space-4);
-  max-width: var(--nt-measure-reading);
+  gap: var(--nt-space-4);
+  margin-block-end: var(--nt-space-5);
+  padding-block-start: var(--nt-space-2);
+}
+
+.breadcrumb--quiet ol {
+  font-size: var(--nt-text-xs);
+  color: var(--nt-text-secondary);
+  gap: 0 var(--nt-space-2);
+}
+
+.breadcrumb--quiet a,
+.breadcrumb--quiet a:visited {
+  color: var(--nt-text-secondary);
+  text-decoration-thickness: 1px;
+}
+
+.breadcrumb--quiet a:hover {
+  color: var(--nt-text-link);
+}
+
+.reader-title {
+  font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
+  font-weight: 760;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nt-space-1) var(--nt-space-4);
+  margin: 0;
+}
+
+.article-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nt-space-3) var(--nt-space-5);
+  padding-block: var(--nt-space-3) 0;
+  border-block-start: 1px solid var(--nt-border-subtle);
+}
+
+@media (max-width: 47.99rem) {
+  .article-bar > .toolbar {
+    flex: 1 1 100%;
+  }
+}
+
+.article-view {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nt-space-3) var(--nt-space-6);
+}
+
+.article-view__detail,
+.article-view__width {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nt-space-2);
+}
+
+.article-view__width label {
+  font-size: var(--nt-text-sm);
+  color: var(--nt-text-secondary);
+}
+
+.article-view__width select {
+  width: auto;
+}
+
+.article-hint {
+  max-width: 60ch;
+}
+
+/* Open/closed state of a panel toggle: accent tint, accent outline and a bar under the label
+   when open; the neutral outline when closed. The label and aria-expanded say it as well. */
+.btn--toggle[data-open='true'],
+.btn--toggle[aria-pressed='true'] {
+  background: var(--nt-accent-subtle);
+  border-color: var(--nt-accent-base);
+  color: var(--nt-text-accent);
+  box-shadow: inset 0 -3px 0 var(--nt-accent-base);
+}
+
+.btn--toggle[data-open='true']:hover,
+.btn--toggle[aria-pressed='true']:hover {
+  background: var(--nt-bg-selected);
+}
+
+/* The reading surface: the text sits in its own bordered sheet, apart from the controls. */
+.reader-surface {
+  padding: var(--nt-space-5) var(--nt-space-4) var(--nt-space-6);
+  background: var(--nt-bg-surface);
+  border: 1px solid var(--nt-border-subtle);
+  border-radius: var(--nt-radius-lg);
+}
+
+.reader-surface .reader {
+  max-width: none;
+}
+
+@media (min-width: 48rem) {
+  .reader-surface {
+    padding: var(--nt-space-6) var(--nt-space-7) var(--nt-space-7);
+  }
 }
 
 .reading-layout {
@@ -1203,14 +1615,39 @@ mark {
 .reading-layout > .reader-col {
   min-width: 0;
   width: 100%;
-  max-width: var(--nt-measure-reading);
-  justify-self: center;
 }
 
+/* Desktop: the whole layout lives in the safe zone of `.page` (the same left and right edges as
+   the logo and the search box, with the page gutters kept). Open panels sit at the two edges and
+   the article takes what is left between them, with a gap on each open side; it is as wide as
+   the reading-width setting allows (a cap, not a width) and centred in that room. "No limit"
+   lifts only the cap. Below 64rem the layout is one column and the panels are dialogs. */
 @media (min-width: 64rem) {
   .reading-layout {
-    grid-template-columns: minmax(0, 1fr);
-    justify-content: center;
+    --reading-cap: 50rem;
+    column-gap: var(--nt-space-6);
+    align-items: start;
+  }
+
+  .reading-layout[data-width='narrow'] {
+    --reading-cap: 42rem;
+  }
+
+  .reading-layout[data-width='wide'] {
+    --reading-cap: 66rem;
+  }
+
+  .reading-layout[data-width='wider'] {
+    --reading-cap: 82rem;
+  }
+
+  .reading-layout[data-width='none'] {
+    --reading-cap: none;
+  }
+
+  .reading-layout > .reader-col {
+    max-width: var(--reading-cap);
+    justify-self: center;
   }
 
   .reading-layout[data-outline='open'] {
@@ -1227,12 +1664,32 @@ mark {
 
   .reading-layout .pane {
     display: block;
+    padding: var(--nt-space-4);
+    background: var(--nt-bg-surface);
+    border: 1px solid var(--nt-border-subtle);
+    border-radius: var(--nt-radius-lg);
   }
 
   .reading-layout:not([data-outline='open']) .pane--outline,
   .reading-layout:not([data-context='open']) .pane--context {
     display: none;
   }
+}
+
+/* The outline is a tree: each level steps in, with a guide line. */
+.tree--outline ul {
+  margin-inline-start: var(--nt-space-4);
+  padding-inline-start: var(--nt-space-2);
+}
+
+.tree--outline .pane-link[data-depth='1'] {
+  font-weight: 650;
+}
+
+.pane .tree--outline .pane-link {
+  min-height: var(--nt-target-control);
+  height: auto;
+  padding-block: var(--nt-space-1);
 }
 
 /* Panes below 64rem open as dialogs, so they get a real focus trap and Esc to close. */
@@ -2592,4 +3049,52 @@ fieldset legend {
 .citations li > .btn {
   flex: none;
   white-space: nowrap;
+}
+
+/* ---------- Editor: inserts that can be edited in place, the Tab setting ---------- */
+
+.insert-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nt-space-2) var(--nt-space-3);
+  margin-block: var(--nt-space-2) 0;
+  padding: var(--nt-space-2) var(--nt-space-3);
+  border: 1px solid var(--nt-border-subtle);
+  border-inline-start: 3px solid var(--nt-accent-base);
+  border-radius: var(--nt-radius-md);
+  background: var(--nt-bg-sunken);
+  font-size: var(--nt-text-sm);
+}
+
+.editor-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nt-space-2) var(--nt-space-3);
+  margin-block: var(--nt-space-2);
+}
+
+.editor-help .meta {
+  flex: 1 1 18rem;
+}
+
+/* The words of a quote that the citation dialog saves as the verbatim passage. */
+.quoted-text {
+  display: grid;
+  gap: var(--nt-space-1);
+}
+
+.quoted-text__label {
+  font-size: var(--nt-text-sm);
+  font-weight: 600;
+}
+
+.quoted-text blockquote {
+  margin: 0;
+  padding: var(--nt-space-2) var(--nt-space-3);
+  border-inline-start: 3px solid var(--nt-accent-base);
+  background: var(--nt-accent-subtle);
+  border-radius: 0 var(--nt-radius-md) var(--nt-radius-md) 0;
+  font-family: var(--nt-font-reading);
 }

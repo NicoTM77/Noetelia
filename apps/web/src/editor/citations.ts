@@ -81,13 +81,20 @@ export function locatorSummary(locator: Locator): string {
 
 // --- scanning -------------------------------------------------------------------------------------
 
-interface Parsed {
+export interface ParsedAttributes {
   readonly attrs: Map<string, string[]>;
   readonly end: number;
 }
 
-/** Parses `{key=value key="quoted \"value\""}` starting at the `{`; `undefined` if it is not well formed. */
-function parseAttributes(text: string, open: number): Parsed | undefined {
+/**
+ * Parses `{key=value key="quoted \"value\""}` starting at the `{`; `undefined` if it is not well
+ * formed. With `flags`, a key without a value (`decorative`) is accepted and has the value `''`.
+ */
+export function parseAttributes(
+  text: string,
+  open: number,
+  options: { flags?: boolean } = {},
+): ParsedAttributes | undefined {
   const attrs = new Map<string, string[]>();
   let at = open + 1;
   for (;;) {
@@ -97,7 +104,15 @@ function parseAttributes(text: string, open: number): Parsed | undefined {
     const keyStart = at;
     while (at < text.length && /[A-Za-z0-9_-]/u.test(text.charAt(at))) at += 1;
     const key = text.slice(keyStart, at);
-    if (key === '' || text.charAt(at) !== '=') return undefined;
+    if (key === '') return undefined;
+    if (text.charAt(at) !== '=') {
+      const next = text.charAt(at);
+      if (options.flags === true && (next === '}' || next === ' ' || next === '\t')) {
+        attrs.set(key, [...(attrs.get(key) ?? []), '']);
+        continue;
+      }
+      return undefined;
+    }
     at += 1;
     let value = '';
     if (text.charAt(at) === '"') {
@@ -127,7 +142,7 @@ function parseAttributes(text: string, open: number): Parsed | undefined {
 }
 
 /** The end of a `[label]` that starts at `open`, with nested brackets and `\` escapes. */
-function labelEnd(text: string, open: number): number | undefined {
+export function labelEnd(text: string, open: number): number | undefined {
   let depth = 0;
   for (let at = open; at < text.length; at += 1) {
     const char = text.charAt(at);
@@ -140,6 +155,11 @@ function labelEnd(text: string, open: number): number | undefined {
     }
   }
   return undefined;
+}
+
+/** A label as typed: the `\` escapes of `\`, `[` and `]` taken out. */
+export function unescapeLabel(label: string): string {
+  return label.replace(/\\([\\[\]])/gu, '$1');
 }
 
 /** Blanks out code spans, so a `:cite` that is only shown as code is not found. */
