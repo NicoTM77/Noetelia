@@ -867,6 +867,59 @@ describe('an unchanged save after a section-level write', () => {
     expect(await expectNoop(article.id)).toBe('# One\n\nA.\n\n# Two\n\nB.');
   });
 
+  const storedLayout = async (sectionId: string) =>
+    (
+      await harness.handle.db
+        .selectFrom('section')
+        .select('layout')
+        .where('id', '=', sectionId)
+        .executeTakeFirstOrThrow()
+    ).layout;
+
+  it('S1: a new TL;DR after deleting the first section keeps the submitted blank line', async () => {
+    const article = await create({ document: { source: '# One\nA.\n# Two\nB.' } });
+    const [one, two] = (await read(article.id)).sections as [any, any];
+    const dry = await me.delete(`/api/v1/sections/${one.id}?dry_run=true`, match(one.revision));
+    const token = dry.json<any>().confirmation_token;
+    const deleted = await me.delete(`/api/v1/sections/${one.id}`, {
+      ...match(one.revision),
+      ...(token === undefined ? {} : { 'x-confirmation-token': token }),
+    });
+    expect(deleted.status, deleted.text).toBe(200);
+    expect(await storedLayout(two.id)).toMatchObject({ before: '\n' }); // left behind, unused
+
+    const submitted = 'Short summary.\n\n# Two\nB.';
+    const current = await read(article.id);
+    const response = await save(current, submitted, {}, [two.id]);
+    expect(response.status, response.text).toBe(200);
+    expect(response.json<ArticleBody>().save?.revision_number).toBe(3); // 1 create, 2 delete
+    expect((await read(article.id)).document?.source).toBe(submitted);
+    // the row of Two now holds the submitted (canonical) separator, not the stale one
+    expect(await storedLayout(two.id)).toMatchObject({ gap: '\n' });
+    expect(await storedLayout(two.id)).not.toHaveProperty('before');
+    await expectNoop(article.id);
+  });
+
+  it('S2: moving a section back under its parent keeps the submitted heading line', async () => {
+    const source = '# Q\n\nq.\n\n## P\n\np.\n\n### C ###\n\nc.';
+    const article = await create({ document: { source } });
+    const [, p, c] = (await read(article.id)).sections as [any, any, any];
+    const moved = await patchSection(p.id, p.revision, { parent_id: null });
+    expect(moved.status, moved.text).toBe(200);
+    expect(await storedLayout(c.id)).toMatchObject({ heading: '### C ###' }); // unused, left behind
+
+    // P is back under Q, so C is level 3 again and the old `### C ###` would be in use again
+    const submitted = '# Q\n\nq.\n\n## P\n\np.\n\n### C\n\nc.';
+    const current = await read(article.id);
+    const response = await save(current, submitted, {}, [
+      ...(current.document?.headings.map((heading) => heading.section_id) ?? []),
+    ]);
+    expect(response.status, response.text).toBe(200);
+    expect((await read(article.id)).document?.source).toBe(submitted);
+    expect(await storedLayout(c.id)).toBeNull();
+    await expectNoop(article.id);
+  });
+
   it('still writes a revision for a real edit after such a write', async () => {
     const article = await create({ document: { source: '# One\n\nA.\n\n## Two ##\n\nB.' } });
     const [, two] = (await read(article.id)).sections as [any, any];

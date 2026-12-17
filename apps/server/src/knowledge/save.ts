@@ -1385,9 +1385,11 @@ export async function saveArticleChange(
     changed.push('cross_listing_folder_ids');
   }
   if ((next.tldr?.source ?? null) !== (before.tldr?.source ?? null)) changed.push('tldr');
-  // The stored layout counts as it is in use: members a section-level write left behind (a heading
-  // line of another title, a gap of an emptied section, the separator before a first text) are
-  // compared as absent, so an unchanged document save never writes a revision.
+  // The stored layout counts as it is in use in the context of the SUBMITTED document (its TL;DR,
+  // depth, title and text): members a section-level write left behind (a heading line of another
+  // title, a gap of an emptied section, the separator before a first text) compare as absent when
+  // unused there, so an unchanged document save writes nothing, and as present when the submitted
+  // context brings them back into use, so the section is rewritten and the Markdown round-trips.
   const plans = change.sections ?? [];
   const liveRows =
     plans.length > 0 || change.layout !== undefined
@@ -1398,15 +1400,39 @@ export async function saveArticleChange(
           .where('trashed_at', 'is', null)
           .execute()
       : [];
-  const ordered = depthFirst(liveRows);
+  const planById = new Map(plans.map((plan) => [plan.id, plan]));
+  const contextRows = [
+    ...liveRows.map((row) => {
+      const plan = planById.get(row.id);
+      return {
+        id: row.id,
+        parent_section_id: plan === undefined ? row.parent_section_id : plan.parentId,
+        position: plan === undefined ? row.position : plan.position,
+        title: plan === undefined ? row.title : plan.title,
+        body: plan?.body === undefined ? row.body_source : plan.body.source,
+        layout: storedLayout(row.layout),
+      };
+    }),
+    ...plans
+      .filter((plan) => plan.isNew)
+      .map((plan) => ({
+        id: plan.id,
+        parent_section_id: plan.parentId,
+        position: plan.position,
+        title: plan.title,
+        body: plan.body?.source ?? '',
+        layout: null as SectionLayout | null,
+      })),
+  ];
+  const ordered = depthFirst(contextRows);
   const inUse = effectiveLayouts({
-    tldr: before.tldr?.source ?? null,
+    tldr: next.tldr?.source ?? null,
     layout: before.layout ?? null,
     sections: ordered.map(({ row, depth }) => ({
       level: depth,
       title: row.title,
-      body: row.body_source,
-      layout: storedLayout(row.layout),
+      body: row.body,
+      layout: row.layout,
     })),
   });
   const inUseSection = new Map(ordered.map(({ row }, index) => [row.id, inUse.sections[index]]));
