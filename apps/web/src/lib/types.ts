@@ -303,6 +303,16 @@ export interface Source extends SourceSummary {
   claim_count: number;
 }
 
+/** One row of `source.usages`: a live section whose current saved body cites the source (G-5). */
+export interface SourceUsage {
+  article_id: Id;
+  article_title: string;
+  section_id: Id;
+  section_title: string;
+  /** Distinct citations of the source in this section, prose and claim-attached alike (>= 1). */
+  citation_count: number;
+}
+
 export interface CitationSourceRef {
   source_id: Id;
   locator: Record<string, unknown> | null;

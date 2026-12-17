@@ -12,10 +12,11 @@ import { Banner, Empty, ErrorBanner, Icon, Skeleton, useAnnounce } from '../comp
 import { isApiError } from '../lib/api.ts';
 import { relativeTime } from '../lib/format.ts';
 import { usePageTitle, useResetOnChange } from '../lib/hooks.ts';
-import { flatten, keys, useSource, useSources, useSourceUsage } from '../lib/queries.ts';
+import { flatten, keys, useSource, useSources, useSourceUsages } from '../lib/queries.ts';
 import { SOURCE_TYPES, authorNames, doiUrl, sourceTypeLabel } from '../lib/sources.ts';
 import { S } from '../lib/strings.ts';
 import type { Source, SourceSummary } from '../lib/types.ts';
+import { groupUsages, totalCitations } from '../lib/usages.ts';
 
 export interface SourcesSearch {
   q?: string | undefined;
@@ -334,36 +335,46 @@ export function SourcesScreen({ search }: { search: SourcesSearch }) {
 
 // --- the detail -----------------------------------------------------------------------------------
 
-function UsageList({ source }: { source: Source }) {
-  const [max, setMax] = useState(300);
-  const usage = useSourceUsage(source.id, max);
+export function UsageList({ source }: { source: Source }) {
+  const usage = useSourceUsages(source.id);
+  const rows = flatten(usage.data);
+  const groups = groupUsages(rows);
+  const failedFirst = usage.isError && usage.data === undefined;
+  const failedNext = usage.isError && usage.data !== undefined;
+  // "Complete" is said only when the server gave a last page: no next cursor and no failure.
+  const complete = usage.isSuccess && !usage.hasNextPage;
   return (
-    <section className="card" aria-labelledby="cited-in">
+    <section className="card" aria-labelledby="cited-in" data-testid="cited-in">
       <h2 id="cited-in">{S.sources.citedIn}</h2>
       <p className="meta">{S.sources.citedInIntro}</p>
       {usage.isPending && <Skeleton rows={2} label={S.sources.usageLoading} />}
-      {usage.isError && <Banner tone="danger" role="alert" title={S.sources.usageFailed} />}
-      {usage.isSuccess && usage.data.articles.length === 0 && (
-        <p data-testid="usage-none">{S.sources.usageNone}</p>
+      {failedFirst && (
+        <ErrorBanner
+          error={usage.error}
+          what={S.sources.usageWhat}
+          onRetry={() => void usage.refetch()}
+        />
       )}
-      {usage.isSuccess && usage.data.articles.length > 0 && (
+      {complete && rows.length === 0 && <p data-testid="usage-none">{S.sources.usageNone}</p>}
+      {groups.length > 0 && (
         <ul className="usage" data-testid="usage-list">
-          {usage.data.articles.map((article) => (
-            <li key={article.articleId}>
-              <Link to="/articles/$articleId" params={{ articleId: article.articleId }}>
-                {article.title}
+          {groups.map((group) => (
+            <li key={group.articleId}>
+              <Link to="/articles/$articleId" params={{ articleId: group.articleId }}>
+                {group.title}
               </Link>
               <ul>
-                {article.sections.map((section) => (
-                  <li key={section.sectionId}>
+                {group.sections.map((row) => (
+                  <li key={row.section_id}>
                     <Link
                       to="/articles/$articleId"
-                      params={{ articleId: article.articleId }}
-                      hash={`section-${section.sectionId}`}
+                      params={{ articleId: row.article_id }}
+                      hash={`section-${row.section_id}`}
+                      aria-label={S.sources.usageOpenSection(row.section_title, row.article_title)}
                     >
-                      {section.title}
+                      {row.section_title}
                     </Link>
-                    <span className="meta">{S.sources.usageSection(section.citations)}</span>
+                    <span className="meta">{S.sources.usageSection(row.citation_count)}</span>
                   </li>
                 ))}
               </ul>
@@ -371,25 +382,31 @@ function UsageList({ source }: { source: Source }) {
           ))}
         </ul>
       )}
-      {usage.isSuccess && (
-        <div className="usage__foot">
-          <p className="meta">
-            {usage.data.complete
-              ? S.sources.usageComplete(usage.data.articlesRead)
-              : S.sources.usageProgress(usage.data.articlesRead)}
-            {source.citation_count > usage.data.citationsFound && !usage.data.complete
-              ? ` ${S.sources.usageGap(usage.data.citationsFound, source.citation_count)}`
-              : ''}
+      {failedNext && (
+        <ErrorBanner
+          error={usage.error}
+          what={S.sources.usageWhat}
+          onRetry={() => void usage.fetchNextPage()}
+        />
+      )}
+      {rows.length > 0 && (
+        <div className="usage__foot" data-testid="usage-foot">
+          <p className="meta" role="status">
+            {complete
+              ? S.sources.usageComplete(rows.length, groups.length, totalCitations(rows))
+              : failedNext
+                ? S.sources.usageMoreFailed
+                : S.sources.usageProgress(rows.length)}
           </p>
-          {!usage.data.complete && (
+          {usage.hasNextPage && !failedNext && (
             <button
               className="btn btn--sm"
               type="button"
-              onClick={() => {
-                setMax((current) => current + 300);
-              }}
+              data-testid="usage-more"
+              disabled={usage.isFetchingNextPage}
+              onClick={() => void usage.fetchNextPage()}
             >
-              {S.sources.usageMore}
+              {usage.isFetchingNextPage ? S.sources.usageMoreLoading : S.sources.usageMore}
             </button>
           )}
         </div>

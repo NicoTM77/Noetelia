@@ -194,17 +194,26 @@ export function escapeLabel(text: string): string {
     .replace(/\n/g, ' ');
 }
 
-export function LinkPicker(props: {
+export function LinkPicker({
+  editing = false,
+  ...props
+}: {
   open: boolean;
   onClose: () => void;
   onPick: (item: PickerItem) => void;
+  /** The target of an existing link is being changed: its text stays. */
+  editing?: boolean;
 }) {
   return (
     <PickerDialog
       {...props}
-      title="Insert internal link"
+      title={editing ? S.editor.linkEditTitle : 'Insert internal link'}
       searchLabel="Find an article or section"
-      hint="Type the start of a title. Enter inserts the first result."
+      hint={
+        editing
+          ? `${S.editor.linkEditHint} Enter chooses the first result.`
+          : 'Type the start of a title. Enter inserts the first result.'
+      }
       load={linkLoader}
       testId="dlg-link"
     />

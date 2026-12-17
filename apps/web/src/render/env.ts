@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { BlockNode, InlineNode, InternalLinkKind } from '@noetelia/content';
 
+import { locatorText } from '../lib/locator.ts';
 import type { EntityLink, Language, MediaDescriptor, SourceSummary } from '../lib/types.ts';
 
 /** What the renderer may know about the world around an AST (the `included` bundle, SECURITY §4.3.1). */
@@ -13,7 +14,19 @@ export interface ReaderEnv {
   readonly videoFrameOrigins: readonly string[];
   /** Citation numbers by source id, in order of first citation. */
   readonly citeNumbers: ReadonlyMap<string, number>;
+  /** How each cited source is used: one entry per distinct way (kind, pinpoint, note), in order. */
+  readonly citeUses: ReadonlyMap<string, readonly CiteUse[]>;
   readonly language: Language;
+}
+
+/** One distinct use of a source: citations of the same kind, pinpoint and note are one entry. */
+export interface CiteUse {
+  readonly kind: 'quote' | 'paraphrase' | 'synthesis';
+  /** `p. 12`, `pp. 12–14`, …; empty when the citation names no place in the source. */
+  readonly locator: string;
+  readonly note: string | null;
+  /** How many citations of the article use the source in exactly this way. */
+  readonly count: number;
 }
 
 export const EMPTY_ENV: ReaderEnv = {
@@ -22,6 +35,7 @@ export const EMPTY_ENV: ReaderEnv = {
   media: new Map(),
   videoFrameOrigins: [],
   citeNumbers: new Map(),
+  citeUses: new Map(),
   language: 'en',
 };
 
@@ -48,8 +62,29 @@ export function makeEnv(
     media: new Map((included?.media ?? []).map((m) => [m.id, m])),
     videoFrameOrigins: options.videoFrameOrigins ?? [],
     citeNumbers: numberCitations(blocks),
+    citeUses: collectCiteUses(blocks),
     language: options.language,
   };
+}
+
+/** The distinct ways each source is cited, in order of first use (pure). */
+export function collectCiteUses(blocks: readonly BlockNode[]): ReadonlyMap<string, CiteUse[]> {
+  const uses = new Map<string, CiteUse[]>();
+  walk(blocks, (node) => {
+    if (node.type !== 'citation' && node.type !== 'citation_block') return;
+    for (const source of node.sources) {
+      const locator = locatorText(source.locator);
+      const list = uses.get(source.source_id) ?? [];
+      const at = list.findIndex(
+        (use) => use.kind === node.kind && use.locator === locator && use.note === node.note,
+      );
+      const existing = list[at];
+      if (existing !== undefined) list[at] = { ...existing, count: existing.count + 1 };
+      else list.push({ kind: node.kind, locator, note: node.note, count: 1 });
+      uses.set(source.source_id, list);
+    }
+  });
+  return uses;
 }
 
 type Visit = (node: InlineNode | BlockNode) => void;

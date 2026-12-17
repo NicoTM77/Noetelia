@@ -23,10 +23,10 @@ import type {
   SessionState,
   Source,
   SourceSummary,
+  SourceUsage,
   Tag,
   TrashItem,
 } from './types.ts';
-import { findUsage } from './usage.ts';
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -49,7 +49,7 @@ export const keys = {
   revision: (id: string) => ['revision', id] as const,
   sources: (filters: object) => ['sources', filters] as const,
   source: (id: string) => ['source', id] as const,
-  sourceUsage: (id: string, max: number) => ['source', id, 'usage', max] as const,
+  sourceUsages: (id: string) => ['source', id, 'usages'] as const,
   section: (id: string) => ['section', id] as const,
   changes: (filters: object) => ['changes', filters] as const,
   trash: ['trash'] as const,
@@ -230,12 +230,22 @@ export function useSource(id: string) {
   });
 }
 
-/** Where the source is cited (`src/lib/usage.ts`): read on demand and cached while the page is open. */
-export function useSourceUsage(id: string, maxArticles: number) {
-  return useQuery({
-    queryKey: keys.sourceUsage(id, maxArticles),
-    staleTime: 60_000,
-    queryFn: ({ signal }) => findUsage(id, { maxArticles, signal }),
+/**
+ * Where the source is cited: the pages of `source.usages` (G-5), one row per live section of the
+ * current saved content. Always revalidated on mount, so a citation that was removed in the
+ * editor is gone when the source is opened again.
+ */
+export function useSourceUsages(id: string) {
+  return useInfiniteQuery({
+    queryKey: keys.sourceUsages(id),
+    staleTime: 0,
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      getJson<Page<SourceUsage>>(`/sources/${encodeURIComponent(id)}/usages`, {
+        query: { limit: 50, cursor: pageParam },
+        signal,
+      }),
+    getNextPageParam: (last: Page<SourceUsage>) => last.next_cursor ?? undefined,
   });
 }
 

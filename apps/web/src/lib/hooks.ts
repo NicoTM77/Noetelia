@@ -95,12 +95,42 @@ export function usePageTitle(
       if (focused.current) return;
       focused.current = true;
       announce?.(S.routeAnnouncement(title));
+      // An address that names a place on the page (`#section-…`) puts the reader there: that
+      // target takes the focus (`useScrollToHash`), not the page heading above it.
+      if (window.location.hash.length > 1) return;
       document.querySelector<HTMLElement>('main h1')?.focus();
     });
     return () => {
       cancelAnimationFrame(frame);
     };
   }, [title, announce, initial]);
+}
+
+/**
+ * Once the content has rendered (`ready`), scrolls to the element that the address names and
+ * moves focus to it, so a link that opens "this section of that article" lands exactly there even
+ * when the article had to be fetched first (the router can only scroll to what already exists).
+ */
+export function useScrollToHash(hash: string, ready: boolean): void {
+  useEffect(() => {
+    if (!ready || hash === '') return;
+    let id = hash;
+    try {
+      id = decodeURIComponent(hash);
+    } catch {
+      // keep the raw value
+    }
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(id);
+      if (target === null) return;
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [hash, ready]);
 }
 
 // --- keyboard ----------------------------------------------------------------------------------

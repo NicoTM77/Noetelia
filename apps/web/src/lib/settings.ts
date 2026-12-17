@@ -44,6 +44,7 @@ export function setSetting(name: BooleanSetting, value: boolean): void {
 /** Test helper: forget the remembered values. */
 export function resetSettingsForTest(): void {
   memory.clear();
+  readingWidthMemory = undefined;
   for (const listener of listeners) listener();
 }
 
@@ -60,4 +61,48 @@ export function useSetting(name: BooleanSetting): boolean {
     () => read(name),
     () => DEFAULTS[name],
   );
+}
+
+// --- reading width -------------------------------------------------------------------------------
+
+/**
+ * The widest the article column of the reader may grow on a desktop screen. A maximum, not a
+ * width: the column is narrower whenever a side panel is open or the window is small. `none`
+ * lifts only this cap; the page gutters and the safe zone between the logo and the search box
+ * stay (`.reading-layout` in app.css).
+ */
+export const READING_WIDTHS = ['narrow', 'standard', 'wide', 'wider', 'none'] as const;
+export type ReadingWidth = (typeof READING_WIDTHS)[number];
+
+export const DEFAULT_READING_WIDTH: ReadingWidth = 'standard';
+const READING_WIDTH_KEY = 'noetelia.reading-width';
+let readingWidthMemory: ReadingWidth | undefined;
+
+export function isReadingWidth(value: unknown): value is ReadingWidth {
+  return typeof value === 'string' && (READING_WIDTHS as readonly string[]).includes(value);
+}
+
+export function getReadingWidth(): ReadingWidth {
+  if (readingWidthMemory !== undefined) return readingWidthMemory;
+  try {
+    const raw = window.localStorage.getItem(READING_WIDTH_KEY);
+    if (isReadingWidth(raw)) return raw;
+  } catch {
+    // blocked storage: the default applies
+  }
+  return DEFAULT_READING_WIDTH;
+}
+
+export function setReadingWidth(value: ReadingWidth): void {
+  readingWidthMemory = value;
+  try {
+    window.localStorage.setItem(READING_WIDTH_KEY, value);
+  } catch {
+    // The choice applies until the page closes.
+  }
+  for (const listener of listeners) listener();
+}
+
+export function useReadingWidth(): ReadingWidth {
+  return useSyncExternalStore(subscribe, getReadingWidth, () => DEFAULT_READING_WIDTH);
 }

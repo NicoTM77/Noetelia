@@ -12,6 +12,8 @@ import { useResetOnChange } from '../lib/hooks.ts';
 import { S } from '../lib/strings.ts';
 import { uuidv7 } from '../lib/uuid.ts';
 
+import { calloutBlock, mediaAttributes, type MediaInsert } from './inserts.ts';
+
 export type CalloutKind = 'note' | 'tip' | 'warning' | 'important';
 
 const CALLOUTS: readonly { kind: CalloutKind; label: string; hint: string }[] = [
@@ -45,32 +47,56 @@ export function claimMarkup(statement: string, id: string = uuidv7()): string {
   return `:claim[${escapeDirectiveLabel(statement.trim())}]{id=${id}}`;
 }
 
+/** What an existing callout is made of: the same fields the Insert dialog asks for. */
+export interface CalloutValues {
+  readonly kind: CalloutKind;
+  readonly text: string;
+  readonly collapsibleTitle: string | null;
+  /** Colons of the callout fence, kept so a body with its own directives stays valid. */
+  readonly fence: number;
+}
+
 export function CalloutDialog({
   open,
   onClose,
   selection,
   onInsert,
+  existing,
 }: {
   open: boolean;
   onClose: () => void;
   /** Text selected in the editor: it becomes the callout text. */
   selection: string;
+  /** Insert: the markup with its blank lines. Edit: the callout block that replaces the old one. */
   onInsert: (markup: string) => void;
+  /** Present: the dialog edits this callout in place instead of inserting a new one. */
+  existing?: CalloutValues | undefined;
 }) {
-  const [kind, setKind] = useState<CalloutKind>('note');
-  const [text, setText] = useState(selection);
-  const [collapsible, setCollapsible] = useState(false);
-  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<CalloutKind>(existing?.kind ?? 'note');
+  const [text, setText] = useState(existing?.text ?? selection);
+  const [collapsible, setCollapsible] = useState(existing?.collapsibleTitle != null);
+  const [title, setTitle] = useState(existing?.collapsibleTitle ?? '');
   const [titleError, setTitleError] = useState<string | undefined>();
   const titleField = useRef<HTMLInputElement>(null);
   useResetOnChange(open, (isOpen) => {
     if (!isOpen) return;
-    setKind('note');
-    setText(selection);
-    setCollapsible(false);
-    setTitle('');
+    setKind(existing?.kind ?? 'note');
+    setText(existing?.text ?? selection);
+    setCollapsible(existing?.collapsibleTitle != null);
+    setTitle(existing?.collapsibleTitle ?? '');
     setTitleError(undefined);
   });
+
+  const markup = (): string =>
+    existing === undefined
+      ? calloutMarkup(kind, text, collapsible ? { title } : null)
+      : calloutBlock(
+          kind,
+          text,
+          collapsible ? { title } : null,
+          existing.fence,
+          S.callout.textPlaceholder,
+        );
 
   const submit = (): void => {
     if (collapsible && title.trim() === '') {
@@ -78,14 +104,14 @@ export function CalloutDialog({
       titleField.current?.focus();
       return;
     }
-    onInsert(calloutMarkup(kind, text, collapsible ? { title } : null));
+    onInsert(markup());
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={S.callout.title}
+      title={existing === undefined ? S.callout.title : S.callout.editTitle}
       testId="dlg-callout"
       footer={
         <>
@@ -98,7 +124,7 @@ export function CalloutDialog({
             onClick={submit}
             data-testid="callout-insert"
           >
-            {S.callout.insert}
+            {existing === undefined ? S.callout.insert : S.callout.save}
           </button>
         </>
       }
@@ -173,7 +199,7 @@ export function CalloutDialog({
         <details className="disclosure">
           <summary>{S.callout.preview}</summary>
           <pre className="markup-preview">
-            <code>{calloutMarkup(kind, text, collapsible ? { title } : null).trim()}</code>
+            <code>{markup().trim()}</code>
           </pre>
         </details>
       </ModalBody>
@@ -186,18 +212,25 @@ export function ClaimDialog({
   onClose,
   selection,
   onInsert,
+  existing,
+  onSave,
 }: {
   open: boolean;
   onClose: () => void;
   selection: string;
   onInsert: (markup: string) => void;
+  /** Present: the statement of this claim is edited in place; its ID and citations stay. */
+  existing?: string | undefined;
+  /** Edit: the new statement, which replaces the label of the claim. */
+  onSave?: ((statement: string) => void) | undefined;
 }) {
-  const [statement, setStatement] = useState(selection.replace(/\s*\n\s*/gu, ' '));
+  const start = existing ?? selection.replace(/\s*\n\s*/gu, ' ');
+  const [statement, setStatement] = useState(start);
   const [error, setError] = useState<string | undefined>();
   const field = useRef<HTMLTextAreaElement>(null);
   useResetOnChange(open, (isOpen) => {
     if (!isOpen) return;
-    setStatement(selection.replace(/\s*\n\s*/gu, ' '));
+    setStatement(start);
     setError(undefined);
   });
 
@@ -207,14 +240,15 @@ export function ClaimDialog({
       field.current?.focus();
       return;
     }
-    onInsert(claimMarkup(statement));
+    if (existing !== undefined && onSave !== undefined) onSave(statement.trim());
+    else onInsert(claimMarkup(statement));
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={S.claim.title}
+      title={existing === undefined ? S.claim.title : S.claim.editTitle}
       testId="dlg-claim"
       footer={
         <>
@@ -227,7 +261,7 @@ export function ClaimDialog({
             onClick={submit}
             data-testid="claim-insert"
           >
-            {S.claim.insert}
+            {existing === undefined ? S.claim.insert : S.claim.save}
           </button>
         </>
       }
@@ -249,7 +283,117 @@ export function ClaimDialog({
             />
           )}
         </Field>
-        <p className="hint">{S.claim.alsoCite}</p>
+        {existing === undefined && <p className="hint">{S.claim.alsoCite}</p>}
+      </ModalBody>
+    </Modal>
+  );
+}
+
+/**
+ * Edit an image, audio or video that is already in the article: its alternative text (or
+ * title) and, for an image, whether it is decorative. The upload dialog is for new files; the
+ * file, its caption and its credit are not touched.
+ */
+export function MediaDetailsDialog({
+  open,
+  onClose,
+  insert,
+  onSave,
+}: {
+  open: boolean;
+  onClose: () => void;
+  insert: MediaInsert | undefined;
+  /** The whole `{…}` attribute list to write, with the changed text and the decorative flag. */
+  onSave: (attributes: string) => void;
+}) {
+  const isImage = insert?.directive === 'image';
+  const [text, setText] = useState(insert?.text ?? '');
+  const [decorative, setDecorative] = useState(insert?.decorative ?? false);
+  const [error, setError] = useState<string | undefined>();
+  const field = useRef<HTMLInputElement>(null);
+  useResetOnChange(open, (isOpen) => {
+    if (!isOpen) return;
+    setText(insert?.text ?? '');
+    setDecorative(insert?.decorative ?? false);
+    setError(undefined);
+  });
+
+  const submit = (): void => {
+    if (insert === undefined) return;
+    if (!(isImage && decorative) && text.trim() === '') {
+      setError(S.mediaEdit.required);
+      field.current?.focus();
+      return;
+    }
+    onSave(mediaAttributes(insert, { text, decorative: isImage && decorative }));
+  };
+
+  const title =
+    insert?.directive === 'audio'
+      ? S.mediaEdit.audioTitle
+      : insert?.directive === 'video'
+        ? S.mediaEdit.videoTitle
+        : S.mediaEdit.imageTitle;
+  return (
+    <Modal
+      open={open && insert !== undefined}
+      onClose={onClose}
+      title={title}
+      testId="dlg-media"
+      footer={
+        <>
+          <button className="btn" type="button" onClick={onClose}>
+            {S.cancel}
+          </button>
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={submit}
+            data-testid="media-save"
+          >
+            {S.mediaEdit.save}
+          </button>
+        </>
+      }
+    >
+      <ModalBody>
+        <p className="hint">{S.mediaEdit.explain}</p>
+        {!(isImage && decorative) && (
+          <Field
+            label={isImage ? S.mediaEdit.imageText : S.mediaEdit.mediaText}
+            hint={isImage ? S.mediaEdit.imageHint : undefined}
+            error={error}
+          >
+            {(props) => (
+              <input
+                {...props}
+                ref={field}
+                value={text}
+                data-autofocus
+                autoComplete="off"
+                onChange={(event) => {
+                  setText(event.target.value);
+                  setError(undefined);
+                }}
+              />
+            )}
+          </Field>
+        )}
+        {isImage && (
+          <label className="choice choice--check">
+            <input
+              type="checkbox"
+              checked={decorative}
+              onChange={(event) => {
+                setDecorative(event.target.checked);
+                setError(undefined);
+              }}
+            />
+            <span>
+              <strong>{S.mediaEdit.decorative}</strong>
+            </span>
+          </label>
+        )}
       </ModalBody>
     </Modal>
   );

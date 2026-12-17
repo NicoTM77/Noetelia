@@ -18,6 +18,7 @@ import { uuidv7 } from '../lib/uuid.ts';
 
 import {
   LOCATOR_KEYS,
+  unescapeLabel,
   type CitationDirective,
   type CitationValues,
   type CiteKind,
@@ -229,17 +230,37 @@ function initialFields(citation: CitationDirective | undefined): FieldState {
   };
 }
 
+/** The words of the article that the citation marks (its label), as typed; null for a bare one. */
+function markedTextOf(citation: CitationDirective | undefined): string | null {
+  const label = citation?.label;
+  if (label === null || label === undefined) return null;
+  const text = unescapeLabel(label).trim();
+  return text === '' ? null : text;
+}
+
 function CitationFields({
   fields,
   setFields,
   errors,
   multiSource,
+  markedText,
+  typePassage,
 }: {
   fields: FieldState;
   setFields: (next: FieldState) => void;
   errors: CitationErrors;
   /** A synthesis cites several sources: its kind and pinpoints are kept as written. */
   multiSource: boolean;
+  /**
+   * The marked article text of a quote that is being edited. It is the verbatim passage, so it is
+   * shown, never asked for again; null for a citation without text of its own.
+   */
+  markedText: string | null;
+  /**
+   * The passage is typed only for an existing quote that has no marked text of its own. A new
+   * quote takes its passage from the text that is being marked, in the dialog's first field.
+   */
+  typePassage: boolean;
 }) {
   const more = LOCATOR_KEYS.filter((key) => key !== 'pages');
   const hasMore = more.some((key) => (fields.locator[key] ?? '') !== '');
@@ -285,7 +306,14 @@ function CitationFields({
           )}
         </Field>
       )}
-      {fields.kind === 'quote' && !multiSource && (
+      {fields.kind === 'quote' && !multiSource && markedText !== null && (
+        <div className="quoted-text" data-testid="quoted-text">
+          <p className="quoted-text__label">{S.citation.quotedTextWord}</p>
+          <blockquote>{fields.passage.trim() === '' ? markedText : fields.passage}</blockquote>
+          <p className="hint">{S.citation.quotedTextEditHint}</p>
+        </div>
+      )}
+      {fields.kind === 'quote' && !multiSource && markedText === null && typePassage && (
         <Field label={S.citation.passageLabel} hint={S.citation.passageHint} error={errors.passage}>
           {(props) => (
             <textarea
@@ -427,10 +455,20 @@ export function CitationDialog({
   const submit = (): void => {
     const next: CitationErrors = {};
     const passage = fields.passage.trim();
-    if (!editing && supported.trim() === '' && !canCitePrecedingText) {
-      next.supported = S.citation.supportedRequired;
+    const quoting = fields.kind === 'quote' && !multiSource;
+    const marked = editing
+      ? markedTextOf(citation)
+      : supported.trim() === ''
+        ? null
+        : supported.trim();
+    if (!editing && supported.trim() === '' && (quoting || !canCitePrecedingText)) {
+      next.supported = quoting ? S.citation.quotedTextRequired : S.citation.supportedRequired;
     }
-    if (fields.kind === 'quote' && !multiSource && passage === '') {
+    // A quote's verbatim passage is the marked text of the article: it is never asked for again.
+    // A passage that was saved with the citation is kept as it is; one without marked text (a
+    // citation that supports the text before it) is still typed.
+    const quotedPassage = !quoting ? '' : passage !== '' ? passage : (marked ?? '');
+    if (quoting && quotedPassage === '' && next.supported === undefined) {
       next.passage = S.citation.passageRequired;
     }
     if (fields.note.trim().includes('\n')) next.note = S.citation.noteSingleLine;
@@ -454,7 +492,7 @@ export function CitationDialog({
         kind: multiSource ? (citation?.kind ?? 'synthesis') : fields.kind,
         stance: fields.stance,
         sources: sourceRefs,
-        passage: !multiSource && fields.kind === 'quote' ? passage : null,
+        passage: quoting ? quotedPassage : null,
         note: fields.note.trim() === '' ? null : fields.note.trim(),
       },
       sources: summaries,
@@ -589,11 +627,17 @@ export function CitationDialog({
               )}
               {!editing && (
                 <Field
-                  label={S.citation.supportedLabel}
+                  label={
+                    fields.kind === 'quote' && !multiSource
+                      ? S.citation.quotedTextLabel
+                      : S.citation.supportedLabel
+                  }
                   hint={
-                    canCitePrecedingText
-                      ? S.citation.supportedHintOptional
-                      : S.citation.supportedHintRequired
+                    fields.kind === 'quote' && !multiSource
+                      ? S.citation.quotedTextHint
+                      : canCitePrecedingText
+                        ? S.citation.supportedHintOptional
+                        : S.citation.supportedHintRequired
                   }
                   error={errors.supported}
                 >
@@ -616,6 +660,8 @@ export function CitationDialog({
                 setFields={setFields}
                 errors={errors}
                 multiSource={multiSource}
+                markedText={editing ? markedTextOf(citation) : null}
+                typePassage={editing}
               />
             </>
           )}

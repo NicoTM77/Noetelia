@@ -253,9 +253,20 @@ export interface EditorOptions {
   readonly onSave: () => void;
   /** Ctrl/Cmd+K. */
   readonly onInsertLink: () => void;
-  /** Ctrl/Cmd+Shift+M. */
+  /** Control+Shift+M (the Control key on every platform, also on a Mac; see TAB_TOGGLE_KEY). */
   readonly onToggleTabIndents: () => void;
+  /** The cursor moved or the text changed: the offset of the cursor head. */
+  readonly onCursor?: ((head: number) => void) | undefined;
 }
+
+/**
+ * The key that turns "Tab indents text" on and off. It is the Control key on every platform:
+ * CodeMirror's `Mod` is Command on a Mac, where Command+Shift+M is Chrome's profile menu and was
+ * never what the help text says. The help text, the shortcut list and `aria-keyshortcuts` all
+ * name this binding (strings.ts), and the toolbar button next to the editor does the same without
+ * a shortcut.
+ */
+export const TAB_TOGGLE_KEY = 'Ctrl-Shift-m';
 
 export interface EditorHandle {
   readonly view: EditorView;
@@ -302,8 +313,9 @@ export function createEditor(options: EditorOptions): EditorHandle {
         },
       },
       {
-        key: 'Mod-Shift-m',
+        key: TAB_TOGGLE_KEY,
         preventDefault: true,
+        stopPropagation: true,
         run: () => {
           options.onToggleTabIndents();
           return true;
@@ -324,6 +336,9 @@ export function createEditor(options: EditorOptions): EditorHandle {
     }),
     EditorView.updateListener.of((update) => {
       if (update.docChanged) options.onChange(update.state.doc.toString());
+      if (update.docChanged || update.selectionSet) {
+        options.onCursor?.(update.state.selection.main.head);
+      }
     }),
     ...(options.nonce === undefined || options.nonce === ''
       ? []
