@@ -16,8 +16,11 @@
 # Agent instructions
 /AGENTS.md              @NicoTM77
 
-# Contract specifications, schemas and test vectors
-/spec/                  @NicoTM77
+# Contract specifications (bounded pre-v1 policy, D-087): there is deliberately NO blanket
+# `/spec/` entry until the v1 contract freeze restores it (docs/RELEASE_MANAGEMENT.md §3).
+# Only the authorization/scope matrix is owner-gated by path here; other security-sensitive,
+# data-exposure and breaking spec changes stay owner-gated by procedure (D-087, docs/GIT_WORKFLOW.md §5).
+/spec/openapi/scope-matrix.json @NicoTM77
 
 # Authentication/authorization modules: D-061 requires these to be covered. Paths are added in
 # the PR that introduces each module; later authorization modules append their own entries.

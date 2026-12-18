@@ -62,12 +62,33 @@ The repository is **public** (D-006). **[Approved]** Owner-applied rulesets (see
 
 **[Approved, D-061]** Every PR receives a `reviewer`-agent review in Kanban before merge.
 Owner approval via CODEOWNERS is required for `.github/workflows/**`, `CODEOWNERS`, `LICENSE`,
-`spec/LICENSE`, `AGENTS.md`, `spec/**` and authentication/authorization modules. The exact
-module paths must be covered when implemented; a generic approval count is not evidence that
-these paths are protected. Release PRs are merged by the owner (D-057).
+`spec/LICENSE`, `AGENTS.md`, `spec/openapi/scope-matrix.json` and authentication/authorization
+modules (the blanket `spec/**` entry of D-061 is suspended before the v1 contract freeze, see
+below). The exact module paths must be covered when implemented; a generic approval count is not
+evidence that these paths are protected. Release PRs are merged by the owner (D-057).
+
+**[Approved, D-087] Bounded pre-v1 `spec/` policy.** The blanket `/spec/` entry of `CODEOWNERS`
+is removed until the v1 contract freeze; the step in `RELEASE_MANAGEMENT.md` §3 restores it.
+Until then:
+
+- A **routine, compatible** spec change (additive, clarifying or corrective, with no effect on
+  authorization, security or data exposure) may land together with its implementation and tests
+  in one PR, with the independent `reviewer`-agent review and every required CI check on the
+  exact head. The PR body states why the change is routine and compatible.
+- These are **never routine** and keep the owner's explicit approval: authorization/scope
+  changes (`spec/openapi/scope-matrix.json` is enforced by `CODEOWNERS`), security-sensitive
+  changes, data exposure, breaking changes to a published contract, and `spec/LICENSE` (enforced
+  by `CODEOWNERS`). Outside the two enforced paths this is a **procedural** gate: the PR requests
+  the owner's review, the reviewer agent verifies the classification and blocks the merge until
+  the owner has approved, and an author never classifies a doubtful change as routine. There is
+  no blanket exception for security or compatibility changes.
+- The specification cards of D-079 for new contract areas (sync, MCP wire conventions,
+  merge/unmerge/revert, security profiles) keep their owner approval before the dependent
+  implementation starts; D-087 does not replace them.
+- Branch rulesets, required checks and the reviewer-agent requirement are unchanged.
 
 **Code-owner enforcement on `develop` — verified 2026-12-08 (BR-15, D-078):** with 0 general
-approvals, a test PR touching a CODEOWNERS path (`spec/`) was `mergeStateStatus: BLOCKED` with
+approvals, a test PR touching a CODEOWNERS path (`spec/`, then a blanket entry; see D-087) was `mergeStateStatus: BLOCKED` with
 the owner auto-requested as reviewer, while a test PR touching only an ordinary path was
 `CLEAN` (evidence on issue #5; both closed unmerged). Verification on `main` remains open: it is
 only possible once CODEOWNERS reaches `main` with the v0.1.0 release and is part of the release
