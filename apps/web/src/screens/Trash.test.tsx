@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { canPurge } from '../lib/queries.ts';
 import { S } from '../lib/strings.ts';
 import type { PurgeImpact, SessionState, TrashItem } from '../lib/types.ts';
 import { json, mockFetch, problem, renderApp } from '../test/utils.tsx';
@@ -139,6 +140,75 @@ describe('Trash: permanent deletion needs an explicit confirmation', () => {
     renderApp(<TrashScreen />);
     await screen.findByRole('heading', { name: ITEM.label });
     expect(screen.queryByRole('button', { name: /Delete permanently…/ })).toBeNull();
+  });
+
+  it('is offered on the real answer, which carries no principal (the owner’s own session)', async () => {
+    const real: SessionState = { csrf_token: SESSION.csrf_token, user: SESSION.user };
+    mockFetch(routes({ 'GET /api/v1/auth/session': () => json(real) }));
+    renderApp(<TrashScreen />);
+    expect(await screen.findByRole('button', { name: /Delete permanently…/ })).toBeTruthy();
+  });
+
+  it('is not offered when the session could not be loaded', async () => {
+    mockFetch(
+      routes({
+        'GET /api/v1/auth/session': () => problem(500, 'internal_error'),
+      }),
+    );
+    renderApp(<TrashScreen />);
+    await screen.findByRole('heading', { name: ITEM.label });
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Delete permanently…/ })).toBeNull();
+    });
+    expect(screen.getByRole('button', { name: /Restore/ })).toBeTruthy();
+  });
+
+  it('is not offered while the session is still loading', async () => {
+    mockFetch(routes({ 'GET /api/v1/auth/session': () => new Promise<Response>(() => undefined) }));
+    renderApp(<TrashScreen />);
+    await screen.findByRole('heading', { name: ITEM.label });
+    expect(screen.queryByRole('button', { name: /Delete permanently…/ })).toBeNull();
+  });
+
+  it('is not offered to a non-session principal, even one that lists admin', async () => {
+    mockFetch(
+      routes({
+        'GET /api/v1/auth/session': () =>
+          json({
+            ...SESSION,
+            principal: { type: 'agent', display_name: 'Agent', scopes: ['admin'] },
+          }),
+      }),
+    );
+    renderApp(<TrashScreen />);
+    await screen.findByRole('heading', { name: ITEM.label });
+    expect(screen.queryByRole('button', { name: /Delete permanently…/ })).toBeNull();
+  });
+});
+
+describe('canPurge', () => {
+  const owner: SessionState = { csrf_token: 'c', user: { id: 'u', username: 'nico' } };
+
+  it('denies when there is no session data', () => {
+    expect(canPurge(undefined)).toBe(false);
+    expect(canPurge({} as unknown as SessionState)).toBe(false);
+    expect(canPurge({ ...owner, csrf_token: '' })).toBe(false);
+    expect(canPurge({ ...owner, user: { id: '', username: 'nico' } })).toBe(false);
+  });
+
+  it('allows a loaded session without a principal (R3: the owner holds every scope)', () => {
+    expect(canPurge(owner)).toBe(true);
+  });
+
+  it('with an explicit principal, requires a session that holds admin', () => {
+    const principal = (type: 'session' | 'agent' | 'device', scopes: string[]): SessionState => ({
+      ...owner,
+      principal: { type, display_name: 'x', scopes },
+    });
+    expect(canPurge(principal('session', ['admin']))).toBe(true);
+    expect(canPurge(principal('session', ['knowledge:delete']))).toBe(false);
+    expect(canPurge(principal('agent', ['admin']))).toBe(false);
+    expect(canPurge(principal('device', ['admin']))).toBe(false);
   });
 });
 
