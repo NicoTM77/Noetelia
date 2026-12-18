@@ -9,7 +9,12 @@ import {
 import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema, Language } from '../db/database.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import {
+  decodeCursor,
+  encodeCursor,
+  TEXT_KEY_LENGTH,
+  type CursorBinding,
+} from '../http/pagination.ts';
 import { sourceLinkTargets, sourceSummaries } from './read-provenance.ts';
 import { depthFirst, DIALECT_VERSION } from './save.ts';
 import { tagRefsOf, type TagRef } from './tags.ts';
@@ -288,8 +293,10 @@ export async function listArticles(db: Db, options: ArticleListOptions) {
 
   const descending = options.sort.startsWith('-');
   const byTitle = options.sort.endsWith('title');
+  // The title takes part in the order and the cursor as its first TEXT_KEY_LENGTH code points.
+  const titleKey = sql`left(a.title, ${TEXT_KEY_LENGTH})`;
   const sortKey = byTitle
-    ? sql<string>`a.title`
+    ? sql<string>`left(a.title, ${TEXT_KEY_LENGTH})`
     : sql<string>`to_char(a.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
   const scope =
@@ -338,13 +345,13 @@ export async function listArticles(db: Db, options: ArticleListOptions) {
     const keyValue = byTitle ? sql`${key}` : sql`${key}::timestamptz`;
     query = query.where(
       descending
-        ? sql<boolean>`(${byTitle ? sql`a.title` : sql`a.updated_at`}, a.id) < (${keyValue}, ${id}::uuid)`
-        : sql<boolean>`(${byTitle ? sql`a.title` : sql`a.updated_at`}, a.id) > (${keyValue}, ${id}::uuid)`,
+        ? sql<boolean>`(${byTitle ? titleKey : sql`a.updated_at`}, a.id) < (${keyValue}, ${id}::uuid)`
+        : sql<boolean>`(${byTitle ? titleKey : sql`a.updated_at`}, a.id) > (${keyValue}, ${id}::uuid)`,
     );
   }
   query = descending
-    ? query.orderBy(byTitle ? sql`a.title` : sql`a.updated_at`, 'desc').orderBy('a.id', 'desc')
-    : query.orderBy(byTitle ? sql`a.title` : sql`a.updated_at`, 'asc').orderBy('a.id', 'asc');
+    ? query.orderBy(byTitle ? titleKey : sql`a.updated_at`, 'desc').orderBy('a.id', 'desc')
+    : query.orderBy(byTitle ? titleKey : sql`a.updated_at`, 'asc').orderBy('a.id', 'asc');
 
   const rows = await query.limit(options.limit + 1).execute();
   const page = rows.slice(0, options.limit);

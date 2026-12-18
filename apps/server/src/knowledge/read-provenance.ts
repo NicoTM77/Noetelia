@@ -4,7 +4,12 @@ import { sql, type Kysely } from 'kysely';
 
 import type { DatabaseSchema } from '../db/database.ts';
 import { canonicalJson } from '../http/idempotency.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import {
+  decodeCursor,
+  encodeCursor,
+  TEXT_KEY_LENGTH,
+  type CursorBinding,
+} from '../http/pagination.ts';
 import { tagRefsOf, type TagRef } from './tags.ts';
 
 /**
@@ -172,10 +177,12 @@ export async function listSources(db: Db, options: SourceListOptions) {
     options.cursor === undefined ? undefined : decodeCursor(options.key, binding, options.cursor);
 
   const byTime = options.sort === '-updated_at';
+  // The title takes part in the order and the cursor as its first TEXT_KEY_LENGTH code points.
+  const titleKey = sql`left(lower(s.title), ${TEXT_KEY_LENGTH})`;
   const descending = options.sort.startsWith('-');
   const sortKey = byTime
     ? sql<string>`to_char(s.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
-    : sql<string>`lower(s.title)`;
+    : sql<string>`left(lower(s.title), ${TEXT_KEY_LENGTH})`;
 
   let query = db
     .selectFrom('source as s')
@@ -213,7 +220,7 @@ export async function listSources(db: Db, options: SourceListOptions) {
     if (typeof key !== 'string' || typeof id !== 'string') {
       throw new Error('cursor position of the wrong shape');
     }
-    const column = byTime ? sql`s.updated_at` : sql`lower(s.title)`;
+    const column = byTime ? sql`s.updated_at` : titleKey;
     const value = byTime ? sql`${key}::timestamptz` : sql`${key}`;
     query = query.where(
       descending
@@ -221,7 +228,7 @@ export async function listSources(db: Db, options: SourceListOptions) {
         : sql<boolean>`(${column}, s.id) > (${value}, ${id}::uuid)`,
     );
   }
-  const column = byTime ? sql`s.updated_at` : sql`lower(s.title)`;
+  const column = byTime ? sql`s.updated_at` : titleKey;
   query = query
     .orderBy(column, descending ? 'desc' : 'asc')
     .orderBy('s.id', descending ? 'desc' : 'asc');

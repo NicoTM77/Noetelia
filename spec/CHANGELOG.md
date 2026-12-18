@@ -4,6 +4,16 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- Bounded text keys in cursors (card t_eb97dd24, finding O1 of t_674fbbcb): an order by user text
+  (`article.list` and `source.list` `sort=title|-title`, `folder.list` and `tag.list` by name)
+  compares only the first 64 code points of the text, then `id`, and the cursor carries the same
+  bounded key, so `next_cursor` always conforms to `Cursor` (a 200-code-point title of four-byte
+  characters made page 2 of `article.list?sort=title` a `400 too_long`). Names are at most 64 code
+  points, so their order only changes for keys that expand beyond 64 characters under NFKC; titles
+  that share their first 64 code points now follow in `id` order instead of by the rest of the
+  title. `docs/API_SPECIFICATION.md` §7 states the rule; the `sort` descriptions of `article.list`
+  and `source.list` in `v1.yaml` say so. No schema member changes; nothing is released and v1 is
+  not frozen before v0.5.0.
 - Article revision numbering and exact Markdown round trip (card t_af343a84, FR-REV-001/002/006,
   FR-KB-003/010): compatible additions to `v1.yaml`, behaviour documented in
   `API_SPECIFICATION.md` §14.3. `SectionSnapshot` and `ArticleSnapshot` gain the optional member
