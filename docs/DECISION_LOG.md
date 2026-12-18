@@ -1449,5 +1449,5 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
   edits `.github/CODEOWNERS` and so needs that approval). `CODEOWNERS` is read from the base
   branch, so that PR is itself still evaluated under the old rules.
 - **Affects:** D-061, D-079, D-080, `.github/CODEOWNERS`, `GIT_WORKFLOW.md` §5,
-  `RELEASE_MANAGEMENT.md` §3, `IMPLEMENTATION_ROADMAP.md`, `TESTING_STRATEGY.md`, `SECURITY.md`,
-  `CONTRIBUTING.md`.
+  `RELEASE_MANAGEMENT.md` §3, `API_SPECIFICATION.md` §14.1 and §14.6,
+  `IMPLEMENTATION_ROADMAP.md`, `TESTING_STRATEGY.md`, `SECURITY.md`, `CONTRIBUTING.md`.
