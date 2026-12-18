@@ -390,7 +390,7 @@ Do not publish vulnerability details, proof-of-concept payloads, sensitive logs 
 | Provenance/SBOM | GitHub artifact attestations for SLSA build provenance and SBOM; verify the image digest with `gh attestation verify`; no separate signing keys introduced |
 | Tag integrity | Compare existing stable image OCI revision with commit; immutable releases owner setting; release notes list digests; prevent stale `:dev` publishing; publish combined manifest only after both native smoke tests |
 | Reproducibility | Commit-derived `SOURCE_DATE_EPOCH`, pinned inputs and OCI version/commit metadata |
-| Review/licensing | Reviewer-agent review every PR; owner code-owner review for sensitive paths including workflows, contracts and auth modules; DCO sign-off CI; inbound = outbound licences, no CLA |
+| Review/licensing | Reviewer-agent review every PR; owner code-owner review for sensitive paths including workflows, the scope matrix and auth modules (blanket contract ownership is suspended until the v1 freeze; security-sensitive, data-exposure and breaking spec changes stay owner-gated by procedure, D-087); DCO sign-off CI; inbound = outbound licences, no CLA |
 
 Code-owner enforcement with zero general approvals is verified on `develop` (2026-12-08, evidence on issue #5; BR-15, D-078); verification on `main` follows once CODEOWNERS reaches `main` with v0.1.0 (release checklist), and tests must not assume it before then. The agent App has no administration permission (D-005); Workflows read/write is owner-granted per D-064. This does not authorize agents to change repository security settings.
 

@@ -1418,3 +1418,36 @@ re-derive projections from the event log (D-020). Language-neutral artifact and 
 - **Affects:** FR-API-001/004, NFR-SEC-004, D-013, D-014, D-051, D-055, D-077, `SECURITY.md`
   (ASVS V14.2.1), `API_SPECIFICATION.md` §4.2 R7 and §14, `spec/openapi/scope-matrix.json`,
   `spec/openapi/v1.yaml`, `spec/vectors/rest/scope-decisions.json`.
+
+### D-087 · 2026-12-18 · Bounded pre-v1 policy for `spec/` code ownership (amends D-061)
+
+- **Decision:** the owner requested (Kanban card `t_01d06c19`) that routine pre-v1 contract
+  changes stop requiring the owner's code-owner approval, without weakening review of the
+  changes that matter:
+  - The blanket `/spec/` entry of `.github/CODEOWNERS` is **removed until the v1 contract
+    freeze**. `/spec/LICENSE` and `/spec/openapi/scope-matrix.json` stay explicit `CODEOWNERS`
+    paths; every other existing pattern (workflows and `.github/`, `CODEOWNERS`, `LICENSE`,
+    `AGENTS.md`, authentication/audit modules and their migrations) is unchanged.
+  - A **routine, compatible** spec change (additive, clarifying or corrective, with no effect on
+    authorization, security or data exposure) may land with its implementation and tests in one
+    PR, subject to the independent `reviewer`-agent review and every required CI check on the
+    exact head.
+  - **No blanket exception for security or compatibility changes.** Authorization/scope
+    changes, security-sensitive changes, data exposure, breaking changes to a published contract
+    and `spec/LICENSE` keep the owner's explicit approval. Outside the two paths that
+    `CODEOWNERS` enforces this is a procedural gate: the PR requests the owner's review, the
+    reviewer agent verifies the classification and does not release the merge before the owner
+    has approved, and a doubtful change is never classified as routine.
+  - **v1 contract-freeze checklist step:** the milestone that freezes the v1 contracts (`v0.5.0`,
+    D-068; no later than before `1.0.0`) restores the blanket `/spec/` entry and verifies it
+    (`RELEASE_MANAGEMENT.md` §3).
+- **Does not change:** the branch rulesets, required checks, DCO, the reviewer-agent requirement
+  (D-061), or the D-079 specification cards for new contract areas (sync, MCP wire conventions,
+  merge/unmerge/revert, security profiles), which keep the owner's approval before the dependent
+  implementation starts.
+- **Effective:** on the owner's code-owner approval and merge of the PR that records it (the PR
+  edits `.github/CODEOWNERS` and so needs that approval). `CODEOWNERS` is read from the base
+  branch, so that PR is itself still evaluated under the old rules.
+- **Affects:** D-061, D-079, D-080, `.github/CODEOWNERS`, `GIT_WORKFLOW.md` §5,
+  `RELEASE_MANAGEMENT.md` §3, `API_SPECIFICATION.md` §14.1 and §14.6,
+  `IMPLEMENTATION_ROADMAP.md`, `TESTING_STRATEGY.md`, `SECURITY.md`, `CONTRIBUTING.md`.

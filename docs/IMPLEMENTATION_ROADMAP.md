@@ -46,7 +46,7 @@ The milestone order, names, and baseline scope below are **[Approved at the scop
 
 - **MCP is delivered per milestone:** each milestone's exit criteria include the MCP tools and evaluation tasks for the capabilities it introduces; stubbed or unsupported tools never count as delivered.
 - **Write integrity from the start:** D-051/D-052 safeguards ship with editing (v0.2/v0.3); D-030 learning effects with the learning engine (v0.4).
-- **Spec v1 freeze (v0.5.0):** no breaking changes thereafter; later features are additive minor spec versions; clients must ignore unknown fields and entity/event types. BR-10 (PRNG/seed), BR-11 (scenario evidence) and BR-12 (scheduler constants) must be decided before v0.4.0 work starts.
+- **Spec v1 freeze (v0.5.0):** the freeze includes the contract-freeze checklist step of `RELEASE_MANAGEMENT.md` §3 that restores the blanket `/spec/` code-owner entry suspended pre-v1 (D-087); no breaking changes thereafter; later features are additive minor spec versions; clients must ignore unknown fields and entity/event types. BR-10 (PRNG/seed), BR-11 (scenario evidence) and BR-12 (scheduler constants) must be decided before v0.4.0 work starts.
 
 > **D-078:** the v0.1.0 CODEOWNERS card's acceptance criteria include an enforcement test (one sensitive-path and one ordinary PR on `develop` and `main`).
 
