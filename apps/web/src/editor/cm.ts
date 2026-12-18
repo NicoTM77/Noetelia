@@ -257,6 +257,11 @@ export interface EditorOptions {
   readonly onToggleTabIndents: () => void;
   /** The cursor moved or the text changed: the offset of the cursor head. */
   readonly onCursor?: ((head: number) => void) | undefined;
+  /**
+   * The text changed (typing, an insert, an edit of an insert, undo): the offset in the new text
+   * where the last change ended. Not called for a change of the selection alone.
+   */
+  readonly onEdit?: ((at: number) => void) | undefined;
 }
 
 /**
@@ -335,7 +340,14 @@ export function createEditor(options: EditorOptions): EditorHandle {
       'data-testid': 'source-editor',
     }),
     EditorView.updateListener.of((update) => {
-      if (update.docChanged) options.onChange(update.state.doc.toString());
+      if (update.docChanged) {
+        options.onChange(update.state.doc.toString());
+        let at = 0;
+        update.changes.iterChangedRanges((_fromA, _toA, _fromB, toB) => {
+          at = toB;
+        });
+        options.onEdit?.(at);
+      }
       if (update.docChanged || update.selectionSet) {
         options.onCursor?.(update.state.selection.main.head);
       }

@@ -90,9 +90,18 @@ describe('the Tab toggle shortcut', () => {
     expect(press(editor, { key: 'Tab', code: 'Tab' })).toBe(false);
   });
 
-  it('the help text and the shortcut list name the Control key', () => {
-    expect(S.editor.help).toContain('Control+Shift+M');
-    expect(S.editor.helpIndent).toContain('Control+Shift+M');
-    expect(S.editor.help).toMatch(/Control key, also on a Mac/u);
+  it('the help text names the shortcut and the shortcut list keeps the Control-key note', () => {
+    expect(S.editor.help).toBe(
+      'Tab moves to the next control. Press Control+Shift+M or use the button to turn on Tab for indenting.',
+    );
+    expect(S.editor.helpIndent).toBe(
+      'Tab indents text. Press Control+Shift+M or use the button to make Tab move to the next control again.',
+    );
+    // The note is gone from the explanatory help in both states, and only from there.
+    expect(S.editor.help).not.toMatch(/Control key|Mac/u);
+    expect(S.editor.helpIndent).not.toMatch(/Control key|Mac/u);
+    expect(S.settings.shortcuts.map(([, what]) => what).join('\n')).toMatch(
+      /Tab indents text \/ Tab moves focus \(editor; the Control key, also on a Mac\)/u,
+    );
   });
 });
