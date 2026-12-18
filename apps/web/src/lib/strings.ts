@@ -224,6 +224,7 @@ export const S = {
     openTrash: 'Open Trash',
     edit: 'Edit',
     history: 'History',
+    moveToTrash: 'Move to Trash…',
     outline: 'Outline',
     related: 'Related and sources',
     hideOutline: 'Hide outline',
@@ -354,9 +355,6 @@ export const S = {
     viewArticle: 'View article',
     viewArticleNamed: (title: string) => `View article “${title}”`,
     editingLabel: 'Editing',
-    editCitation: 'Edit insert…',
-    editCitationHint: 'The cursor is in a citation: change this one use of the source.',
-    noCitationHere: 'Place the cursor inside a citation, claim, callout, image or link to edit it.',
     insertNames: {
       citation: 'citation',
       claim: 'claim',
@@ -390,10 +388,11 @@ export const S = {
     saved: (n: number | null) => (n === null ? 'Saved.' : `Saved as revision ${String(n)}.`),
     unsaved: 'Unsaved changes',
     unchanged: 'No changes',
+    nothingToSave: 'There is nothing to save.',
     checking: 'Checking…',
-    help: 'Tab moves to the next control. Press Control+Shift+M (the Control key, also on a Mac) or use the button to turn on Tab for indenting.',
+    help: 'Tab moves to the next control. Press Control+Shift+M or use the button to turn on Tab for indenting.',
     helpIndent:
-      'Tab indents text. Press Control+Shift+M (the Control key, also on a Mac) or use the button to make Tab move to the next control again.',
+      'Tab indents text. Press Control+Shift+M or use the button to make Tab move to the next control again.',
     tabButton: 'Tab indents text',
     tabIndentOn: 'Tab now indents text.',
     tabIndentOff: 'Tab now moves to the next control.',
@@ -745,6 +744,38 @@ export const S = {
     inTrashNote: 'In Trash. Restore it to open it again.',
     openTrash: 'Open Trash',
     articleUnknown: 'Article not shown',
+  },
+
+  // Moving a live article to Trash (article.delete, D-053). It is reversible, so the dialog asks once;
+  // only permanent deletion asks for the title to be typed.
+  moveToTrash: {
+    title: (title: string) => `Move “${title}” to Trash?`,
+    body: (title: string) =>
+      `“${title}” leaves the Library and search. Its sections and relationships go with it. You can restore it from Trash.`,
+    reason: 'Reason',
+    reasonHint: '(optional) Shown beside it in Trash.',
+    cancel: 'Cancel',
+    go: 'Move to Trash',
+    working: 'Moving to Trash…',
+    checking: 'Checking…',
+    reviewTitle: 'Review the effects',
+    reviewBody: 'These go to Trash with the article. Restoring the article brings them back.',
+    confirm: 'Confirm and move to Trash',
+    effectsLabel: 'Effects',
+    dependents: (n: number, kind: string) =>
+      kind === 'relationship'
+        ? `${plural(n, 'relationship', 'relationships')} to other items`
+        : kind === 'citation'
+          ? `${plural(n, 'citation', 'citations')} of its claims`
+          : `${String(n)} ${kind}`,
+    tokenInvalid: 'The confirmation is out of date. The effects were checked again.',
+    staleTitle: 'This article changed since you opened it.',
+    staleBody: 'It was not moved to Trash. Reload it to see the current version, then try again.',
+    reload: 'Reload article',
+    gone: 'This article is no longer in the Library. It may already be in Trash.',
+    notAllowed: 'You don’t have permission to move articles to Trash.',
+    close: 'Close',
+    moved: (title: string) => `Moved “${title}” to Trash. You can restore it there.`,
   },
 
   trash: {

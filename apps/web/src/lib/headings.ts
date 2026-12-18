@@ -108,3 +108,30 @@ export function alignSectionIds(
   }
   return result;
 }
+
+export interface HeadingNode<T> {
+  readonly item: T;
+  readonly children: HeadingNode<T>[];
+}
+
+/**
+ * Headings in document order as a tree by level: `##` nests under the nearest `#` before it, `###`
+ * under the nearest `##`, and a level that skips (`#` then `###`) nests under what is there. Reading
+ * mode builds its outline the same way (`outlineTree` in `screens/Article.tsx`, by section depth),
+ * so the editor's outline and the reader's indent alike.
+ */
+export function nestByLevel<T extends { readonly level: number }>(
+  items: readonly T[],
+): HeadingNode<T>[] {
+  const roots: HeadingNode<T>[] = [];
+  const stack: HeadingNode<T>[] = [];
+  for (const item of items) {
+    const node: HeadingNode<T> = { item, children: [] };
+    while ((stack[stack.length - 1]?.item.level ?? 0) >= item.level) stack.pop();
+    const parent = stack[stack.length - 1];
+    if (parent === undefined) roots.push(node);
+    else parent.children.push(node);
+    stack.push(node);
+  }
+  return roots;
+}

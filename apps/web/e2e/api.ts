@@ -88,6 +88,12 @@ export interface MockApi {
     uploadOverNetwork: boolean;
     /** Every request answers `401 unauthenticated` until `signIn()` (a lost session). */
     sessionLost: boolean;
+    /** The article was moved to Trash (`article.delete`); it is listed there until restored. */
+    articleTrashed: boolean;
+    /** What the article's delete reports as depending on it; any makes the dry run demand a token. */
+    deleteDependents: { entity_type: string; kind: string; count: number }[];
+    /** The next real `article.delete` answers this problem instead of trashing the article. */
+    deleteFailure: 'stale' | 'forbidden' | 'gone' | null;
   };
   count(method: string, path: RegExp | string): number;
   /** The user signed in again (elsewhere): the session is back, with a new CSRF token. */
@@ -280,6 +286,9 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
       uploadFailures: [],
       uploadOverNetwork: false,
       sessionLost: false,
+      articleTrashed: false,
+      deleteDependents: [],
+      deleteFailure: null,
     },
     signIn: () => {
       api.state.sessionLost = false;
@@ -297,7 +306,9 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
     principal: {
       type: 'session',
       display_name: 'Nico',
-      scopes: [...(options.scopes ?? ['knowledge:read', 'knowledge:write', 'admin'])],
+      scopes: [
+        ...(options.scopes ?? ['knowledge:read', 'knowledge:write', 'knowledge:delete', 'admin']),
+      ],
     },
   };
 
@@ -333,11 +344,15 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
       if (path === '/articles')
         return send(
           ok({
-            items: [summary(IDS.article, 'Spaced repetition'), summary(IDS.second, 'Interleaving')],
+            items: [
+              ...(api.state.articleTrashed ? [] : [summary(IDS.article, 'Spaced repetition')]),
+              summary(IDS.second, 'Interleaving'),
+            ],
             next_cursor: null,
           }),
         );
       if (path === `/articles/${IDS.article}`) {
+        if (api.state.articleTrashed) return send(problem(404, 'not_found'));
         const withDocument = url.searchParams.getAll('include').includes('document');
         return send(ok(article(api.state, withDocument), { ETag: `"${api.state.revision}"` }));
       }
@@ -462,6 +477,75 @@ export async function mockApi(page: Page, options: Options = {}): Promise<MockAp
           { ETag: `"${api.state.revision}"` },
         ),
       );
+    }
+
+    if (method === 'DELETE' && path === `/articles/${IDS.article}`) {
+      const dry = url.searchParams.get('dry_run') === 'true';
+      const headers = request.headers();
+      if (api.state.articleTrashed) return send(problem(404, 'not_found'));
+      if (headers['if-match'] !== `"${api.state.revision}"`)
+        return send(
+          problem(412, 'stale_revision', {
+            current: { id: IDS.article, revision: api.state.revision },
+          }),
+        );
+      const needsToken = api.state.deleteDependents.length > 0;
+      if (dry) {
+        return send(
+          ok({
+            dry_run: true,
+            valid: true,
+            warnings: [],
+            dependents: api.state.deleteDependents,
+            confirmation_required: needsToken,
+            confirmation_token: 'tok-delete',
+            expires_at: '2026-12-13T11:00:00Z',
+          }),
+        );
+      }
+      const failure = api.state.deleteFailure;
+      api.state.deleteFailure = null;
+      if (failure === 'stale') return send(problem(412, 'stale_revision'));
+      if (failure === 'forbidden') return send(problem(403, 'principal_not_permitted'));
+      if (failure === 'gone') return send(problem(404, 'not_found'));
+      if (needsToken && headers['x-confirmation-token'] !== 'tok-delete') {
+        return send(
+          problem(409, 'state_conflict', {
+            errors: [
+              {
+                location: 'header',
+                path: '/X-Confirmation-Token',
+                code: 'dependents_require_confirmation',
+                message: 'The article has dependents.',
+              },
+            ],
+          }),
+        );
+      }
+      const entry: TrashItem = {
+        entity_type: 'article',
+        id: IDS.article,
+        revision: 'tr-article',
+        label: 'Spaced repetition',
+        deleted_at: '2026-12-18T09:00:00Z',
+        deleted_by: PRINCIPAL,
+        reason:
+          headers['x-delete-reason'] === undefined
+            ? null
+            : decodeURIComponent(headers['x-delete-reason']),
+        parent: null,
+        restorable: true,
+      };
+      api.state.articleTrashed = true;
+      api.state.trash = [entry, ...api.state.trash];
+      return send(ok(entry));
+    }
+    if (method === 'POST' && path === `/trash/${IDS.article}/restore`) {
+      if (request.headers()['if-match'] !== '"tr-article"')
+        return send(problem(412, 'stale_revision'));
+      api.state.articleTrashed = false;
+      api.state.trash = api.state.trash.filter((item) => item.id !== IDS.article);
+      return send(ok(article(api.state, false)));
     }
 
     if (method === 'POST' && path === '/media') {

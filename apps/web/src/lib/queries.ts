@@ -92,6 +92,18 @@ export function canPurge(session: SessionState | undefined): boolean {
   return principal.type === 'session' && principal.scopes.includes('admin');
 }
 
+/**
+ * Whether Move to Trash may be offered (`article.delete`: an interactive session with
+ * `knowledge:delete`). The interactive session holds every scope (API_SPECIFICATION.md §4.2 R3), and
+ * the real `/auth/session` answer carries no principal, so an absent principal is the owner's own
+ * session. The server decides in any case; a refusal is shown, never hidden.
+ */
+export function canTrash(session: SessionState | undefined): boolean {
+  const principal = session?.principal;
+  if (principal === undefined) return true;
+  return principal.type === 'session' && principal.scopes.includes('knowledge:delete');
+}
+
 export function useFolders() {
   return useQuery({ queryKey: keys.folders, queryFn: () => readAll<Folder>('/folders', {}) });
 }

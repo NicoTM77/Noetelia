@@ -172,7 +172,7 @@ equals reading order; `/` jumps to Search.
 ### 4.2 Article reading (`/articles/:id`)
 
 **Layout (card t_31c79dd8).** The page has two zones. The head (breadcrumb, `h1`, meta line, then
-two control rows: **Edit** / **History** with **Outline** / **Related and sources**, and the
+two control rows: **Edit** / **History** / **Move to Trash…** with **Outline** / **Related and sources**, and the
 **Show** switch with **Reading width**) sits on the page. The reading text sits in its own bordered
 surface below it: the TL;DR, the sections and the sources. The breadcrumb is secondary (small,
 muted); the `h1` is the largest text on the page (clamp 2–3 rem) and top-level section headings
@@ -193,7 +193,7 @@ removes only the cap, never the gutters. Below 64 rem the panes are dialogs and 
 responsive padding; the control is hidden there.
 
 Reading column of 68ch (inside the surface): breadcrumb, `h1`, meta line (edited when and by whom, revision, language),
-actions (**Edit**, **History**, **Outline**, **Related and sources**), a **Summaries | Full detail**
+actions (**Edit**, **History**, **Move to Trash…**, **Outline**, **Related and sources**), a **Summaries | Full detail**
 switch (`aria-pressed` buttons; client-side only; announces the new mode), TL;DR, sections with
 summary then detail, citations as numbered buttons that open the source, a **Sources** section with
 "n of m prose paragraphs cite a source" (never a blended score; the count is of the paragraphs that
@@ -234,13 +234,41 @@ UN-READ-07), media with captions and attribution.
 | Media unavailable | Dashed placeholder keeps alt text and caption, says "Image unavailable. The file could not be loaded." and offers **Try again** only when the failure is retryable (UN-READ-09) |
 | Error | Banner as in 4.1; the rendered article stays |
 
+**Move to Trash… (card t_86cdd6f7, `article.delete`, D-053, FR-KB-009).** A quiet button with the
+trash icon beside **Edit** and **History**, offered to an interactive session that holds
+`knowledge:delete` (the interactive session holds every scope, `API_SPECIFICATION.md` §4.2 R3, and the
+real session answer carries no principal, so an absent principal is the owner's session; the server
+decides, and a refusal is shown). It opens an `alertdialog` titled **Move “*Title*” to Trash?**:
+the article leaves the Library and search, its sections and relationships go with it, **you can
+restore it from Trash**, and an optional **Reason** (sent in `X-Delete-Reason`, shown beside the entry in
+Trash). **Cancel** has the initial focus; `Esc` and Cancel send nothing, and the focus returns to the
+button. Moving to Trash is reversible, so one confirmation is enough (only permanent deletion asks for
+the title, §4.6). The confirmed action follows the rule of Save (D-051/D-055): a dry run
+(`dry_run=true`, which also checks `If-Match`); with no dependents the real `DELETE` follows at once;
+with dependents the dialog becomes **Review the effects**, lists them ("2 relationships to other
+items") and waits for **Confirm and move to Trash**, which sends the dry run's token in
+`X-Confirmation-Token` (a `confirmation_invalid` repeats the check and shows it again, never reusing
+the token). Success closes the dialog, shows the toast "Moved “…” to Trash. You can restore it
+there." and opens the **Library at the article's home folder**, without the article. Failures are
+never success: **412** "This article changed since you opened it." with **Reload article** (nothing
+retried, nothing moved); **404** closes the dialog and the page now says the article is not
+available; **403** "You don't have permission…"; an unreachable server keeps the dialog open with the
+article untouched.
+
 ### 4.3 Editor and live preview (`/articles/:id/edit`)
 
 **Layout.** ≥ 1024 px: source and preview side by side, optional outline column on the left.
 < 1024 px: ARIA tabs **Write | Preview | Outline** (arrow keys, Home/End). A status line ("Unsaved
 changes", "Saved as revision 15", "Checking…") is a polite live region. Actions: **Insert** menu
 (Internal link…, Citation…, Claim, Image or media…, Callout), **Upload media**, **Discard changes**,
-**Save…**.
+**Save…**. **Save…** is available only while the text differs from what was opened or last saved
+(card t_86cdd6f7): it is disabled on open, after a save and when edits are undone completely, and
+enabled again by any real change, a deliberate space included; `Ctrl/Cmd+S` on a clean editor does
+nothing but say "There is nothing to save." The comparison is the exact text, so what the editor
+holds and what a reopened editor shows are the same characters (the server stores the raw Markdown
+and returns it unchanged, `API_SPECIFICATION.md` §14.3). **Outline** (column or tab) is a tree by
+heading level, as in reading mode: `##` is indented under `#`, `###` under `##`, and it follows every
+edit; each entry moves the caret to its heading.
 
 **Blank article and the summary.** A new article opens with its title as the first heading
 (`# Title`, the unsaved-changes baseline, so nothing is saved until the author changes something),
@@ -255,8 +283,19 @@ active-line highlight, visible selection, search with match highlighting, lint u
 errors. Colours come only from `editor.*` and `syn.*` tokens (§7.4).
 
 **Live preview.** The browser parses with the shared parser and renders with the *same* renderer and
-`.reader` styles as reading mode, debounced (≈ 150 ms) and off the typing path, keeping the scroll
-anchor. Preview updates are **not announced**; only the problem count is.
+`.reader` styles as reading mode, debounced (≈ 150 ms) and off the typing path. Preview updates are
+**not announced**; only the problem count is.
+
+**The preview follows the edit (card t_86cdd6f7).** A change of the text (typing, also at the end of
+the document, an insert from Insert or Upload media, an edit of an insert, undo) brings the place it
+was made into view in the preview, once the preview shows it: the section comes from the heading
+above the edit, the block from how many blocks the section's text parses to up to the edit
+(`src/editor/previewScroll.ts`), and a text that does not parse on its own is placed by its share of
+the section's lines. A place already well inside the preview does not move it; one that is not is
+centred (a block taller than the preview shows its end). Only the preview's own scroll position
+changes: never the page, the caret or the focus. A move of the cursor or the selection is not an edit
+and never scrolls it. Below 1024 px an edit made on the Write tab is shown when the Preview tab is
+opened; text with problems keeps the last good preview and waits.
 
 **Problems.** A "N problems" region lists parser and server errors with line numbers; each item is a
 button that moves the caret to the span ("line 5: Citation kind “guess” is not allowed…"). Underlines
@@ -268,17 +307,18 @@ Dialog fields show their message under the control with `aria-invalid` and `aria
 toggles it, in both directions, **with the Control key on every platform, also on a Mac**. The first
 binding was CodeMirror's `Mod-Shift-m`, which on a Mac is Command+Shift+M: Chrome's own
 profile-menu shortcut, which the page never sees. The help line under the editor names the
-binding and sits next to a **Tab indents text** toggle button (`aria-pressed`) that does the same
+binding ("Press Control+Shift+M or use the button…"; the Control-key note is kept in the shortcut
+list of Settings, not repeated here) and sits next to a **Tab indents text** toggle button (`aria-pressed`) that does the same
 without a shortcut, so the setting is reachable wherever a key is intercepted. Automated checks
 ran in Chromium on Linux; real macOS Safari and Chrome were not available to the card and need the
 owner's or reviewer's check.
 
 **Editing inserts in place (card t_31c79dd8).** The dialogs of Insert are also the editing
-dialogs. *Citation* already had **Edit** (the citation list, and the toolbar button with the
-cursor in a citation). With the cursor in a **claim**, **callout** (also the collapsible form),
-**image / audio / video** or **internal link**, a line under the toolbar says so and offers
-**Edit …**, and the toolbar button opens the same dialog; the list **Other inserts in this
-article** lists them all. The dialog is the Insert dialog filled with what the insert says now:
+dialogs. *Citation* has **Edit** in the list **Citations in this article**. With the cursor in a
+**claim**, **callout** (also the collapsible form), **image / audio / video** or **internal link**,
+a line under the editor says so and offers **Edit …**; the list **Other inserts in this article**
+lists them all, each with its own **Edit**. (The toolbar button **Edit insert…**, which duplicated
+these, was removed in card t_86cdd6f7; both lists keep their own disclosure.) The dialog is the Insert dialog filled with what the insert says now:
 the callout dialog (kind, text, collapsible, title), the claim dialog (statement; the ID and
 its citations stay), a small media dialog (alternative text, or the title of audio/video, and
 *Decorative*; the file, caption and credit stay) and the link picker (only the destination
@@ -292,7 +332,7 @@ the text before it) keeps the passage field.
 (React Aria `ComboBox`/`ListBox`), `Enter` inserts at the caret, `Esc` cancels and returns the caret.
 They need no pointer.
 
-**Save dialog** (D-051). `Save…` or `Ctrl/Cmd+S` opens it: change-class radio group (**Editorial**
+**Save dialog** (D-051). `Save…` or `Ctrl/Cmd+S` (only when there is something to save) opens it: change-class radio group (**Editorial**
 default, **Refined**, **Superseded**, each with a one-line effect), reason (required for Refined and
 Superseded), an expandable **Changes** list with `+`/`−` markers, **Keep editing** and **Save**. For
 Superseded the dialog shows the dry-run result before the confirming write (UN-EDIT-05). If the server
@@ -364,6 +404,7 @@ Rows: type chip (Article, Section, …), title, location, who deleted it and whe
 **Delete permanently…** (offered only when the session has `admin`). Buttons repeat the item name in
 visually hidden text ("Restore *Interleaving…*") so identical buttons are distinguishable.
 
+- An article gets here from **Move to Trash…** on its page (§4.2), with the reason it was given.
 - **Restore** is immediate (reversible, no confirmation): the row is removed, a toast and the status
   region say "Restored “…”. 1 item left in Trash.", and focus moves to the next row's first button, or
   to the heading when the list is empty. A blocked restore explains why (UN-TRASH-01/02).
@@ -415,7 +456,7 @@ shimmer and is removed under `prefers-reduced-motion`.
 | `Tab` / `Shift+Tab` | Skip link → brand → navigation → Search → page content | Everywhere |
 | `/` | Focus Search | Outside text inputs; can be turned off |
 | `?` | Show shortcuts | Same |
-| `Ctrl/Cmd+S` | Open the Save dialog | Editor |
+| `Ctrl/Cmd+S` | Open the Save dialog (nothing happens while there are no changes) | Editor |
 | `Ctrl/Cmd+K` | Insert internal link (**[Proposed]**) | Editor |
 | `Control+Shift+M` | Toggle Tab-indents (the Control key, also on a Mac) | Editor |
 | `Esc` | Close dialog, drawer or menu; focus returns to the trigger | Everywhere |

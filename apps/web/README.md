@@ -37,6 +37,13 @@ that use; the source's `ETag` is unchanged). The test fails on any API answer of
 what exposed the broken small images and a malformed request. Run it with
 `TEST_DATABASE_URL=… pnpm --filter @noetelia/web run test:real` (Chromium; it builds first).
 
+`e2e-real/trash-and-editing.spec.ts` (card t_86cdd6f7, runs after the first-run flow because that one
+expects an empty deployment) is the same kind of test for polished editing and Move to Trash: a new
+article opens clean (Save disabled, also by keyboard), type and insert, the outline nests by heading
+level, the first text save is Revision 1 in Reading and History, the reopened editor holds exactly
+the submitted source with Save disabled, then Move to Trash (cancel sends nothing, confirm lands in
+the Library, Trash lists it with its reason, Restore brings it back).
+
 Rules that this flow turned up and the code now keeps:
 
 - A citation with no text of its own supports the text before it; at the start of a paragraph there
@@ -58,6 +65,18 @@ Rules that this flow turned up and the code now keeps:
   (`node scripts/ui-tokens.js write`). System means no `data-theme`, so the OS decides live.
 - **Writes:** every write sends `If-Match`; a 412 is shown once with its choices and is never
   retried by the code. Nothing retries automatically (`retry: false`).
+- **Save only when something changed:** the editor compares the exact text with what it opened or
+  last saved (`source !== baseline`); the button is disabled when they are equal and the keyboard
+  path says so instead of opening the dialog. Whitespace counts. Nothing is filtered or renumbered
+  in the UI: the first text save of a text-less article is whatever revision number the server
+  answers (`save.revision_number`), and a save that changes nothing answers `200` with a `null`
+  revision (`API_SPECIFICATION.md` §14.3).
+- **The preview follows edits, not the cursor:** `onEdit` of the editor fires for a changed text only;
+  `src/editor/previewScroll.ts` finds the place and moves the preview region's own `scrollTop`
+  (`e2e/editing-polish.spec.ts` has the cursor-only control).
+- **Move to Trash:** `article.delete` through `src/screens/MoveToTrashDialog.tsx`: dry run, then the
+  write, `If-Match` on both, the token only after the effects were shown, never a success on 412, 404,
+  403 or a network failure. Permanent deletion stays in Trash and needs the typed title.
 - **Copy:** all user-facing text is in `src/lib/strings.ts` (English, sentence case, no blame).
 - **Session:** a `401` with nothing to lose goes to the server's sign-in page. While editor text or
   uploaded files are unsaved the page stays: the shell shows "Your session ended. Sign in again."

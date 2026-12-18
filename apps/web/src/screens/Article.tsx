@@ -19,10 +19,11 @@ import {
 } from '../lib/settings.ts';
 import { S } from '../lib/strings.ts';
 import type { Article, EntityLink, Page, Section, SourceSummary } from '../lib/types.ts';
-import { useArticle } from '../lib/queries.ts';
+import { canTrash, useArticle, useSession } from '../lib/queries.ts';
 import { Blocks, SectionView } from '../render/Reader.tsx';
 import { makeEnv, ReaderEnvContext, type CiteUse, type ReaderEnv } from '../render/env.ts';
 
+import { MoveToTrashDialog } from './MoveToTrashDialog.tsx';
 import { SectionSummaryDialog, type SummaryTarget } from './SectionSummary.tsx';
 
 interface RelationshipItem {
@@ -490,6 +491,8 @@ export function ArticleScreen({ articleId }: { articleId: string }) {
   const [outlineOpen, setOutlineOpen] = useState(false);
   const [contextOpen, setContextOpen] = useState(false);
   const [summaryTarget, setSummaryTarget] = useState<SummaryTarget | null>(null);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const mayTrash = canTrash(useSession().data);
   const width = useReadingWidth();
   const { hash } = useLocation();
   const article = query.data?.data;
@@ -597,6 +600,19 @@ export function ArticleScreen({ articleId }: { articleId: string }) {
                   <Icon name="history" />
                   {S.article.history}
                 </Link>
+                {mayTrash && (
+                  <button
+                    className="btn"
+                    type="button"
+                    data-testid="move-to-trash"
+                    onClick={() => {
+                      setTrashOpen(true);
+                    }}
+                  >
+                    <Icon name="trash" />
+                    {S.article.moveToTrash}
+                  </button>
+                )}
               </div>
               <div className="toolbar" role="group" aria-label={S.article.panels}>
                 <PaneToggle
@@ -662,6 +678,20 @@ export function ArticleScreen({ articleId }: { articleId: string }) {
         )}
       </div>
 
+      {mayTrash && (
+        <MoveToTrashDialog
+          open={trashOpen}
+          onClose={() => {
+            setTrashOpen(false);
+          }}
+          target={{
+            id: data.id,
+            title: data.title,
+            revision: query.data.revision ?? data.revision,
+            homeFolderId: data.home_folder.id,
+          }}
+        />
+      )}
       <SectionSummaryDialog
         target={summaryTarget}
         onClose={() => {

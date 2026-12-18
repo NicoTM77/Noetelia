@@ -18,7 +18,12 @@ import { Banner, ErrorBanner, Icon, Skeleton, useAnnounce } from '../components/
 import { isApiError, request, type ApiError, type ProblemItem } from '../lib/api.ts';
 import { changedCount, diffLines, withContext } from '../lib/diff.ts';
 import { useEffectiveTheme, usePageTitle } from '../lib/hooks.ts';
-import { alignSectionIds, type KnownHeading } from '../lib/headings.ts';
+import {
+  alignSectionIds,
+  nestByLevel,
+  type HeadingNode,
+  type KnownHeading,
+} from '../lib/headings.ts';
 import { keys, useArticleDocument } from '../lib/queries.ts';
 import { getSetting, setSetting, useSetting } from '../lib/settings.ts';
 import { registerUnsavedWork } from '../lib/session.ts';
@@ -30,7 +35,6 @@ import { ArticleNotAvailable } from '../screens/Article.tsx';
 import { analyze, serverProblems, type Analysis, type EditorProblem } from './analysis.ts';
 import { CitationDialog, type CitationSubmit } from './CitationDialog.tsx';
 import {
-  citationAt,
   findCitations,
   formatAttributes,
   formatCitation,
@@ -45,6 +49,7 @@ import { CalloutDialog, ClaimDialog, MediaDetailsDialog } from './InsertDialogs.
 import { escapeDirectiveLabel } from './InsertDialogs.tsx';
 import { findInserts, insertAt, type EditableInsert } from './inserts.ts';
 import { escapeLabel, LinkPicker, type PickerItem } from './Pickers.tsx';
+import { placeOfEdit, revealInPreview } from './previewScroll.ts';
 import { Preview, type PreviewData } from './Preview.tsx';
 import { SaveDialog } from './SaveDialog.tsx';
 import { UploadDialog } from './UploadDialog.tsx';
@@ -66,6 +71,7 @@ function CodeMirrorHost({
   onInsertLink,
   onToggleTab,
   onCursor,
+  onEdit,
 }: {
   initial: string;
   handleRef: { current: EditorHandle | null };
@@ -74,13 +80,14 @@ function CodeMirrorHost({
   onInsertLink: () => void;
   onToggleTab: () => void;
   onCursor: (head: number) => void;
+  onEdit: (at: number) => void;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const dark = useEffectiveTheme() === 'dark';
   const tabIndents = useSetting('tabIndents');
-  const callbacks = useRef({ onChange, onSave, onInsertLink, onToggleTab, onCursor });
+  const callbacks = useRef({ onChange, onSave, onInsertLink, onToggleTab, onCursor, onEdit });
   useEffect(() => {
-    callbacks.current = { onChange, onSave, onInsertLink, onToggleTab, onCursor };
+    callbacks.current = { onChange, onSave, onInsertLink, onToggleTab, onCursor, onEdit };
   });
   const first = useRef({ dark, tabIndents, initial });
 
@@ -108,6 +115,9 @@ function CodeMirrorHost({
       },
       onCursor: (head) => {
         callbacks.current.onCursor(head);
+      },
+      onEdit: (at) => {
+        callbacks.current.onEdit(at);
       },
     });
     handleRef.current = editor;
@@ -164,6 +174,37 @@ export function EditorScreen({ articleId }: { articleId: string }) {
       }}
     />
   );
+}
+
+type OutlineHeading = Analysis['headings'][number];
+
+/** One level of the editor's outline; each heading's own sub-headings nest below it. */
+function OutlineItems({
+  nodes,
+  onGo,
+}: {
+  nodes: readonly HeadingNode<OutlineHeading>[];
+  onGo: (heading: OutlineHeading) => void;
+}) {
+  return nodes.map(({ item, children }) => (
+    <li key={`${String(item.line)}-${item.title}`}>
+      <button
+        className="pane-link"
+        type="button"
+        data-depth={item.level}
+        onClick={() => {
+          onGo(item);
+        }}
+      >
+        <span>{item.title}</span>
+      </button>
+      {children.length > 0 && (
+        <ul>
+          <OutlineItems nodes={children} onGo={onGo} />
+        </ul>
+      )}
+    </li>
+  ));
 }
 
 function knownHeadings(article: Article): KnownHeading[] {
@@ -239,6 +280,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   const [saved, setSaved] = useState<number | null | undefined>(undefined);
   const [tab, setTab] = useState<Tab>('write');
   const [analysis, setAnalysis] = useState<Analysis>(() => analyze(initialSource));
+  const analyzedSource = useRef(initialSource);
   const [lastGood, setLastGood] = useState<PreviewData | null>(analysis.preview);
   const [server, setServer] = useState<EditorProblem[]>([]);
   const [conflict, setConflict] = useState<{ error: ApiError; current: Article | null } | null>(
@@ -287,6 +329,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   useEffect(() => {
     const timer = setTimeout(() => {
       const next = analyze(source);
+      analyzedSource.current = source;
       setAnalysis(next);
       if (next.preview !== null) setLastGood(next.preview);
     }, 150);
@@ -294,6 +337,27 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
       clearTimeout(timer);
     };
   }, [source]);
+
+  // The preview follows an edit (not a move of the cursor): where the last change ended waits here
+  // until the preview shows that text, and is then brought into view (src/editor/previewScroll.ts).
+  const previewRegion = useRef<HTMLDivElement>(null);
+  const pendingEdit = useRef<number | null>(null);
+  useEffect(() => {
+    const region = previewRegion.current;
+    const offset = pendingEdit.current;
+    const preview = analysis.preview;
+    // A hidden preview (the Write tab on a narrow screen) has no size: the edit stays pending and
+    // is revealed when the tab opens. Text with problems keeps the last good preview: it waits.
+    if (region === null || offset === null || preview === null || region.clientHeight === 0) return;
+    pendingEdit.current = null;
+    revealInPreview(
+      region,
+      placeOfEdit(analyzedSource.current, offset, analysis.headings),
+      preview.sections.length,
+      (section) =>
+        (section === null ? preview.tldr : (preview.sections[section]?.blocks ?? [])).length,
+    );
+  }, [analysis, tab]);
 
   const problems = useMemo<EditorProblem[]>(
     () => [...analysis.problems, ...server],
@@ -324,6 +388,11 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   };
 
   const openSave = (): void => {
+    // A clean editor has nothing to save (the button is disabled too): this guards the keyboard.
+    if (!dirty) {
+      announce(S.editor.nothingToSave);
+      return;
+    }
     if (analysis.problems.length > 0) {
       announce(`Fix ${S.editor.problems(analysis.problems.length)} before saving.`);
       document.getElementById('problems-heading')?.focus();
@@ -344,6 +413,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
   // Ctrl/Cmd+S outside the editor field (inside it CodeMirror handles the key).
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
+      if (event.defaultPrevented) return; // the editor field already handled it
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault();
         openSave();
@@ -437,29 +507,8 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     setEditing(undefined);
     setCiteOpen(true);
   };
-  const openEditCitation = (target?: CitationDirective): void => {
-    const view = handle.current?.view;
-    const found =
-      target ??
-      (view === undefined
-        ? undefined
-        : citationAt(view.state.doc.toString(), view.state.selection.main.head));
-    if (found === undefined) {
-      // Not a citation: any other insert under the cursor opens its own dialog.
-      const other =
-        view === undefined
-          ? undefined
-          : insertAt(view.state.doc.toString(), view.state.selection.main.head);
-      if (other !== undefined) {
-        editInsert(other);
-        return;
-      }
-      announce(S.editor.noCitationHere);
-      document.getElementById('citations-panel')?.setAttribute('open', '');
-      document.getElementById('citations-summary')?.focus();
-      return;
-    }
-    setEditing(found);
+  const openEditCitation = (target: CitationDirective): void => {
+    setEditing(target);
     setCiteOpen(true);
   };
 
@@ -621,6 +670,19 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
     });
   };
 
+  // The outline nests by heading level, as the reader's does; it follows every edit.
+  const outline = useMemo(() => nestByLevel(analysis.headings), [analysis.headings]);
+  const goToHeading = (heading: OutlineHeading): void => {
+    setTab('write');
+    requestAnimationFrame(() => {
+      const view = handle.current?.view;
+      if (view === undefined) return;
+      handle.current?.focusAt(
+        view.state.doc.line(Math.min(heading.line, view.state.doc.lines)).from,
+      );
+    });
+  };
+
   const tabKey = (event: KeyboardEvent<HTMLElement>): void => {
     const index = TABS.findIndex((t) => t.id === tab);
     const last = TABS.length - 1;
@@ -701,19 +763,6 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
         <button
           className="btn"
           type="button"
-          data-testid="edit-citation"
-          aria-describedby="source-help"
-          onClick={() => {
-            rememberSelection();
-            openEditCitation();
-          }}
-        >
-          <Icon name="edit" />
-          {S.editor.editCitation}
-        </button>
-        <button
-          className="btn"
-          type="button"
           onClick={() => {
             if (dirty) setDiscardOpen(true);
             else void navigate({ to: '/articles/$articleId', params: { articleId } });
@@ -725,6 +774,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           className="btn btn--primary"
           type="button"
           aria-keyshortcuts="Control+S Meta+S"
+          disabled={!dirty}
           onClick={openSave}
         >
           {S.editor.save}
@@ -877,28 +927,8 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             {analysis.headings.length === 0 ? (
               <p className="meta">{S.article.noOutline}</p>
             ) : (
-              <ul className="tree">
-                {analysis.headings.map((heading, index) => (
-                  <li key={`${String(index)}-${heading.title}`}>
-                    <button
-                      className="pane-link"
-                      type="button"
-                      data-depth={heading.level}
-                      onClick={() => {
-                        setTab('write');
-                        requestAnimationFrame(() => {
-                          const view = handle.current?.view;
-                          if (view === undefined) return;
-                          handle.current?.focusAt(
-                            view.state.doc.line(Math.min(heading.line, view.state.doc.lines)).from,
-                          );
-                        });
-                      }}
-                    >
-                      <span>{heading.title}</span>
-                    </button>
-                  </li>
-                ))}
+              <ul className="tree tree--outline" data-testid="editor-outline-tree">
+                <OutlineItems nodes={outline} onGo={goToHeading} />
               </ul>
             )}
             <p className="meta">{S.editor.outlineNote}</p>
@@ -915,6 +945,9 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
             onInsertLink={openLink}
             onToggleTab={toggleTab}
             onCursor={setCursor}
+            onEdit={(at) => {
+              pendingEdit.current = at;
+            }}
           />
           {seeded && source === initialSource ? (
             <p className="hint" data-testid="intro-seed-hint">
@@ -1084,6 +1117,7 @@ function EditorSession({ article, revision: initialRevision, reload }: SessionPr
           aria-labelledby="tab-preview"
           className="editor-preview"
           hidden={tab !== 'preview'}
+          ref={previewRegion}
         >
           <h2 className="visually-hidden">{S.editor.previewHeading}</h2>
           {lastGood !== null ? (
