@@ -1876,7 +1876,12 @@ describe('revision.list, revision.get and change.list', () => {
     harness.advance(1_000);
     const byAgent = await harness.http('POST', '/api/v1/articles', {
       headers: bearer(agent.token),
-      body: { title: 'Agent made', language: 'en', home_folder_id: folder },
+      body: {
+        title: 'Agent made',
+        language: 'en',
+        home_folder_id: folder,
+        document: { source: 'Written by the agent.' },
+      },
     });
     expect(byAgent.status, byAgent.text).toBe(201);
     harness.advance(1_000);

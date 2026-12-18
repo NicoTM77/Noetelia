@@ -4,6 +4,17 @@ Contract changes are recorded here (D-059). The layout is created; no contracts 
 
 ## Unreleased
 
+- Article revision numbering and exact Markdown round trip (card t_af343a84, FR-REV-001/002/006,
+  FR-KB-003/010): compatible additions to `v1.yaml`, behaviour documented in
+  `API_SPECIFICATION.md` §14.3. `SectionSnapshot` and `ArticleSnapshot` gain the optional member
+  `layout` (new schemas `SectionLayout` and `DocumentLayout`: the heading line and the blank lines the
+  author wrote around the texts of a whole-article document; absent when canonical and in every
+  snapshot written before). Composing the snapshots with the layout gives the source of the
+  document byte for byte, as `article.get?include=document` does. An article created with a title
+  and no text has no revision (`latest_revision` and `save.revision_id`/`revision_number` `null`);
+  its first write with text is Revision 1. A save that changes neither text nor layout writes
+  nothing. No existing member changes; nothing is released and v1 is not frozen before v0.5.0.
+
 - `source.usages` (card t_674fbbcb, gap G-5 of `API_SPECIFICATION.md` §14.4, owner-approved):
   new operation `GET /sources/{source_id}/usages` (52 operations), paginated and read-only, one
   `SourceUsage` row (`article_id`, `article_title`, `section_id`, `section_title`,

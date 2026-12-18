@@ -1,3 +1,4 @@
+import type { DocumentLayout, SectionLayout } from '@noetelia/content';
 import type { Kysely, Transaction } from 'kysely';
 
 import type { DatabaseSchema, Language } from '../db/database.ts';
@@ -15,6 +16,7 @@ import { getSource } from './read-provenance.ts';
 import { getRevision } from './revisions.ts';
 import {
   depthFirst,
+  layoutKey,
   MAX_SECTION_DEPTH,
   newIds,
   preparedFromRow,
@@ -335,6 +337,8 @@ export async function updateArticle(
   const changes: TextChange[] = [];
   let tldr: PreparedText | null | undefined;
   let plans: ArticleSectionPlan[] | undefined;
+  // The author's formatting of the whole document (what a document save keeps byte for byte).
+  const documentLayout = prepared?.document.layout;
   if (prepared !== undefined && input.document !== undefined) {
     const rows = await trx
       .selectFrom('section')
@@ -456,6 +460,7 @@ export async function updateArticle(
         position,
         title: section.title,
         body,
+        layout: section.layout,
       };
     });
   }
@@ -476,6 +481,7 @@ export async function updateArticle(
       expectedRevision,
       metadata,
       ...(tldr === undefined ? {} : { tldr }),
+      ...(documentLayout === undefined ? {} : { layout: documentLayout }),
       ...(plans === undefined ? {} : { sections: plans }),
       meta:
         declaration === undefined
@@ -506,6 +512,8 @@ interface SectionSnapshotLike {
   summary: { source: string } | null;
   body: { source: string };
   language: Language | null;
+  /** Absent in a snapshot written before the layout existed: canonical. */
+  layout?: SectionLayout | null;
 }
 
 export async function revertRevision(
@@ -582,6 +590,7 @@ export async function revertRevision(
       summary,
       body,
       language: snapshot.language,
+      layout: snapshot.layout ?? null,
       meta,
       confirmClaimRemoval: confirmed,
       onRemoval: removal.record,
@@ -680,6 +689,8 @@ interface ArticleSnapshotLike {
   home_folder_id: string;
   cross_listing_folder_ids: string[];
   tldr: { source: string } | null;
+  /** Absent in a snapshot written before the layout existed: canonical. */
+  layout?: DocumentLayout | null;
   sections: {
     section_id: string;
     section_revision_id: string;
@@ -755,7 +766,8 @@ async function revertArticle(
       snap.title !== row.title ||
       snap.body.source !== row.body_source ||
       (snap.summary?.source ?? null) !== row.summary_source ||
-      snap.language !== row.language;
+      snap.language !== row.language ||
+      layoutKey(snap.layout ?? null) !== layoutKey(row.layout);
     if (differs)
       restores.push({ id: entry.section_id, revisionId: entry.section_revision_id, snap });
   }
@@ -877,6 +889,7 @@ async function revertArticle(
         : {
             summary: restore.snap.summary === null ? null : summary,
             language: restore.snap.language,
+            layout: restore.snap.layout ?? null,
           }),
       // A purged section revision cannot be named; the structure is restored all the same.
       restoresRevisionId:
@@ -909,6 +922,7 @@ async function revertArticle(
       crossListingFolderIds: snapshot.cross_listing_folder_ids,
     },
     ...(tldr === undefined ? {} : { tldr }),
+    layout: snapshot.layout ?? null,
     sections: plans,
     meta,
     confirmClaimRemoval: confirmed,

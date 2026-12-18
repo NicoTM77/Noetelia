@@ -213,7 +213,7 @@ test('a first-time owner goes from sign-in to a cited, illustrated, saved articl
     // the section change of the same save is shown under its article, not as a second entry
     await expect(entry.getByTestId('change-grouped-section')).toHaveCount(1);
     await entry
-      .getByRole('link', { name: /View changes of Photosynthesis, Article revision 2/u })
+      .getByRole('link', { name: /View changes of Photosynthesis, Article revision 1/u })
       .click();
     await expect(page).toHaveURL(/\/articles\/[^/]+\/history\?revision=/);
     await expect(page.getByRole('heading', { name: /History: Photosynthesis/u })).toBeVisible();
@@ -335,11 +335,12 @@ test('Recent changes groups by manifest proof: one save groups its sections, clo
   // moment later. Wait for it to settle, then check what it settled to.
   await expect
     .poll(async () => (await read()).map((entry) => count(entry.sections)), { timeout: 15_000 })
-    .toEqual([1, 1, 3, 0]);
+    .toEqual([1, 1, 3]);
   const feed = await read();
-  // Newest first: one entry per article revision (save 3, save 2, save 1, creation), and no
+  // Newest first: one entry per article revision (save 3, save 2, save 1; creating the article by
+  // its title wrote no revision, so the first save is Revision 1), and no
   // section stands alone, because every section revision is proven by a manifest.
-  expect(feed.map((entry) => entry.kind)).toEqual(['article', 'article', 'article', 'article']);
+  expect(feed.map((entry) => entry.kind)).toEqual(['article', 'article', 'article']);
   // Save 3 changed only "First part" and save 2 only "Second part": they are not merged although
   // they are seconds apart and by the same author. Save 1 created three sections and groups all.
   expect(feed[0]?.sections).toContain('First part');

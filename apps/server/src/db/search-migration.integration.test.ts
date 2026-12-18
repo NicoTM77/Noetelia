@@ -100,7 +100,12 @@ describe('0009_search', () => {
     );
     expect(columns.rows).toHaveLength(0);
 
-    expect(await runMigrations(handle.db, logger)).toEqual([SEARCH]);
+    // every migration from the search migration on (later ones add their own columns)
+    expect(await runMigrations(handle.db, logger)).toEqual(
+      Object.keys(migrations)
+        .filter((name) => name >= SEARCH)
+        .sort(),
+    );
 
     const found = async (table: string, query: string, config = 'german'): Promise<number> => {
       const result = await sql<{ n: string }>`select count(*) as n from ${sql.table(table)}
