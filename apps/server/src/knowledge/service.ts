@@ -203,6 +203,7 @@ export async function createArticle(
         summary: null,
         body,
         language: null,
+        layout: section.layout,
       });
     });
   }
@@ -216,6 +217,7 @@ export async function createArticle(
     crossListingFolderIds: input.crossListingFolderIds,
     tagCount: input.tagIds.length,
     tldr,
+    layout: prepared?.document.layout ?? null,
     sections,
   });
   await assignTags(trx, ctx.now, 'article', articleId, input.tagIds);

@@ -112,6 +112,8 @@ export interface ArticleTable {
   home_folder_id: string;
   tldr_source: string | null;
   tldr_ast: JsonColumn<object> | null;
+  /** `0010_document_layout`: the author's formatting around the texts; `null` is canonical. */
+  layout: JsonColumn<object> | null;
   dialect_version: string;
   revision: string;
   created_at: Date;
@@ -134,6 +136,8 @@ export interface SectionTable {
   summary_ast: JsonColumn<object> | null;
   body_source: string;
   body_ast: JsonColumn<object>;
+  /** `0010_document_layout`: heading line and blank lines the author wrote; `null` is canonical. */
+  layout: JsonColumn<object> | null;
   dialect_version: string;
   language: Language | null;
   revision: string;

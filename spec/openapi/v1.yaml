@@ -4428,7 +4428,9 @@ components:
           maxItems: 500
           description: "After a document save: the new heading-to-section mapping (UN-EDIT-07)."
       description: Response-only member of a successful write (UN-EDIT-07). `revision_id` and
-        `revision_number` are null when the write changed only audit-logged members (tags).
+        `revision_number` are null when the write changed only audit-logged members (tags), when it
+        changed nothing (an unchanged document save), and when it created an article that has no text
+        yet (a title-only article has no revision until its first text is saved, which is Revision 1).
     SourceType:
       type: string
       enum:
@@ -5093,6 +5095,41 @@ components:
         `relationship_exists`); an `essential` prerequisite, `specializes` or `part_of` cycle is
         refused with `409 state_conflict`, item `would_create_cycle`, `details.cycle` (the entity
         IDs of the path) and `details.suggested_type`."
+    SectionLayout:
+      type: object
+      properties:
+        heading:
+          type: string
+          description: The exact heading line of the author's source, present only when it is not the
+            canonical `#… Title` (leading spaces, a closing `#` run, several spaces after the `#`).
+        before:
+          type: string
+          pattern: ^\n([ \t]*\n)*$
+          description: The separator before the heading line (`\n` and whole lines of blanks); absent
+            for one blank line. Unused for the first text of the document.
+        gap:
+          type: string
+          pattern: ^\n([ \t]*\n)*$
+          description: The same between the heading line and its text; absent for one blank line.
+      additionalProperties: false
+      description: What the author wrote around the text of a section in a whole-article document and
+        the stored text does not carry (API_SPECIFICATION.md §14.3 "Whole-article document"). Absent
+        from a snapshot when canonical, and in every snapshot written before it existed.
+    DocumentLayout:
+      type: object
+      properties:
+        lead:
+          type: string
+          pattern: ^([ \t]*\n)*$
+          description: Blank lines before the first text or heading; absent for none.
+        tail:
+          type: string
+          pattern: ^(\n[ \t]*)*$
+          description: What follows the last text or heading (`\n` and the lines, for instance a final
+            newline is `\n`); absent for none.
+      additionalProperties: false
+      description: What the author wrote outside the sections of a whole-article document. Absent from
+        an article snapshot when canonical.
     SectionSnapshot:
       type: object
       required:
@@ -5108,6 +5145,8 @@ components:
       properties:
         entity_type:
           const: section
+        layout:
+          $ref: "#/components/schemas/SectionLayout"
         article_id:
           $ref: "#/components/schemas/Id"
         parent_id:
@@ -5173,6 +5212,8 @@ components:
           oneOf:
             - $ref: "#/components/schemas/RichText"
             - type: "null"
+        layout:
+          $ref: "#/components/schemas/DocumentLayout"
         sections:
           type: array
           items:
