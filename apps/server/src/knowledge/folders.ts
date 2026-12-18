@@ -2,7 +2,12 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { DatabaseSchema } from '../db/database.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import {
+  decodeCursor,
+  encodeCursor,
+  TEXT_KEY_LENGTH,
+  type CursorBinding,
+} from '../http/pagination.ts';
 import { ApiError } from '../http/problem.ts';
 import { folderRefs } from './read.ts';
 import {
@@ -165,10 +170,12 @@ export async function listFolders(db: Db, options: FolderListOptions) {
   const after =
     options.cursor === undefined ? undefined : decodeCursor(options.key, binding, options.cursor);
 
+  // The name takes part in the order and the cursor as its first TEXT_KEY_LENGTH characters.
+  const nameKeyColumn = sql<string>`left(f.name_key, ${TEXT_KEY_LENGTH})`;
   const parentKey = sql<string>`coalesce(f.parent_id, ${NIL_UUID}::uuid)::text`;
   let query = db
     .selectFrom('folder as f')
-    .select([...FOLDER_COLUMNS, 'f.name_key', parentKey.as('parent_key')])
+    .select([...FOLDER_COLUMNS, nameKeyColumn.as('name_key'), parentKey.as('parent_key')])
     .where('f.trashed_at', 'is', null);
   if (options.parentId !== undefined) query = query.where('f.parent_id', '=', options.parentId);
   if (options.root) query = query.where('f.parent_id', 'is', null);
@@ -178,13 +185,13 @@ export async function listFolders(db: Db, options: FolderListOptions) {
       throw new Error('cursor position of the wrong shape');
     }
     query = query.where(
-      sql<boolean>`(coalesce(f.parent_id, ${NIL_UUID}::uuid), f.name_key collate "C", f.id)
+      sql<boolean>`(coalesce(f.parent_id, ${NIL_UUID}::uuid), ${nameKeyColumn} collate "C", f.id)
         > (${parent}::uuid, ${nameKey} collate "C", ${id}::uuid)`,
     );
   }
   const rows = await query
     .orderBy(sql`coalesce(f.parent_id, ${NIL_UUID}::uuid)`)
-    .orderBy(sql`f.name_key collate "C"`)
+    .orderBy(sql`${nameKeyColumn} collate "C"`)
     .orderBy('f.id')
     .limit(options.limit + 1)
     .execute();

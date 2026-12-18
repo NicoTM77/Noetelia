@@ -2,7 +2,12 @@ import { sql, type Kysely, type Transaction } from 'kysely';
 
 import { appendAudit } from '../audit/audit.ts';
 import type { DatabaseSchema } from '../db/database.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../http/pagination.ts';
+import {
+  decodeCursor,
+  encodeCursor,
+  TEXT_KEY_LENGTH,
+  type CursorBinding,
+} from '../http/pagination.ts';
 import { ApiError, type ValidationItem } from '../http/problem.ts';
 import { escapeLike } from './names.ts';
 import {
@@ -132,12 +137,14 @@ export async function listTags(db: Db, options: TagListOptions) {
     options.cursor === undefined ? undefined : decodeCursor(options.key, binding, options.cursor);
 
   const byCount = options.sort === '-article_count';
+  // The name takes part in the order and the cursor as its first TEXT_KEY_LENGTH characters.
+  const nameKeyColumn = sql<string>`left(own.key, ${TEXT_KEY_LENGTH})`;
   let query = db
     .selectFrom('tag as t')
     .innerJoin('tag_key as own', (join) =>
       join.onRef('own.tag_id', '=', 't.id').on('own.kind', '=', 'name'),
     )
-    .select([...TAG_COLUMNS, 'own.key as name_key', ARTICLE_COUNT.as('live_count')])
+    .select([...TAG_COLUMNS, nameKeyColumn.as('name_key'), ARTICLE_COUNT.as('live_count')])
     .where('t.trashed_at', 'is', null);
   if (options.prefixKey !== undefined) {
     const pattern = `${escapeLike(options.prefixKey)}%`;
@@ -153,7 +160,7 @@ export async function listTags(db: Db, options: TagListOptions) {
         throw new Error('cursor position of the wrong shape');
       }
       query = query.where(
-        sql<boolean>`(-${ARTICLE_COUNT}, own.key collate "C", t.id)
+        sql<boolean>`(-${ARTICLE_COUNT}, ${nameKeyColumn} collate "C", t.id)
           > (${negated}::int, ${nameKey} collate "C", ${id}::uuid)`,
       );
     } else {
@@ -162,13 +169,13 @@ export async function listTags(db: Db, options: TagListOptions) {
         throw new Error('cursor position of the wrong shape');
       }
       query = query.where(
-        sql<boolean>`(own.key collate "C", t.id) > (${nameKey} collate "C", ${id}::uuid)`,
+        sql<boolean>`(${nameKeyColumn} collate "C", t.id) > (${nameKey} collate "C", ${id}::uuid)`,
       );
     }
   }
   if (byCount) query = query.orderBy(sql`-${ARTICLE_COUNT}`);
   const rows = await query
-    .orderBy(sql`own.key collate "C"`)
+    .orderBy(sql`${nameKeyColumn} collate "C"`)
     .orderBy('t.id')
     .limit(options.limit + 1)
     .execute();

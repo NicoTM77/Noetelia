@@ -1124,7 +1124,8 @@ paths:
         - name: sort
           in: query
           required: false
-          description: Order; every order ends with `id`.
+          description: Order; every order ends with `id`. `title` compares the first 64 code points
+            of the title, then `id` (docs/API_SPECIFICATION.md §7).
           schema:
             type: string
             enum:
@@ -1893,7 +1894,8 @@ paths:
         - name: sort
           in: query
           required: false
-          description: Order; every order ends with `id`.
+          description: Order; every order ends with `id`. `title` compares the first 64 code points
+            of the title case-insensitively, then `id` (docs/API_SPECIFICATION.md §7).
           schema:
             type: string
             enum:
