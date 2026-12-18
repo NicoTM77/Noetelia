@@ -10,6 +10,19 @@ import { ApiError } from './problem.ts';
  * have no time-based expiry; they become invalid only when the signing key changes.
  */
 
+/**
+ * User text takes part in a sort order, and so in the cursor, only as its first
+ * `TEXT_KEY_LENGTH` code points (articles whose titles share them follow in ID order). Titles are
+ * up to 200 (articles) or 500 (sources) code points of any Unicode, and the key of a tag or folder
+ * name can reach 1024 characters after NFKC, so a cursor carrying the whole text could pass the
+ * 1024-character `Cursor` limit (`^[A-Za-z0-9_-]{1,1024}$`) and make the next page unreadable.
+ * The bound is the maximum length of a name, so names keep their exact order; the largest
+ * possible cursor (64 four-byte characters) stays far below the limit (asserted by the full-walk
+ * tests, `cursor-bounds.integration.test.ts`). `source.usages` bounds its title key further
+ * (32) because its cursor also carries a section path.
+ */
+export const TEXT_KEY_LENGTH = 64;
+
 export type CursorPosition = readonly (string | number)[];
 
 export interface CursorBinding {
