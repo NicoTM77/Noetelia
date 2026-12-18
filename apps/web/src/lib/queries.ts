@@ -85,10 +85,22 @@ export function useSession() {
   return useQuery(sessionOptions);
 }
 
-/** Whether Purge may be offered: only an interactive owner session with the `admin` scope. */
+/**
+ * Whether Purge (`trash.purge`: `admin`, interactive session only; API_SPECIFICATION.md §4.2 R3, R5)
+ * may be offered. Unlike `canTrash`, this is deny-by-default: only a session that `/auth/session`
+ * has actually loaded (a CSRF token and a user) can qualify, so a missing, still-loading or failed
+ * session never offers it. The real answer carries no principal, and that is the owner's own
+ * interactive session, which holds every scope (R3); an explicit principal must be a session with
+ * `admin`. The server decides in any case; a refusal is shown, never hidden.
+ */
 export function canPurge(session: SessionState | undefined): boolean {
-  const principal = session?.principal;
-  if (principal === undefined) return false;
+  if (session === undefined) return false;
+  if (typeof session.csrf_token !== 'string' || session.csrf_token === '') return false;
+  // the answer is untyped JSON at runtime: a body without `user` is not a loaded session
+  const user = session.user as SessionState['user'] | undefined;
+  if (typeof user?.id !== 'string' || user.id === '') return false;
+  const principal = session.principal;
+  if (principal === undefined) return true;
   return principal.type === 'session' && principal.scopes.includes('admin');
 }
 

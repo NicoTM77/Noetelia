@@ -401,7 +401,7 @@ automatic retry.
 ### 4.6 Trash (`/trash`)
 
 Rows: type chip (Article, Section, …), title, location, who deleted it and when, reason, **Restore** and
-**Delete permanently…** (offered only when the session has `admin`). Buttons repeat the item name in
+**Delete permanently…** (offered only once `/auth/session` has loaded an interactive owner session: the real answer carries no principal, which is the owner's own session and holds `admin` under API_SPECIFICATION §4.2 R3; an explicit principal must be a session with `admin`; a missing, loading or failed session offers nothing). Buttons repeat the item name in
 visually hidden text ("Restore *Interleaving…*") so identical buttons are distinguishable.
 
 - An article gets here from **Move to Trash…** on its page (§4.2), with the reason it was given.
